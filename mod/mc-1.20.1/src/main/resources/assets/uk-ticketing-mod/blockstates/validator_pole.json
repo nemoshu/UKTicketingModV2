@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "uk-ticketing-mod:block/ticket_processor_bottom"
+    },
+    "facing=east": {
+      "model": "uk-ticketing-mod:block/ticket_processor_bottom",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "uk-ticketing-mod:block/ticket_processor_bottom",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "uk-ticketing-mod:block/ticket_processor_bottom",
+      "y": 270
+    }
+  }
+}

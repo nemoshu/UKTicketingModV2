@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Cap Identities</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} Cap Identities</h1>
+    {{defects}}
+    <section class="panel">
+        <h2>Configured identities and applicability rules</h2>
+        {{capRules}}
+    </section>
+    <section class="panel">
+        <h2>Create or update identity rule</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/cap-identities">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label>Cap identity id<input id="cap-identity-identity-id" name="identityId" value="{{identityId}}" {{identityIdAttributes}} required>{{identityIdError}}</label>
+            <label>Accounting window<select id="cap-identity-accounting-window" name="accountingWindow" {{accountingWindowAttributes}} required><option value="RAILWAY_DAY" {{railwayDaySelected}}>Railway day</option><option value="RAILWAY_WEEK" {{railwayWeekSelected}}>Railway week</option></select>{{accountingWindowError}}</label>
+            <label><input type="checkbox" name="zonal" {{zonalChecked}}> Zonal identity</label>
+            <label>Rule id<input id="cap-identity-rule-id" name="ruleId" value="{{ruleId}}" {{ruleIdAttributes}} required>{{ruleIdError}}</label>
+            <label>Date override<input id="cap-identity-override-date" type="date" name="overrideDate" value="{{overrideDate}}" {{overrideDateAttributes}}>{{overrideDateError}}</label>
+            <label>Override reason<input id="cap-identity-override-reason" name="overrideReason" value="{{overrideReason}}" {{overrideReasonAttributes}}>{{overrideReasonError}}</label>
+            <label>Eligible journeys<input id="cap-identity-eligible-journeys" name="eligibleJourneys" value="{{eligibleJourneys}}" placeholder="RAIL:CAP_HAS_ZONES, BUS:ANY" {{eligibleJourneysAttributes}} required>{{eligibleJourneysError}}</label>
+            <label>Calendar selectors<input id="cap-identity-calendar-selectors" name="calendarSelectors" value="{{calendarSelectors}}" placeholder="ANY" {{calendarSelectorsAttributes}} required>{{calendarSelectorsError}}</label>
+            <label>Start railway time<input id="cap-identity-start-railway-time" name="startRailwayTime" value="{{startRailwayTime}}" placeholder="04:30" {{startRailwayTimeAttributes}} required>{{startRailwayTimeError}}</label>
+            <label>End railway time<input id="cap-identity-end-railway-time" name="endRailwayTime" value="{{endRailwayTime}}" placeholder="04:30_NEXT_DAY" {{endRailwayTimeAttributes}} required>{{endRailwayTimeError}}</label>
+            <label>Fare peak statuses<input id="cap-identity-fare-peak-statuses" name="farePeakStatuses" value="{{farePeakStatuses}}" placeholder="ANY" {{farePeakStatusesAttributes}} required>{{farePeakStatusesError}}</label>
+            <label>Origin station ids<input id="cap-identity-origin-station-ids" name="originStationIds" value="{{originStationIds}}" {{originStationIdsAttributes}}>{{originStationIdsError}}</label>
+            <label>Origin station-group ids<input id="cap-identity-origin-station-group-ids" name="originStationGroupIds" value="{{originStationGroupIds}}" {{originStationGroupIdsAttributes}}>{{originStationGroupIdsError}}</label>
+            <label>Rule reason<input id="cap-identity-reason" name="reason" value="{{reason}}" {{reasonAttributes}}>{{reasonError}}</label>
+            <button type="submit">Save identity rule</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

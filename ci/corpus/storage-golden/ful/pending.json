@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 2,
+  "instructions": [
+    {
+      "instructionId": "TEST-TOPUP",
+      "cardNumber": "9903160001",
+      "type": "TOP_UP",
+      "amount": 500,
+      "issuedAt": "2026-11-06T12:00:00Z"
+    },
+    {
+      "instructionId": "TEST-TRAVELCARD",
+      "cardNumber": "9903160001",
+      "type": "TRAVELCARD_LOAD",
+      "travelcard": {
+        "zoneCoverage": [
+          1,
+          2,
+          3
+        ],
+        "validFrom": "2026-11-06",
+        "validUntil": "2026-11-12"
+      },
+      "issuedAt": "2026-11-06T12:00:01Z"
+    }
+  ],
+  "applied": {
+    "9903160001": [
+      "TEST-TOPUP"
+    ]
+  },
+  "failed": {
+    "9903160001": [
+      {
+        "instruction": {
+          "instructionId": "TEST-TRAVELCARD",
+          "cardNumber": "9903160001",
+          "type": "TRAVELCARD_LOAD",
+          "travelcard": {
+            "zoneCoverage": [
+              1,
+              2,
+              3
+            ],
+            "validFrom": "2026-11-06",
+            "validUntil": "2026-11-12"
+          },
+          "issuedAt": "2026-11-06T12:00:01Z"
+        },
+        "failedAt": "2026-11-06T12:00:02Z",
+        "reason": "TRAVELCARD_COVERAGE_NOT_CONTIGUOUS"
+      }
+    ]
+  }
+}

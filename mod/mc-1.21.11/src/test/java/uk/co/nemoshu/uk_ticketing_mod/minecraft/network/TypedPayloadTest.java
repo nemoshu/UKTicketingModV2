@@ -1,0 +1,93 @@
+package uk.co.nemoshu.uk_ticketing_mod.minecraft.network;
+
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.screen.DeviceConfigurationScreenHandler;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.screen.PomScreenHandler;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.screen.PomView;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.service.PomSnapshot;
+import io.netty.buffer.Unpooled;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import org.junit.jupiter.api.Test;
+import java.util.List;
+import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.*;
+
+class TypedPayloadTest {
+    @Test
+    void commandsAndRepliesRoundTripAsTypedPayloads() {
+        var pos = new BlockPos(-8, 64, 11);
+        roundTrip(PomPayloads.Command.CODEC, new PomPayloads.Command(pos, "top_up", "20.00"));
+        roundTrip(DeviceConfigurationPayloads.Save.CODEC, new DeviceConfigurationPayloads.Save(pos,
+                "ENTRY", "SYN", "Synthetic", true, "bus", "route", "driver", "journey", "cfg"));
+        roundTrip(PomPayloads.Result.CODEC, new PomPayloads.Result(false, "refused", Optional.empty()));
+        roundTrip(DeviceConfigurationPayloads.Result.CODEC, new DeviceConfigurationPayloads.Result(true, "saved",
+                Optional.of(new DeviceConfigurationPayloads.EffectiveConfiguration("ENTRY", "SYN", "", ""))));
+        assertEquals(PomPayloads.COMMAND, new PomPayloads.Command(pos, "history", "").type());
+    }
+
+    @Test
+    void screenOpeningAndSnapshotResultsPreserveTypedData() {
+        var snapshot = new PomSnapshot(PomView.CARD_HOME, Optional.empty(), false, Optional.empty(), "0.00",
+                List.of(), "Adult", List.of(), Optional.empty(), List.of(), false, List.of());
+        roundTrip(PomScreenHandler.OpeningData.CODEC, new PomScreenHandler.OpeningData(BlockPos.ZERO, snapshot));
+        roundTrip(PomPayloads.Result.CODEC, new PomPayloads.Result(true, "shown", Optional.of(snapshot)));
+        roundTrip(DeviceConfigurationScreenHandler.OpeningData.CODEC,
+                new DeviceConfigurationScreenHandler.OpeningData(BlockPos.ZERO, "BARRIER", "ENTRY", true,
+                        List.of("ENTRY", "EXIT"), "SYN", "label", false, "", "", "", "", ""));
+    }
+
+    @Test
+    void malformedTruncatedAndOverlongCommandsAreRejected() {
+        var buf = buffer();
+        try {
+            buf.writeBlockPos(BlockPos.ZERO);
+            buf.writeUtf("x".repeat(65));
+            buf.writeUtf("");
+            assertThrows(RuntimeException.class, () -> PomPayloads.Command.CODEC.decode(buf));
+            buf.clear();
+            buf.writeBlockPos(BlockPos.ZERO);
+            assertThrows(RuntimeException.class, () -> DeviceConfigurationPayloads.Save.CODEC.decode(buf));
+            buf.clear();
+            assertThrows(RuntimeException.class, () -> PomPayloads.Command.CODEC.encode(buf,
+                    new PomPayloads.Command(BlockPos.ZERO, "top_up", "x".repeat(129))));
+        } finally { buf.release(); }
+    }
+
+    @Test
+    void negativeAndImpossibleScreenCollectionSizesAreRejected() {
+        for (int count : new int[] {-1, Integer.MAX_VALUE}) {
+            var buf = buffer();
+            try {
+                buf.writeBlockPos(BlockPos.ZERO);
+                buf.writeUtf("BARRIER");
+                buf.writeUtf("ENTRY");
+                buf.writeBoolean(true);
+                buf.writeInt(count);
+                assertThrows(IllegalArgumentException.class, () -> DeviceConfigurationScreenHandler.OpeningData.CODEC.decode(buf));
+                buf.clear();
+                buf.writeEnum(PomView.CARD_HOME);
+                buf.writeBoolean(false);
+                buf.writeBoolean(false);
+                buf.writeBoolean(false);
+                buf.writeUtf("0.00");
+                buf.writeVarInt(count);
+                assertThrows(IllegalArgumentException.class, () -> PomScreenHandler.readSnapshot(buf));
+            } finally { buf.release(); }
+        }
+    }
+
+    private static RegistryFriendlyByteBuf buffer() {
+        return new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+    }
+
+    private static <T> void roundTrip(StreamCodec<RegistryFriendlyByteBuf, T> codec, T value) {
+        var buf = buffer();
+        try {
+            codec.encode(buf, value);
+            assertEquals(value, codec.decode(buf));
+            assertEquals(0, buf.readableBytes());
+        } finally { buf.release(); }
+    }
+}

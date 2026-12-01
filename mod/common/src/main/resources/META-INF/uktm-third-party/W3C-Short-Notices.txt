@@ -1,0 +1,38 @@
+W3C-origin resources in jetty-schemas 5.2
+
+Applicable terms: W3C Software and Document Notice and License, 2015-05-13.
+Full notice: W3C-Software-and-Document-License-2015.txt
+Dated licence: https://www.w3.org/copyright/software-license-2015/
+Dated short-notice template: https://www.w3.org/Consortium/Legal/2015/copyright-software-short-notice.html
+The generic URL in each original template below is retained; the applicable
+dated terms for these accompanying notices are the 2015 text identified above.
+
+XMLSchema.dtd: https://www.w3.org/TR/2001/REC-xmlschema-1-20010502/
+
+Copyright © 2001 World Wide Web Consortium, (Massachusetts Institute of Technology, European Research Consortium for Informatics and Mathematics, Keio University, Beihang). All Rights Reserved. This work is distributed under the W3C® Software and Document License [1] in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+[1] http://www.w3.org/Consortium/Legal/copyright-software
+
+Derived from XML Schema Part 1: Structures, https://www.w3.org/TR/2001/REC-xmlschema-1-20010502/; the bundled bytes are those of
+jetty-schemas 5.2 at 43f2a4bb4094d126d965e59e9d35b54ff7466cd0 and may differ
+from the copies currently served by W3C.
+
+datatypes.dtd: https://www.w3.org/TR/2001/REC-xmlschema-2-20010502/
+
+Copyright © 2001 World Wide Web Consortium, (Massachusetts Institute of Technology, European Research Consortium for Informatics and Mathematics, Keio University, Beihang). All Rights Reserved. This work is distributed under the W3C® Software and Document License [1] in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+[1] http://www.w3.org/Consortium/Legal/copyright-software
+
+Derived from XML Schema Part 2: Datatypes, https://www.w3.org/TR/2001/REC-xmlschema-2-20010502/; the bundled bytes are those of
+jetty-schemas 5.2 at 43f2a4bb4094d126d965e59e9d35b54ff7466cd0 and may differ
+from the copies currently served by W3C.
+
+xml.xsd: http://www.w3.org/2001/xml.xsd
+
+Copyright © 2001 World Wide Web Consortium, (Massachusetts Institute of Technology, European Research Consortium for Informatics and Mathematics, Keio University, Beihang). All Rights Reserved. This work is distributed under the W3C® Software and Document License [1] in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+[1] http://www.w3.org/Consortium/Legal/copyright-software
+
+Derived from the XML namespace schema, http://www.w3.org/2001/xml.xsd; the bundled bytes are those of
+jetty-schemas 5.2 at 43f2a4bb4094d126d965e59e9d35b54ff7466cd0 and may differ
+from the copies currently served by W3C.

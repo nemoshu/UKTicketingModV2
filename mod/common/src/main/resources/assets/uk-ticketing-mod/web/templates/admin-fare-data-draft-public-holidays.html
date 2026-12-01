@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Public Holidays</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} Public Holidays</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+
+    <section class="panel">
+        <h2>Configured public holidays</h2>
+        {{publicHolidays}}
+    </section>
+
+    <section class="panel">
+        <h2>Add public holiday</h2>
+        {{defects}}
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/public-holidays">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label for="public-holiday-date">Date</label>
+            <input id="public-holiday-date" type="date" name="date" value="{{date}}" required {{dateAttributes}}>
+            {{dateError}}
+            <button type="submit">Add public holiday</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

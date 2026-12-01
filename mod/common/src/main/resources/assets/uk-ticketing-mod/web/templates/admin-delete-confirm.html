@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Confirm Deletion</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+    <p><a href="{{backPath}}">Cancel</a></p>
+    <h1>Confirm Deletion</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <section class="panel danger-panel">
+        <h2>{{itemType}}</h2>
+        <p>Delete <strong>{{itemId}}</strong>.</p>
+        <p class="muted">{{itemDescription}}</p>
+        <form class="form" method="post" action="{{actionPath}}">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="confirm" value="delete">
+            <button class="danger" type="submit">Delete</button>
+            <a href="{{backPath}}">Cancel</a>
+        </form>
+    </section>
+</main>
+</body>
+</html>

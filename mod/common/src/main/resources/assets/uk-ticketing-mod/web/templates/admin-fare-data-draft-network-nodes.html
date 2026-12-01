@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Transport-network Nodes</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} Transport-network Nodes</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+
+    <section class="panel">
+        <h2>Configured nodes</h2>
+        {{networkNodes}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update node</h2>
+        {{defects}}
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/network-nodes">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="originalNodeId" value="{{originalNodeId}}">
+            <label for="network-node-node-id">Node id</label>
+            <input id="network-node-node-id" name="nodeId" value="{{nodeId}}" required {{nodeIdAttributes}}>
+            {{nodeIdError}}
+            <label for="network-node-station-id">Farewise station</label>
+            <select id="network-node-station-id" name="stationId" required {{stationIdAttributes}}>{{stationOptions}}</select>
+            {{stationIdError}}
+            <label for="network-node-kind">Operational kind</label>
+            <input id="network-node-kind" name="kind" value="{{kind}}" required {{kindAttributes}}>
+            {{kindError}}
+            <label><input type="checkbox" name="inService" {{inServiceChecked}}> In service</label>
+            <button type="submit">Save node</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Top Up {{cardNumber}}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+    <p><a href="/customer/cards/{{cardNumber}}">Card {{cardNumber}}</a></p>
+    <h1>Top up</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <p class="muted">This queues a top-up. Afterwards, present the card at a barrier or validator to add it to the card.</p>
+    <form class="form" method="post" action="/customer/cards/{{cardNumber}}/top-up">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <label>Amount
+            <select name="amountPence" required>
+                {{topUpOptions}}
+            </select>
+        </label>
+        <button type="submit">Queue top-up</button>
+    </form>
+</main>
+</body>
+</html>

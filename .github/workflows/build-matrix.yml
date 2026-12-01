@@ -1,0 +1,259 @@
+name: Build matrix
+
+# Plan 018 slice 18.3 (InS): one cell per implemented target in ci/targets.json. Shared tests run once;
+# each adapter cell builds, tests, inspects its distributable and runs the installed dedicated-server smoke.
+# Planned targets have no cell and are never reported as passing.
+# Gradle itself runs on ci/targets.json gradle_host_java; compilers, tests and the installed server run on
+# each target's game Java, which is installed first and handed to Gradle's toolchain resolution by path.
+
+# CI budget (#341): the account has a fixed 3,000 Actions minutes a month and a full run costs ~15 billed minutes.
+# Draft pull requests do not run (they run when marked ready for review, or by manual dispatch), and changes
+# confined to non-build paths do not trigger a run. No branch requires these checks, so a skipped run blocks nothing.
+on:
+  pull_request:
+    branches:
+      - implementation
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "**"
+      # Evidence, plans, legislation and most Markdown are not build inputs (#341 CI budget; Markdown inputs are re-included below) ...
+      - "!working/**"
+      - "!implementation-plans/**"
+      - "!UK-Ticketing-Mod-*.md"
+      - "!**/*.md"
+      # Release data (notes, shipped list, example asset) is read only by release.yml at tag time, never by the build.
+      - "!release/**"
+      - "COPYRIGHT-SCOPE.md" # packaged own-work notice: a build input after adoption
+      # ... except this evidence file, which ValidationSoundResourcesTest reads in every adapter.
+      - "working/device-geometry-308/**"
+  push:
+    branches:
+      - implementation
+    paths:
+      - "**"
+      # Evidence, plans, legislation and most Markdown are not build inputs (#341 CI budget; Markdown inputs are re-included below) ...
+      - "!working/**"
+      - "!implementation-plans/**"
+      - "!UK-Ticketing-Mod-*.md"
+      - "!**/*.md"
+      # Release data (notes, shipped list, example asset) is read only by release.yml at tag time, never by the build.
+      - "!release/**"
+      - "COPYRIGHT-SCOPE.md" # packaged own-work notice: a build input after adoption
+      # ... except this evidence file, which ValidationSoundResourcesTest reads in every adapter.
+      - "working/device-geometry-308/**"
+  # Manual run. upload_distributions lets the pre-tag hosted check (#335) collect the four exact distribution jars
+  # for comparison with the accepted hashes; it defaults to false, so an ordinary manual run uploads nothing.
+  workflow_dispatch:
+    inputs:
+      upload_distributions:
+        description: Upload each target's exact distribution jar (from ci/targets.json) after all its gates pass
+        type: boolean
+        default: false
+  # Called by release.yml for a tag build (19.5). Path filters and the draft skip do not apply to a call, and a tag
+  # build always runs the full matrix: the post-merge de-duplication below is limited to branch pushes.
+  workflow_call:
+    inputs:
+      upload_distributions:
+        description: Upload each target's exact distribution jar (from ci/targets.json) after all its gates pass
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  # Read-only, for ci/already_verified.py on pushes (associated pull request and its prior matrix run).
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: build-matrix-${{ github.ref }}
+  cancel-in-progress: true
+
+# Exact JDK builds, by Java major. The installed-client accepted candidates were compiled with these builds, and the
+# release assembly requires byte-identical jars (#335). A floating major drifts: Temurin 17.0.21+2 changed javac output
+# for 16 common classes and 3 mc-1.20.1 classes (run 46613458545). A major with no entry here resolves to an empty
+# version, so setup-java fails instead of floating. Every Gradle call disables toolchain auto-detection, so Gradle
+# compiles only with these builds (the runner image's preinstalled JDKs would otherwise win: run 46618277686), and
+# runs javaToolchains first to record which JDKs it saw.
+env:
+  JAVA_17_DISTRIBUTION: zulu
+  JAVA_17_VERSION: "17.0.1"
+  JAVA_21_DISTRIBUTION: oracle
+  JAVA_21_VERSION: "21.0.3"
+  JAVA_25_DISTRIBUTION: temurin
+  # Adoptium lists Temurin builds as <version>+<build>.0.LTS; a bare "25.0.5" resolves to the +100000002 respin.
+  JAVA_25_VERSION: "25.0.5+8.0.LTS"
+
+jobs:
+  contract:
+    name: CI contract
+    # Every other job needs this one, so a draft pull request skips the whole matrix.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+      host_java: ${{ steps.targets.outputs.host_java }}
+      runtime_probe_boot: ${{ steps.targets.outputs.runtime_probe_boot }}
+      verified: ${{ steps.dedup.outputs.verified }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: dedup
+        name: Skip a post-merge rerun of a tree already verified at its pull request head (#341)
+        if: github.event_name == 'push' && github.ref_type == 'branch'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 ci/already_verified.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" build-matrix.yml >> "$GITHUB_OUTPUT"
+      - name: Check settings, targets and registry expectations agree
+        run: python3 ci/check_targets.py .
+      - id: targets
+        name: List implemented targets
+        run: |
+          echo "targets=$(python3 -c 'import json; print(json.dumps([t["project"] for t in json.load(open("ci/targets.json"))["implemented"]]))')" >> "$GITHUB_OUTPUT"
+          echo "host_java=$(python3 -c 'import json; print(json.load(open("ci/targets.json"))["gradle_host_java"])')" >> "$GITHUB_OUTPUT"
+          echo "runtime_probe_boot=$(python3 -c 'import json; print(json.load(open("ci/targets.json"))["runtime_probe_boot"])')" >> "$GITHUB_OUTPUT"
+
+  common:
+    # A push whose tree already passed the full matrix at its pull request head runs only the contract job.
+    if: needs.contract.outputs.verified != 'true'
+    name: Shared module (Java 17)
+    needs: contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: game
+        name: Game and toolchain Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: ${{ env.JAVA_17_DISTRIBUTION }}
+          java-version: ${{ env.JAVA_17_VERSION }}
+      - name: Gradle host Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: ${{ env[format('JAVA_{0}_DISTRIBUTION', needs.contract.outputs.host_java)] }}
+          java-version: ${{ env[format('JAVA_{0}_VERSION', needs.contract.outputs.host_java)] }}
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test and check common
+        working-directory: mod
+        run: ./gradlew --no-daemon -Porg.gradle.java.installations.auto-detect=false "-Porg.gradle.java.installations.paths=${{ steps.game.outputs.path }}" javaToolchains :common:check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-common
+          path: mod/common/build/test-results/test/
+
+  adapter:
+    name: ${{ matrix.project }}
+    needs: [contract, common]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.contract.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: target
+        name: Read target Java version and installed-runtime gate
+        run: |
+          read_target() { python3 -c 'import json,sys; print(next(t[sys.argv[2]] for t in json.load(open("ci/targets.json"))["implemented"] if t["project"] == sys.argv[1]))' '${{ matrix.project }}' "$1"; }
+          echo "java=$(read_target java)" >> "$GITHUB_OUTPUT"
+          echo "installed_runtime=$(read_target installed_runtime)" >> "$GITHUB_OUTPUT"
+          echo "package_task=$(read_target package_task)" >> "$GITHUB_OUTPUT"
+          echo "distribution=$(read_target distribution)" >> "$GITHUB_OUTPUT"
+      - id: java17
+        name: Shared module toolchain Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: ${{ env.JAVA_17_DISTRIBUTION }}
+          java-version: ${{ env.JAVA_17_VERSION }}
+      - id: game
+        name: Target game Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: ${{ env[format('JAVA_{0}_DISTRIBUTION', steps.target.outputs.java)] }}
+          java-version: ${{ env[format('JAVA_{0}_VERSION', steps.target.outputs.java)] }}
+      - name: Gradle host Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: ${{ env[format('JAVA_{0}_DISTRIBUTION', needs.contract.outputs.host_java)] }}
+          java-version: ${{ env[format('JAVA_{0}_VERSION', needs.contract.outputs.host_java)] }}
+      - uses: gradle/actions/setup-gradle@v4
+      - id: package
+        name: Test, check and package the adapter
+        working-directory: mod
+        run: ./gradlew --no-daemon -Porg.gradle.java.installations.auto-detect=false "-Porg.gradle.java.installations.paths=${{ steps.java17.outputs.path }},${{ steps.game.outputs.path }}" javaToolchains :${{ matrix.project }}:check :${{ matrix.project }}:${{ steps.target.outputs.package_task }}
+      - name: Inspect the distributable
+        run: python3 ci/inspect_distribution.py . ${{ matrix.project }} | tee inspect-${{ matrix.project }}.json
+      - name: Installed dedicated-server smoke (target game Java)
+        # Per-target gate: a newly implemented target runs no installed server until AS disposition.
+        if: ${{ steps.target.outputs.installed_runtime == 'enabled' }}
+        env:
+          JAVA_HOME: ${{ steps.game.outputs.path }}
+        run: python3 ci/smoke_server.py . ${{ matrix.project }} "$RUNNER_TEMP/smoke-${{ matrix.project }}" "$RUNNER_TEMP/smoke-cache"
+      - name: Runtime probe static checks (corpus hashes, probe compile; no server)
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        env:
+          JAVA_HOME: ${{ steps.game.outputs.path }}
+        run: python3 ci/runtime_probe.py --static-only . ${{ matrix.project }} "$RUNNER_TEMP/probe-static-${{ matrix.project }}"
+      - name: Installed runtime Gson origin and storage-corpus replay (target game Java)
+        # Runs only once ci/targets.json runtime_probe_boot is 'enabled', after AS review/disposition.
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && needs.contract.outputs.runtime_probe_boot == 'enabled' && steps.target.outputs.installed_runtime == 'enabled' }}
+        env:
+          JAVA_HOME: ${{ steps.game.outputs.path }}
+        run: python3 ci/runtime_probe.py . ${{ matrix.project }} "$RUNNER_TEMP/probe-${{ matrix.project }}" "$RUNNER_TEMP/smoke-cache"
+      - name: Collect smoke and runtime-probe reports and logs
+        if: always()
+        run: |
+          mkdir -p smoke-${{ matrix.project }} probe-${{ matrix.project }}
+          cp "$RUNNER_TEMP/smoke-${{ matrix.project }}"/report.json "$RUNNER_TEMP/smoke-${{ matrix.project }}"/server-boot*.log smoke-${{ matrix.project }}/ 2>/dev/null || true
+          cp "$RUNNER_TEMP/probe-static-${{ matrix.project }}"/runtime-probe-static.json probe-${{ matrix.project }}/ 2>/dev/null || true
+          probe="$RUNNER_TEMP/probe-${{ matrix.project }}"
+          cp "$probe"/runtime-probe.json "$probe"/server-probe.log "$probe"/classload-gson.txt probe-${{ matrix.project }}/ 2>/dev/null || true
+          cp -r "$probe"/probe-output probe-${{ matrix.project }}/ 2>/dev/null || true
+      - name: Upload the exact distribution for a release build
+        # Only when release.yml calls with it, or a manual run requests it, and only if every earlier gate step in this cell succeeded.
+        if: ${{ success() && inputs.upload_distributions }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: distribution-${{ matrix.project }}
+          path: ${{ steps.target.outputs.distribution }}
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-${{ matrix.project }}
+          path: mod/${{ matrix.project }}/build/test-results/test/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence-${{ matrix.project }}
+          path: |
+            inspect-${{ matrix.project }}.json
+            smoke-${{ matrix.project }}/
+            probe-${{ matrix.project }}/
+
+  test-identities:
+    name: Test identities
+    needs: [common, adapter]
+    if: always() && needs.common.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-results-*
+          path: results
+      - name: Place results by project
+        run: |
+          for dir in results/test-results-*; do
+            project="${dir#results/test-results-}"
+            mkdir -p "mod/$project/build/test-results"
+            cp -r "$dir" "mod/$project/build/test-results/test"
+          done
+      - name: Collect and compare with the baseline
+        run: |
+          python3 ci/test_identities.py collect mod test-identities.txt
+          python3 ci/test_identities.py compare ci/baselines/test-identities.txt test-identities.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-identities
+          path: test-identities.txt

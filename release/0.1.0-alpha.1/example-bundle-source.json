@@ -1,0 +1,16 @@
+{
+  "asset_name": "uk-ticketing-mod-example-configuration-0.1.0-alpha.1.json",
+  "source_revision": "23d0f9d840f22bab30c2f1f4bffb8c9796f87610",
+  "source_path": "release/0.1.0-alpha.1/example-configuration.json",
+  "bytes": 462877,
+  "sha256": "8f242ef2c8f7fea136785d3e0d187ef64d367be38a5a1dcdbec58e55c61e6cb0",
+  "content": "Generic public display labels; unchanged demo fares, place identities, IDs and network. Not current official fare data. No automatic import.",
+  "publication": "Prepared separately; not published. Actual release must retain these bytes/hash or review a new source manifest.",
+  "origin": {
+    "revision": "5d200be5c151374fbb00ab9127874c8faf6c88bf",
+    "path": "mod/example-data/v1-migrated-configuration-bundle.json",
+    "sha256": "5fe4eba43077d203f50d3a4401d490f93c668ee2450cb73fd00c66bc3c2166d2",
+    "display_label_changes": 57,
+    "internal_identifiers_and_fares_preserved": true
+  }
+}

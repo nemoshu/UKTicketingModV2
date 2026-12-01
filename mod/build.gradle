@@ -1,0 +1,74 @@
+plugins {
+    id 'base'
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+    id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+}
+
+if (JavaVersion.current() != JavaVersion.VERSION_25) {
+    throw new GradleException('Gradle requires a Java 25 host; common and 1.20.1 use Java 17, 1.21.1 and 1.21.11 use Java 21, 26.3 uses Java 25.')
+}
+
+allprojects {
+    version = rootProject.mod_version
+    group = rootProject.maven_group
+    tasks.withType(AbstractArchiveTask).configureEach {
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
+    repositories {
+        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+    }
+}
+
+subprojects {
+    plugins.withId('java') {
+        java { toolchain.languageVersion = JavaLanguageVersion.of(17) }
+        tasks.withType(JavaCompile).configureEach { options.release = 17 }
+        tasks.withType(Test).configureEach {
+            javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+            useJUnitPlatform()
+            systemProperty 'uktm.repositoryRoot', rootProject.projectDir.parentFile.absolutePath
+        }
+        tasks.withType(JavaExec).configureEach {
+            javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+        }
+    }
+}
+
+def modules = ['common', 'mc-1.20.1', 'mc-1.21.1', 'mc-1.21.11', 'mc-26.3']
+['check', 'clean'].each { name ->
+    tasks.named(name) { dependsOn modules.collect { ':' + it + ':' + name } }
+}
+['test', 'testClasses', 'sourcesJar'].each { name ->
+    tasks.register(name) { dependsOn modules.collect { ':' + it + ':' + name } }
+}
+
+def distribution = tasks.register('distribution', Copy) {
+    dependsOn ':mc-1.20.1:remapJar', ':mc-1.20.1:remapSourcesJar',
+            ':mc-1.21.1:remapJar', ':mc-1.21.1:remapSourcesJar',
+            ':mc-1.21.11:remapJar', ':mc-1.21.11:remapSourcesJar',
+            ':mc-26.3:jar', ':mc-26.3:sourcesJar', ':common:sourcesJar'
+    from(layout.projectDirectory.file("mc-1.20.1/build/libs/${archives_base_name}-${mod_version}.jar"))
+    from(layout.projectDirectory.file("mc-1.20.1/build/libs/${archives_base_name}-${mod_version}-sources.jar"))
+    from(layout.projectDirectory.file("mc-1.21.1/build/libs/uk-ticketing-mod-mc-1.21.1-${mod_version}.jar"))
+    from(layout.projectDirectory.file("mc-1.21.1/build/libs/uk-ticketing-mod-mc-1.21.1-${mod_version}-sources.jar"))
+    from(layout.projectDirectory.file("mc-1.21.11/build/libs/uk-ticketing-mod-mc-1.21.11-${mod_version}.jar"))
+    from(layout.projectDirectory.file("mc-1.21.11/build/libs/uk-ticketing-mod-mc-1.21.11-${mod_version}-sources.jar"))
+    from(layout.projectDirectory.file("mc-26.3/build/libs/uk-ticketing-mod-mc-26.3-${mod_version}.jar"))
+    from(layout.projectDirectory.file("mc-26.3/build/libs/uk-ticketing-mod-mc-26.3-${mod_version}-sources.jar"))
+    from(layout.projectDirectory.file("common/build/libs/uk-ticketing-common-${mod_version}-sources.jar"))
+    into layout.buildDirectory.dir('libs')
+}
+tasks.named('assemble') { dependsOn distribution }
+tasks.register('remapJar') { dependsOn distribution }
+
+tasks.register('roundCClockAgent', Copy) {
+    dependsOn ':mc-1.20.1:roundCClockAgent'
+    from(layout.projectDirectory.file("mc-1.20.1/build/libs/${archives_base_name}-${mod_version}-round-c-test-clock.jar"))
+    into layout.buildDirectory.dir('libs')
+}
+
+['runAudienceTaskFixture', 'runRoundCFixture', 'runAudienceHistoryFixture', 'runInGameTaskFixture'].each { name ->
+    tasks.register(name) { dependsOn ':common:' + name }
+}

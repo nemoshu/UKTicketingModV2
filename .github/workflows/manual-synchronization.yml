@@ -1,0 +1,51 @@
+name: Manual synchronization
+
+# Plan 019 19.5 (InS): in-tree manual checks on whichever branch or pull request is being tested. This replaces the
+# former cross-branch main/implementation manifest comparison, which failed by design on every pull request before
+# its twin merged and pointed at retired paths. Agreement between main and implementation is established by the
+# reviewed production-to-main reconciliation instead. The packaged copy in every jar is checked by the build matrix.
+# CI budget (#341): one small Linux job (about 1 billed minute), only when the manual or its link sources change.
+
+on:
+  pull_request:
+    paths:
+      - "user-manual/**"
+      - "mod/common/src/main/resources/assets/uk-ticketing-mod/web/templates/**"
+      - "mod/common/src/main/java/uk/co/nemoshu/uk_ticketing_mod/web/**"
+      - "ci/check_manual.py"
+      - ".github/workflows/manual-synchronization.yml"
+  push:
+    branches:
+      - main
+      - implementation
+    paths:
+      - "user-manual/**"
+      - "mod/common/src/main/resources/assets/uk-ticketing-mod/web/templates/**"
+      - "mod/common/src/main/java/uk/co/nemoshu/uk_ticketing_mod/web/**"
+      - "ci/check_manual.py"
+      - ".github/workflows/manual-synchronization.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manual-synchronization-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  manual:
+    name: Manual freshness, manifest, tests and links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the manual generator's only dependency (pinned)
+        run: python -m pip install --disable-pip-version-check "markdown-it-py==3.0.0"
+      # Order matters: the manual tests rebuild user-manual/site in place, so the freshness check must run first.
+      - name: Freshness, manifest and links from web templates/servlet into the manual
+        run: python ci/check_manual.py .
+      - name: Manual tests
+        run: python -m unittest discover -s user-manual -p "test_*.py" -v

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create Administrator Account</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+    <p><a href="/admin/accounts">Administrator accounts</a></p>
+    <h1>Create Administrator Account</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+    <form class="form" method="post" action="/admin/accounts">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <label for="admin-account-new-username">Username</label>
+        <input id="admin-account-new-username" name="username" value="{{username}}" autocomplete="username" required {{usernameAttributes}}>
+        {{usernameError}}
+        <label for="admin-account-new-password">Password</label>
+        <input id="admin-account-new-password" type="password" name="password" autocomplete="new-password" required {{passwordAttributes}}>
+        {{passwordError}}
+        <button type="submit">Create account</button>
+    </form>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

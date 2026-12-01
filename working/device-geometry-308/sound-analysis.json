@@ -1,0 +1,31 @@
+{
+  "method": "Decode shipped Ogg Vorbis and count separated 5ms RMS groups above 0.03; not live client/audio evidence",
+  "soundfile": "0.13.1",
+  "libsndfile": "1.2.2",
+  "cues": {
+    "validator_success": {
+      "sha256": "ed3f9ca13f69724cbdb4091bdf5e8ef1e9d25ba7ff5aae0da7ba5009bcb5a5ec",
+      "tones": 1,
+      "sample_rate": 44100,
+      "channels": 1,
+      "frames": 7938,
+      "seconds": 0.18
+    },
+    "validator_fail": {
+      "sha256": "c558751f6f291a54791459d19bfcff8423b8713029eefbdc205660a270eb0441",
+      "tones": 2,
+      "sample_rate": 44100,
+      "channels": 1,
+      "frames": 15876,
+      "seconds": 0.36
+    },
+    "validator_emergency_fare": {
+      "sha256": "b0a62cb233c3f1db6df26f1864a46e80ce299b8ad800e3942ff9e08791a3dcf7",
+      "tones": 3,
+      "sample_rate": 44100,
+      "channels": 1,
+      "frames": 19845,
+      "seconds": 0.45
+    }
+  }
+}

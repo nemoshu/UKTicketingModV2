@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Travelcards {{cardNumber}}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+    <p><a href="/customer/cards/{{cardNumber}}">Card {{cardNumber}}</a></p>
+    <h1>Travelcards</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <p class="muted">This queues a Travelcard. Afterwards, present the card at a barrier or validator to load it onto the card.</p>
+    <form class="form" method="post" action="/customer/cards/{{cardNumber}}/travelcards">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <label>Product
+            <select name="productId" required>
+                {{productOptions}}
+            </select>
+        </label>
+        <label>Start date
+            <input type="date" name="startDate" value="{{startDate}}" required>
+        </label>
+        <button type="submit">Queue Travelcard</button>
+    </form>
+</main>
+</body>
+</html>

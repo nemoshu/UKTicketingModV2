@@ -1,0 +1,553 @@
+package uk.co.nemoshu.uk_ticketing_mod.web.service;
+
+import uk.co.nemoshu.uk_ticketing_mod.core.common.CardNumber;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.ConcessionEntitlement;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.DiscountEntitlement;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.FulInstructionId;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.Money;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.RailwayClock;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.RouteId;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
+import uk.co.nemoshu.uk_ticketing_mod.core.firmware.BusJourneyContext;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataRouteCatalogueSummary;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataSnapshot;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataSnapshotCatalogueEntry;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.JsonFareDataSnapshotStore;
+import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstruction;
+import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstructionType;
+import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterCardState;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ConcessionClassConfiguration;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonConcessionClassRepository;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonFulInstructionRepository;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonOysterCardRepository;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonPomHistoryEventRepository;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonTapRecordRepository;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonTravelcardProductRepository;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonValidationDeviceConfigurationRepository;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.TravelcardProductConfiguration;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ValidationDeviceConfiguration;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceForm;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceMode;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.service.PomMoneyFormatter;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminCardSummary;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminCustomerAccountSummary;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataSnapshotSummary;
+import uk.co.nemoshu.uk_ticketing_mod.web.auth.JsonWebCustomerAccountRepository;
+import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeHistoryPeriod;
+import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeHistoryPeriods;
+import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeHistoryView;
+import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeJourneyHistoryProjector;
+import uk.co.nemoshu.uk_ticketing_mod.web.display.DisplaySurface;
+import uk.co.nemoshu.uk_ticketing_mod.web.display.LocationDisplayNameResolver;
+
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public final class AdminBackOfficeService {
+    private final JsonWebCustomerAccountRepository customerAccountRepository;
+    private final JsonFareDataSnapshotStore fareDataSnapshotStore;
+    private final JsonOysterCardRepository cardRepository;
+    private final JsonFulInstructionRepository fulInstructionRepository;
+    private final JsonTravelcardProductRepository travelcardProductRepository;
+    private final JsonConcessionClassRepository concessionClassRepository;
+    private final JsonValidationDeviceConfigurationRepository validationDeviceConfigurationRepository;
+    private final JsonTapRecordRepository tapRecordRepository;
+    private final JsonPomHistoryEventRepository pomHistoryEventRepository;
+    private final RailwayClock railwayClock;
+    private final BackOfficeJourneyHistoryProjector historyProjector;
+    private final BackOfficeHistoryPeriods historyPeriods;
+    private final SurfaceTransportReferenceValidator surfaceTransportReferences;
+    private final AdminPublishedFareDataReferences publishedFareDataReferences;
+
+    public AdminBackOfficeService(
+            JsonWebCustomerAccountRepository customerAccountRepository,
+            Path fareDataDirectory,
+            JsonOysterCardRepository cardRepository,
+            JsonFulInstructionRepository fulInstructionRepository,
+            JsonTravelcardProductRepository travelcardProductRepository,
+            JsonConcessionClassRepository concessionClassRepository,
+            JsonValidationDeviceConfigurationRepository validationDeviceConfigurationRepository,
+            JsonTapRecordRepository tapRecordRepository,
+            JsonPomHistoryEventRepository pomHistoryEventRepository,
+            RailwayClock railwayClock
+    ) {
+        this(
+                customerAccountRepository,
+                fareDataDirectory,
+                cardRepository,
+                fulInstructionRepository,
+                travelcardProductRepository,
+                concessionClassRepository,
+                validationDeviceConfigurationRepository,
+                tapRecordRepository,
+                pomHistoryEventRepository,
+                railwayClock,
+                LocationDisplayNameResolver.raw(),
+                SurfaceTransportReferenceValidator.allowAny()
+        );
+    }
+
+    public AdminBackOfficeService(
+            JsonWebCustomerAccountRepository customerAccountRepository,
+            Path fareDataDirectory,
+            JsonOysterCardRepository cardRepository,
+            JsonFulInstructionRepository fulInstructionRepository,
+            JsonTravelcardProductRepository travelcardProductRepository,
+            JsonConcessionClassRepository concessionClassRepository,
+            JsonValidationDeviceConfigurationRepository validationDeviceConfigurationRepository,
+            JsonTapRecordRepository tapRecordRepository,
+            JsonPomHistoryEventRepository pomHistoryEventRepository,
+            RailwayClock railwayClock,
+            LocationDisplayNameResolver locationDisplayNameResolver
+    ) {
+        this(
+                customerAccountRepository,
+                fareDataDirectory,
+                cardRepository,
+                fulInstructionRepository,
+                travelcardProductRepository,
+                concessionClassRepository,
+                validationDeviceConfigurationRepository,
+                tapRecordRepository,
+                pomHistoryEventRepository,
+                railwayClock,
+                locationDisplayNameResolver,
+                SurfaceTransportReferenceValidator.allowAny(),
+                null
+        );
+    }
+
+    public AdminBackOfficeService(
+            JsonWebCustomerAccountRepository customerAccountRepository,
+            Path fareDataDirectory,
+            JsonOysterCardRepository cardRepository,
+            JsonFulInstructionRepository fulInstructionRepository,
+            JsonTravelcardProductRepository travelcardProductRepository,
+            JsonConcessionClassRepository concessionClassRepository,
+            JsonValidationDeviceConfigurationRepository validationDeviceConfigurationRepository,
+            JsonTapRecordRepository tapRecordRepository,
+            JsonPomHistoryEventRepository pomHistoryEventRepository,
+            RailwayClock railwayClock,
+            LocationDisplayNameResolver locationDisplayNameResolver,
+            SurfaceTransportReferenceValidator surfaceTransportReferences
+    ) {
+        this(
+                customerAccountRepository, fareDataDirectory, cardRepository, fulInstructionRepository,
+                travelcardProductRepository, concessionClassRepository, validationDeviceConfigurationRepository,
+                tapRecordRepository, pomHistoryEventRepository, railwayClock, locationDisplayNameResolver,
+                surfaceTransportReferences, null
+        );
+    }
+
+    public AdminBackOfficeService(
+            JsonWebCustomerAccountRepository customerAccountRepository,
+            Path fareDataDirectory,
+            JsonOysterCardRepository cardRepository,
+            JsonFulInstructionRepository fulInstructionRepository,
+            JsonTravelcardProductRepository travelcardProductRepository,
+            JsonConcessionClassRepository concessionClassRepository,
+            JsonValidationDeviceConfigurationRepository validationDeviceConfigurationRepository,
+            JsonTapRecordRepository tapRecordRepository,
+            JsonPomHistoryEventRepository pomHistoryEventRepository,
+            RailwayClock railwayClock,
+            LocationDisplayNameResolver locationDisplayNameResolver,
+            SurfaceTransportReferenceValidator surfaceTransportReferences,
+            AdminPublishedFareDataReferences publishedFareDataReferences
+    ) {
+        this.customerAccountRepository = customerAccountRepository;
+        this.fareDataSnapshotStore = new JsonFareDataSnapshotStore(fareDataDirectory);
+        this.cardRepository = cardRepository;
+        this.fulInstructionRepository = fulInstructionRepository;
+        this.travelcardProductRepository = travelcardProductRepository;
+        this.concessionClassRepository = concessionClassRepository;
+        this.validationDeviceConfigurationRepository = validationDeviceConfigurationRepository;
+        this.tapRecordRepository = tapRecordRepository;
+        this.pomHistoryEventRepository = pomHistoryEventRepository;
+        this.railwayClock = railwayClock;
+        this.surfaceTransportReferences = surfaceTransportReferences == null
+                ? SurfaceTransportReferenceValidator.allowAny()
+                : surfaceTransportReferences;
+        this.publishedFareDataReferences = publishedFareDataReferences;
+        this.historyProjector = new BackOfficeJourneyHistoryProjector(
+                railwayClock,
+                locationDisplayNameResolver,
+                DisplaySurface.ADMIN_WEBVIEW
+        );
+        this.historyPeriods = new BackOfficeHistoryPeriods(railwayClock);
+    }
+
+    public List<AdminCustomerAccountSummary> customerAccounts() {
+        return customerAccountRepository.all().stream()
+                .map(AdminCustomerAccountSummary::from)
+                .toList();
+    }
+
+    public List<AdminFareDataSnapshotSummary> fareDataSnapshots(Instant now) {
+        LocalDate activeDate = railwayClock.railwayDate(now);
+        Optional<String> activeSnapshotId = fareDataSnapshotStore.snapshotFor(activeDate)
+                .map(FareDataSnapshot::snapshotId);
+        return fareDataSnapshotStore.catalogue().stream()
+                .map(entry -> new AdminFareDataSnapshotSummary(
+                        entry.snapshotId(),
+                        entry.validFrom(),
+                        entry.file(),
+                        activeSnapshotId.filter(id -> id.equals(entry.snapshotId())).isPresent(),
+                        entry.validFrom().isAfter(activeDate)
+                ))
+                .toList();
+    }
+
+    public FareDataSnapshotCatalogueEntry publishFareDataSnapshot(String snapshotJson) {
+        return fareDataSnapshotStore.publishStrictAdminSubmission(snapshotJson);
+    }
+
+    public FareDataRouteCatalogueSummary previewFareDataRouteCatalogue(String snapshotJson) {
+        return fareDataSnapshotStore.previewRouteCatalogueStrictAdminSubmission(snapshotJson);
+    }
+
+    public String exportFareDataRouteCatalogue(String snapshotId) {
+        return fareDataSnapshotStore.exportRouteCatalogue(required(snapshotId, "fare data snapshot id"));
+    }
+
+    public List<TravelcardProductConfiguration> travelcardProducts() {
+        return travelcardProductRepository.allProducts().stream()
+                .sorted(Comparator.comparing(TravelcardProductConfiguration::id))
+                .toList();
+    }
+
+    public TravelcardProductConfiguration upsertTravelcardProduct(
+            String id,
+            String displayName,
+            String zonesText,
+            String fareText,
+            String validityDaysText,
+            boolean available
+    ) {
+        TravelcardProductConfiguration product = new TravelcardProductConfiguration(
+                required(id, "Travelcard product id"),
+                displayName,
+                parseZoneSet(zonesText),
+                PomMoneyFormatter.parseDecimalPounds(fareText),
+                positiveInt(validityDaysText, "validity days"),
+                available
+        );
+        travelcardProductRepository.upsert(product);
+        return product;
+    }
+
+    public void deleteTravelcardProduct(String productId) {
+        travelcardProductRepository.delete(required(productId, "Travelcard product id"));
+    }
+
+    public List<ConcessionClassConfiguration> concessionClasses() {
+        List<ConcessionClassConfiguration> values = new ArrayList<>();
+        values.add(ConcessionClassConfiguration.ADULT);
+        values.addAll(concessionClassRepository.allConfiguredClasses().stream()
+                .filter(concessionClass -> !concessionClass.id().equals(DiscountEntitlement.ADULT.value()))
+                .sorted(Comparator.comparing(ConcessionClassConfiguration::id))
+                .toList());
+        return List.copyOf(values);
+    }
+
+    public List<ConcessionClassConfiguration> availableConcessionClasses() {
+        return concessionClassRepository.availableClasses();
+    }
+
+    public ConcessionClassConfiguration upsertConcessionClass(
+            String id,
+            String displayName,
+            String discountEntitlement,
+            String validityDaysText,
+            boolean available
+    ) {
+        String classId = required(id, "concession class id");
+        if (classId.equals(DiscountEntitlement.ADULT.value())) {
+            throw new IllegalArgumentException("the standard adult concession class cannot be edited");
+        }
+        if (publishedFareDataReferences != null) {
+            publishedFareDataReferences.references(Instant.now()).requireDiscount(discountEntitlement);
+        }
+        ConcessionClassConfiguration concessionClass = new ConcessionClassConfiguration(
+                classId,
+                displayName,
+                new DiscountEntitlement(required(discountEntitlement, "discount entitlement")),
+                optionalPositiveInt(validityDaysText, "validity days"),
+                available
+        );
+        concessionClassRepository.upsert(concessionClass);
+        return concessionClass;
+    }
+
+    public void deleteConcessionClass(String concessionClassId) {
+        concessionClassRepository.delete(required(concessionClassId, "concession class id"));
+    }
+
+    public List<ValidationDeviceConfiguration> validationDeviceConfigurations() {
+        return validationDeviceConfigurationRepository.all();
+    }
+
+    public ValidationDeviceConfiguration upsertValidationDeviceConfiguration(
+            String configurationNumber,
+            String formText,
+            String modeText,
+            String stationIdText,
+            String displayLabel,
+            boolean acceptsOyster,
+            String busId,
+            String routeId,
+            String driverSessionId,
+            String farewiseJourneyId
+    ) {
+        ValidationDeviceForm form = parseForm(formText);
+        ValidationDeviceMode mode = parseMode(modeText);
+        Optional<StationId> stationId = optionalStation(stationIdText);
+        Optional<BusJourneyContext> busContext = optionalBusContext(busId, routeId, driverSessionId, farewiseJourneyId);
+        validateSurfaceTransportReferences(mode, stationId, busContext);
+        ValidationDeviceConfiguration configuration = new ValidationDeviceConfiguration(
+                required(configurationNumber, "configuration number"),
+                form,
+                mode,
+                stationId,
+                displayLabel,
+                acceptsOyster,
+                busContext
+        );
+        validationDeviceConfigurationRepository.upsert(configuration);
+        return configuration;
+    }
+
+    public void deleteValidationDeviceConfiguration(String configurationNumber) {
+        validationDeviceConfigurationRepository.delete(required(configurationNumber, "configuration number"));
+    }
+
+    public AdminCardSummary card(String cardNumberText, Instant now) {
+        CardNumber cardNumber = new CardNumber(required(cardNumberText, "card number"));
+        OysterCardState cardState = cardRepository.find(cardNumber)
+                .orElseThrow(() -> new IllegalArgumentException("Card number is not recognised."));
+        return new AdminCardSummary(
+                cardState,
+                fulInstructionRepository.pendingFor(cardNumber, now),
+                fulInstructionRepository.failuresFor(cardNumber)
+        );
+    }
+
+    public BackOfficeHistoryView history(String cardNumberText, Optional<String> selectedPeriodId, Instant now) {
+        CardNumber cardNumber = new CardNumber(required(cardNumberText, "card number"));
+        if (cardRepository.find(cardNumber).isEmpty()) {
+            throw new IllegalArgumentException("Card number is not recognised.");
+        }
+        BackOfficeHistoryView emptyView = historyPeriods.emptyView(selectedPeriodId, now);
+        BackOfficeHistoryPeriod selectedPeriod = emptyView.selectedPeriod();
+        return BackOfficeHistoryView.fromCompleteHistory(
+                emptyView.periods(),
+                selectedPeriod,
+                historyProjector.project(
+                        pomHistoryEventRepository.recentFor(cardNumber, Integer.MAX_VALUE),
+                        tapRecordRepository.historyFor(cardNumber)
+                )
+        );
+    }
+
+    public FulInstruction enqueueRefund(String cardNumberText, String amountText, Instant now) {
+        CardNumber cardNumber = requireExistingCard(cardNumberText);
+        Money amount = PomMoneyFormatter.parseDecimalPounds(amountText);
+        FulInstruction instruction = new FulInstruction(
+                new FulInstructionId("admin-refund-" + UUID.randomUUID()),
+                cardNumber,
+                FulInstructionType.REFUND,
+                Optional.of(amount),
+                Optional.empty(),
+                now
+        );
+        fulInstructionRepository.enqueue(instruction);
+        return instruction;
+    }
+
+    public FulInstruction enqueueConcessionUpdate(
+            String cardNumberText,
+            String concessionClassId,
+            String validFromText,
+            Instant now
+    ) {
+        CardNumber cardNumber = requireExistingCard(cardNumberText);
+        ConcessionClassConfiguration concessionClass = concessionClassRepository.findAvailable(concessionClassId)
+                .orElseThrow(() -> new IllegalArgumentException("Concession class is not available."));
+        ConcessionEntitlement concession = concessionClass.entitlementStarting(parseDate(validFromText));
+        FulInstruction instruction = new FulInstruction(
+                new FulInstructionId("admin-concession-" + UUID.randomUUID()),
+                cardNumber,
+                FulInstructionType.CONCESSION_UPDATE,
+                Optional.empty(),
+                Optional.empty(),
+                Optional.of(concession),
+                now
+        );
+        fulInstructionRepository.enqueue(instruction);
+        return instruction;
+    }
+
+    public FulInstruction enqueueTermination(String cardNumberText, Instant now) {
+        CardNumber cardNumber = requireExistingCard(cardNumberText);
+        FulInstruction instruction = new FulInstruction(
+                new FulInstructionId("admin-termination-" + UUID.randomUUID()),
+                cardNumber,
+                FulInstructionType.TERMINATION,
+                Optional.empty(),
+                Optional.empty(),
+                now
+        );
+        fulInstructionRepository.enqueue(instruction);
+        return instruction;
+    }
+
+    private CardNumber requireExistingCard(String cardNumberText) {
+        CardNumber cardNumber = new CardNumber(required(cardNumberText, "card number"));
+        if (cardRepository.find(cardNumber).isEmpty()) {
+            throw new IllegalArgumentException("Card number is not recognised.");
+        }
+        return cardNumber;
+    }
+
+    private static ZoneSet parseZoneSet(String zonesText) {
+        String text = required(zonesText, "zones");
+        List<Integer> numbers = new ArrayList<>();
+        for (String token : text.split("[,\\s]+")) {
+            if (token.isBlank()) {
+                continue;
+            }
+            if (token.contains("-")) {
+                String[] bounds = token.split("-", -1);
+                if (bounds.length != 2) {
+                    throw new IllegalArgumentException("zones must be a comma-separated list or range");
+                }
+                int start = parsePositiveInt(bounds[0], "zone");
+                int end = parsePositiveInt(bounds[1], "zone");
+                if (end < start) {
+                    throw new IllegalArgumentException("zone range must increase");
+                }
+                for (int zone = start; zone <= end; zone++) {
+                    numbers.add(zone);
+                }
+            } else {
+                numbers.add(parsePositiveInt(token, "zone"));
+            }
+        }
+        int[] values = numbers.stream().mapToInt(Integer::intValue).toArray();
+        return ZoneSet.fromNumbers(values);
+    }
+
+    private static int positiveInt(String text, String name) {
+        return parsePositiveInt(required(text, name), name);
+    }
+
+    private static Optional<Integer> optionalPositiveInt(String text, String name) {
+        if (text == null || text.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(parsePositiveInt(text, name));
+    }
+
+    private static int parsePositiveInt(String text, String name) {
+        try {
+            int value = Integer.parseInt(text.trim());
+            if (value <= 0) {
+                throw new IllegalArgumentException(name + " must be positive");
+            }
+            return value;
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException(name + " must be a whole number", exception);
+        }
+    }
+
+    private static LocalDate parseDate(String text) {
+        try {
+            return LocalDate.parse(required(text, "valid from"));
+        } catch (DateTimeParseException exception) {
+            throw new IllegalArgumentException("valid from date is invalid", exception);
+        }
+    }
+
+    private static ValidationDeviceForm parseForm(String text) {
+        try {
+            return ValidationDeviceForm.valueOf(required(text, "device form"));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("device form is invalid", exception);
+        }
+    }
+
+    private static ValidationDeviceMode parseMode(String text) {
+        return ValidationDeviceMode.parse(required(text, "device mode"))
+                .orElseThrow(() -> new IllegalArgumentException("device mode is invalid"));
+    }
+
+    private static Optional<StationId> optionalStation(String text) {
+        return text == null || text.isBlank() ? Optional.empty() : Optional.of(new StationId(text.trim()));
+    }
+
+    private static Optional<BusJourneyContext> optionalBusContext(
+            String busId,
+            String routeId,
+            String driverSessionId,
+            String farewiseJourneyId
+    ) {
+        boolean anyPresent = !blank(busId) || !blank(routeId) || !blank(driverSessionId) || !blank(farewiseJourneyId);
+        if (!anyPresent) {
+            return Optional.empty();
+        }
+        return Optional.of(new BusJourneyContext(
+                required(busId, "bus id"),
+                new RouteId(required(routeId, "route id")),
+                required(driverSessionId, "driver session id"),
+                required(farewiseJourneyId, "farewise journey id")
+        ));
+    }
+
+    private void validateSurfaceTransportReferences(
+            ValidationDeviceMode mode,
+            Optional<StationId> stationId,
+            Optional<BusJourneyContext> busContext
+    ) {
+        if (mode == ValidationDeviceMode.BUS) {
+            BusJourneyContext context = busContext.orElseThrow(
+                    () -> new IllegalArgumentException("bus reader requires bus, route, driver session, and farewise journey ids")
+            );
+            surfaceTransportReferences.requireKnownBusRoute(context.routeId().value());
+            return;
+        }
+        if (busContext.isPresent()) {
+            throw new IllegalArgumentException("bus journey context is only valid for bus reader configurations");
+        }
+        if (mode == ValidationDeviceMode.TRAM) {
+            StationId tramStopId = stationId.orElseThrow(
+                    () -> new IllegalArgumentException("tram reader requires a tram stop id in the station id field")
+            );
+            surfaceTransportReferences.requireKnownTramStop(tramStopId.value());
+            return;
+        }
+        if (publishedFareDataReferences != null) {
+            StationId railStationId = stationId.orElseThrow(
+                    () -> new IllegalArgumentException("rail validation device requires a station id")
+            );
+            publishedFareDataReferences.references(Instant.now()).requireStation(railStationId.value());
+        }
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private static String required(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(name + " must not be blank");
+        }
+        return value.trim();
+    }
+}

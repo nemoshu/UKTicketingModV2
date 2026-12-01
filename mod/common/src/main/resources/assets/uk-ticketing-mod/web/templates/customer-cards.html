@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Customer Cards</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <header class="bar">
+        <h1>Cards</h1>
+        <form method="post" action="/customer/logout">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <button type="submit">Log out</button>
+        </form>
+    </header>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+    <section class="panel">
+        <h2>Associated cards</h2>
+        {{cards}}
+    </section>
+    <section class="panel">
+        <h2>Associate card</h2>
+        <p class="muted">In Minecraft, hover over an issued Nautilus Card in your inventory to find its card number.</p>
+        <form class="form inline-form" method="post" action="/customer/cards/associate">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label for="customer-card-association-card-number">Card number
+                <input id="customer-card-association-card-number" name="cardNumber" value="{{cardNumber}}" required {{cardNumberAttributes}}>
+                {{cardNumberError}}
+            </label>
+            <button type="submit">Associate</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

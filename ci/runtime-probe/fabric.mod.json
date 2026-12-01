@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "uktm_ci_runtime_probe",
+  "version": "0.0.0-ci",
+  "name": "UK Ticketing CI runtime probe (CI only, never distributed)",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["uk_ticketing_ci.RuntimeProbe"]
+  },
+  "depends": {
+    "uk-ticketing-mod": "*"
+  }
+}

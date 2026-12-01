@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gateline Linkages</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script defer src="/static/admin-form-errors.js"></script>
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin">Admin Back-office</a></p>
+    <h1>Gateline Linkages</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Configured linkages</h2>
+        {{linkages}}
+    </section>
+
+    <section class="panel">
+        <h2>Exit absorption</h2>
+        <form class="form inline-form" method="post" action="/admin/gateline-linkages/settings">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label>In-gateline exit absorption window, seconds
+                <input id="gateline-settings-absorption-window-seconds" type="number" min="0" step="1" name="absorptionWindowSeconds" value="{{absorptionWindowSeconds}}" {{absorptionWindowSecondsAttributes}}>
+                {{absorptionWindowSecondsError}}
+            </label>
+            <button type="submit">Save</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Create linkage</h2>
+        <form class="form" method="post" action="/admin/gateline-linkages">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label>Linkage id
+                <input id="gateline-linkage-id" name="linkageId" value="{{linkageId}}" {{linkageIdAttributes}} required>
+                {{linkageIdError}}
+            </label>
+            <label>Rail station id
+                <select id="gateline-rail-station-id" name="railStationId" {{railStationIdAttributes}} required>
+                    {{railStationOptions}}
+                </select>
+                {{railStationIdError}}
+            </label>
+            <label>Tram stop
+                <select id="gateline-tram-stop-id" name="tramStopId" {{tramStopIdAttributes}} required>
+                    {{tramStopOptions}}
+                </select>
+                {{tramStopIdError}}
+            </label>
+            <label class="checkbox-row">
+                <input type="checkbox" name="enabled" {{enabledChecked}}>
+                Enabled
+            </label>
+            <button type="submit">Create</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

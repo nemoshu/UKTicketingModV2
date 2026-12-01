@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "uk-ticketing-mod:item/passenger_operated_machine"
+  }
+}

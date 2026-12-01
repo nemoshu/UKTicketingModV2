@@ -1,0 +1,183 @@
+plugins {
+    id 'net.fabricmc.fabric-loom'
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+ext {
+    minecraft_version = '26.3'
+    loader_version = '0.20.1'
+    fabric_version = '0.165.2+26.3'
+    archives_base_name = 'uk-ticketing-mod-mc-26.3'
+}
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    maven {
+        name = 'Fabric'
+        url = 'https://maven.fabricmc.net/'
+    }
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':common')
+    include project(':common')
+    testImplementation testFixtures(project(':common'))
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    implementation "com.google.code.gson:gson:2.10.1"
+    include "com.google.code.gson:gson:2.10.1"
+
+    implementation "org.eclipse.jetty:jetty-server:11.0.19"
+    implementation "org.eclipse.jetty:jetty-servlet:11.0.19"
+    implementation "org.eclipse.jetty:jetty-util:11.0.19"
+    include "org.eclipse.jetty:jetty-server:11.0.19"
+    include "org.eclipse.jetty:jetty-servlet:11.0.19"
+    include "org.eclipse.jetty:jetty-util:11.0.19"
+    include "org.eclipse.jetty:jetty-http:11.0.19"
+    include "org.eclipse.jetty:jetty-io:11.0.19"
+    include "org.eclipse.jetty:jetty-security:11.0.19"
+    include "org.eclipse.jetty.toolchain:jetty-jakarta-servlet-api:5.0.2"
+
+    testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.10.2"
+}
+
+processResources {
+    from(rootProject.file('../LICENSE')) {
+        into 'META-INF/uktm-own-work'
+        rename { 'LICENSE.txt' }
+    }
+    from(rootProject.file('../COPYRIGHT-SCOPE.md')) {
+        into 'META-INF/uktm-own-work'
+    }
+    inputs.property "version", project.version
+
+    filesMatching("fabric.mod.json") {
+        expand "version": inputs.properties.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+}
+
+tasks.withType(Test).configureEach {
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+tasks.withType(JavaExec).configureEach {
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+sourceSets {
+    roundCClock {
+        java.srcDir 'src/roundCClock/java'
+    }
+    roundCClockPackaging {
+        java.srcDir 'src/roundCClockPackaging/java'
+    }
+}
+
+dependencies {
+    roundCClockImplementation 'org.ow2.asm:asm:9.11.1'
+    roundCClockPackagingImplementation 'org.ow2.asm:asm-commons:9.11.1'
+    testImplementation sourceSets.roundCClock.output
+    testImplementation 'org.ow2.asm:asm:9.11.1'
+}
+
+def rawClockDirectory = layout.buildDirectory.dir('round-c-clock/raw')
+def relocatedClockDirectory = layout.buildDirectory.dir('round-c-clock/relocated')
+
+def stageRoundCClock = tasks.register('stageRoundCClock', Sync) {
+    into rawClockDirectory
+    from sourceSets.roundCClock.output
+    from({ configurations.roundCClockRuntimeClasspath.collect { zipTree(it) } })
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    exclude '**/module-info.class', 'META-INF/MANIFEST.MF', 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA'
+}
+
+def relocateRoundCClock = tasks.register('relocateRoundCClock', JavaExec) {
+    dependsOn stageRoundCClock, roundCClockPackagingClasses
+    classpath = sourceSets.roundCClockPackaging.runtimeClasspath
+    mainClass = 'uk.co.nemoshu.uktm_round_c_packaging.RelocateClockAsm'
+    inputs.dir rawClockDirectory
+    outputs.dir relocatedClockDirectory
+    args rawClockDirectory.get().asFile.absolutePath, relocatedClockDirectory.get().asFile.absolutePath
+    doFirst { project.delete(relocatedClockDirectory) }
+}
+
+def roundCClockAgent = tasks.register('roundCClockAgent', Jar) {
+    dependsOn relocateRoundCClock
+    archiveClassifier = 'round-c-test-clock'
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    from relocatedClockDirectory
+    manifest { attributes 'Premain-Class': 'uk.co.nemoshu.uktm_round_c_clock.RoundCClockAgent' }
+}
+
+test {
+    dependsOn roundCClockAgent, jar
+    systemProperty 'uktm.roundC.agentJar', roundCClockAgent.get().archiveFile.get().asFile.absolutePath
+    systemProperty 'uktm.roundC.productionJar', tasks.jar.archiveFile.get().asFile.absolutePath
+    systemProperty 'uktm.distributableJar', tasks.jar.archiveFile.get().asFile.absolutePath
+    useJUnitPlatform()
+}
+
+loom {
+    mods {
+        'uk-ticketing-mod' {
+            sourceSet sourceSets.main
+            sourceSet project(':common').sourceSets.main
+        }
+    }
+    runs {
+        client {
+            def directory = providers.gradleProperty('fixtureClientDir').orNull
+            if (directory != null) {
+                runDir projectDir.toPath().toAbsolutePath().normalize()
+                        .relativize(file(directory).toPath().toAbsolutePath().normalize()).toString()
+            }
+        }
+        server {
+            def directory = providers.gradleProperty('fixtureServerDir').orNull
+            if (directory != null) {
+                runDir projectDir.toPath().toAbsolutePath().normalize()
+                        .relativize(file(directory).toPath().toAbsolutePath().normalize()).toString()
+            }
+        }
+    }
+}
+
+publishing {
+    publications {
+        create("mavenJava", MavenPublication) {
+            artifactId = project.archives_base_name
+            from components.java
+        }
+    }
+}
+
+tasks.named('sourcesJar') {
+    from(rootProject.file('../LICENSE')) {
+        into 'META-INF/uktm-own-work'
+        rename { 'LICENSE.txt' }
+    }
+    from(rootProject.file('../COPYRIGHT-SCOPE.md')) {
+        into 'META-INF/uktm-own-work'
+    }
+}

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin History {{cardNumber}}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/cards/{{cardUrlPart}}">Card {{cardNumber}}</a></p>
+    <header class="bar">
+        <h1>History</h1>
+        <button class="secondary history-toggle-all" type="button" id="toggle-details" aria-expanded="false">Show all charging detail</button>
+    </header>
+    <form class="form inline-form" method="get" action="/admin/cards/{{cardUrlPart}}/history">
+        <label>Period
+            <select name="period" onchange="this.form.submit()">
+                {{periodOptions}}
+            </select>
+        </label>
+        <button type="submit">View</button>
+    </form>
+    <section class="panel">
+        {{historyRows}}
+    </section>
+    <button class="secondary history-toggle-all" type="button" id="toggle-details-bottom" aria-expanded="false">Show all charging detail</button>
+</main>
+<script src="/static/history-details.js" defer></script>
+</body>
+</html>

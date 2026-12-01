@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Station-pair Fares</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} Station-pair Fares</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Configured station-pair fares</h2>
+        {{stationPairFares}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update station-pair fare</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/station-pair-fares">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="rowKey" value="{{rowKey}}">
+            <label for="station-pair-fare-fare-id">Fare id</label>
+            <input id="station-pair-fare-fare-id" name="fareId" value="{{fareId}}" {{fareIdAttributes}}>{{fareIdError}}
+            <label for="station-pair-fare-origin-station-id">Origin station</label>
+            <select id="station-pair-fare-origin-station-id" name="originStationId" required {{originStationIdAttributes}}>{{originStationOptions}}</select>{{originStationIdError}}
+            <label for="station-pair-fare-destination-station-id">Destination station</label>
+            <select id="station-pair-fare-destination-station-id" name="destinationStationId" required {{destinationStationIdAttributes}}>{{destinationStationOptions}}</select>{{destinationStationIdError}}
+            <label for="station-pair-fare-discount">Discount</label>
+            <input id="station-pair-fare-discount" name="discount" value="{{discount}}" required {{discountAttributes}}>{{discountError}}
+            <label for="station-pair-fare-peak-status">Peak status</label>
+                <select id="station-pair-fare-peak-status" name="peakStatus" required {{peakStatusAttributes}}>
+                    <option value="PEAK" {{peakSelected}}>PEAK</option>
+                    <option value="OFF_PEAK" {{offPeakSelected}}>OFF_PEAK</option>
+                </select>
+            {{peakStatusError}}
+            <label for="station-pair-fare-amount-pence">Amount pence</label>
+            <input id="station-pair-fare-amount-pence" type="number" min="0" step="1" name="amountPence" value="{{amountPence}}" required {{amountPenceAttributes}}>{{amountPenceError}}
+            <button type="submit">Save station-pair fare</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

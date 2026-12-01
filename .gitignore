@@ -1,0 +1,4 @@
+
+# Python bytecode (CI scripts)
+__pycache__/
+*.pyc

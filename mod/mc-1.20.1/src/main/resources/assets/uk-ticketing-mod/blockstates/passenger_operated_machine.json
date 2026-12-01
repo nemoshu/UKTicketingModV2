@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "uk-ticketing-mod:block/tfl_ticket_machine_block"
+    },
+    "facing=east": {
+      "model": "uk-ticketing-mod:block/tfl_ticket_machine_block",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "uk-ticketing-mod:block/tfl_ticket_machine_block",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "uk-ticketing-mod:block/tfl_ticket_machine_block",
+      "y": 270
+    }
+  }
+}

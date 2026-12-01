@@ -1,0 +1,18 @@
+package uk.co.nemoshu.uk_ticketing_mod.core.oyster;
+
+public enum OysterTapAction {
+    TOUCH_IN,
+    TOUCH_OUT,
+    OSI_REENTRY,
+    CONTINUATION_EXIT,
+    ROUTE_TRACE,
+    BUS_TRAM_TOUCH,
+    INCOMPLETE_EXIT_CHARGE,
+    SAME_STATION_EXIT,
+    PRIOR_RAIL_ENTRY_REVERSED,
+    PRIOR_TRAM_TAP_REVERSED,
+    GATELINE_RAIL_TOUCH_OUT_AND_TRAM_TOUCH,
+    IN_GATELINE_EXIT_ABSORBED,
+    FUL_ONLY,
+    REJECTED
+}

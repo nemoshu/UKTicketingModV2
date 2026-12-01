@@ -1,0 +1,7 @@
+{
+  "parent": "uk-ticketing-mod:block/ticket_processor_top_base",
+  "textures": {
+    "color": "block/lime_concrete",
+    "overlay": "uk-ticketing-mod:block/ticket_processor_tram"
+  }
+}

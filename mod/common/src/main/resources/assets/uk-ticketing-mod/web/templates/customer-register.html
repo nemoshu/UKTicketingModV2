@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create My Nautilus Account</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+    <h1>Create your account</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+    <form method="post" action="/customer/register" class="form">
+        <label for="customer-register-username">Username</label>
+        <input id="customer-register-username" name="username" value="{{username}}" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.-]{3,32}" {{usernameAttributes}}>
+        <span class="muted" id="username-help">Use 3-32 letters, numbers, dots, underscores, or hyphens.</span>
+        {{usernameError}}
+        <label for="customer-register-password">Password</label>
+        <input id="customer-register-password" name="password" type="password" autocomplete="new-password" required minlength="8" {{passwordAttributes}}>
+        <span class="muted" id="password-help">Use at least 8 characters.</span>
+        {{passwordError}}
+        <label for="customer-register-password-confirmation">Confirm password</label>
+        <input id="customer-register-password-confirmation" name="passwordConfirmation" type="password" autocomplete="new-password" required minlength="8" {{passwordConfirmationAttributes}}>
+        {{passwordConfirmationError}}
+        <button type="submit">Create account</button>
+    </form>
+    <p><a href="/customer/login">Sign in</a></p>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

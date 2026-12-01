@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "presentations": {
+    "9903160001": {
+      "cardNumber": "9903160001",
+      "deviceId": "TEST-READER",
+      "deviceClass": "ENTRY_BARRIER",
+      "stationId": "TEST-STATION",
+      "interactionTime": "2026-11-06T12:00:00Z",
+      "resultCode": 0,
+      "oysterTapAction": "TOUCH_IN",
+      "firmwareAction": "DELEGATED",
+      "tapRecordProduced": true
+    }
+  }
+}

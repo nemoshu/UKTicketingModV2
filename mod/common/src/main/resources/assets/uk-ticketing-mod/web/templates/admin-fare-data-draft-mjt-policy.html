@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Maximum journey time policy</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} maximum journey time policy</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Timing policy</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/mjt-policy">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label for="mjt-policy-profile">Profile</label><input id="mjt-policy-profile" name="profile" value="{{profile}}" required {{profileAttributes}}>{{profileError}}
+            <label for="mjt-policy-base-chunk-seconds">Base chunk seconds</label><input id="mjt-policy-base-chunk-seconds" type="number" min="1" name="baseChunkSeconds" value="{{baseChunkSeconds}}" required {{baseChunkSecondsAttributes}}>{{baseChunkSecondsError}}
+            <label for="mjt-policy-weekday-daytime-base-extra-seconds">Weekday daytime base extra seconds</label><input id="mjt-policy-weekday-daytime-base-extra-seconds" type="number" min="0" name="weekdayDaytimeBaseExtraSeconds" value="{{weekdayDaytimeBaseExtraSeconds}}" required {{weekdayDaytimeBaseExtraSecondsAttributes}}>{{weekdayDaytimeBaseExtraSecondsError}}
+            <label for="mjt-policy-weekday-evening-saturday-multiplier">Weekday evening/Saturday multiplier</label><input id="mjt-policy-weekday-evening-saturday-multiplier" type="number" min="1" step="0.01" name="weekdayEveningSaturdayMultiplier" value="{{weekdayEveningSaturdayMultiplier}}" required {{weekdayEveningSaturdayMultiplierAttributes}}>{{weekdayEveningSaturdayMultiplierError}}
+            <label for="mjt-policy-sunday-public-holiday-multiplier">Sunday/public holiday multiplier</label><input id="mjt-policy-sunday-public-holiday-multiplier" type="number" min="1" step="0.01" name="sundayPublicHolidayMultiplier" value="{{sundayPublicHolidayMultiplier}}" required {{sundayPublicHolidayMultiplierAttributes}}>{{sundayPublicHolidayMultiplierError}}
+            <label for="mjt-policy-round-up-to-seconds">Round up to seconds</label><input id="mjt-policy-round-up-to-seconds" type="number" min="1" name="roundUpToSeconds" value="{{roundUpToSeconds}}" required {{roundUpToSecondsAttributes}}>{{roundUpToSecondsError}}
+            <label for="mjt-policy-dual-zoned-station-extra-chunks">Dual-zoned station extra chunks</label><input id="mjt-policy-dual-zoned-station-extra-chunks" type="number" min="0" name="dualZonedStationExtraChunks" value="{{dualZonedStationExtraChunks}}" required {{dualZonedStationExtraChunksAttributes}}>{{dualZonedStationExtraChunksError}}
+            <label><input type="checkbox" name="useHighestReasonableRouteChunkCount" {{highestRouteChecked}}> Use highest reasonable-route chunk count</label>
+            <label><input type="checkbox" name="zonesOneToNineUseZonalChunks" {{zonalChunksChecked}}> Zones 1-9 use zonal chunks</label>
+            <label for="mjt-policy-beyond-zone-nine-strategy">Beyond zone 9 strategy</label><input id="mjt-policy-beyond-zone-nine-strategy" name="beyondZoneNineStrategy" value="{{beyondZoneNineStrategy}}" required {{beyondZoneNineStrategyAttributes}}>{{beyondZoneNineStrategyError}}
+            <label for="mjt-policy-minimum-allowance-seconds">Minimum allowance seconds</label><input id="mjt-policy-minimum-allowance-seconds" type="number" min="0" name="minimumAllowanceSeconds" value="{{minimumAllowanceSeconds}}" required {{minimumAllowanceSecondsAttributes}}>{{minimumAllowanceSecondsError}}
+            <button type="submit">Save timing policy</button>
+        </form>
+    </section>
+
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

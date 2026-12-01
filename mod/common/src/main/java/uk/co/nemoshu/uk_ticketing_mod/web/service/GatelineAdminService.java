@@ -1,0 +1,161 @@
+package uk.co.nemoshu.uk_ticketing_mod.web.service;
+
+import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
+import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineLinkage;
+import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineLinkageSet;
+import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineProcessingSettings;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.GatelineProcessingSettingsRepository;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+public final class GatelineAdminService {
+    private final GatelineProcessingSettingsRepository repository;
+    private final SurfaceTransportReferenceValidator surfaceTransportReferences;
+    private final AdminPublishedFareDataReferences publishedFareDataReferences;
+
+    public GatelineAdminService(GatelineProcessingSettingsRepository repository) {
+        this(repository, SurfaceTransportReferenceValidator.allowAny(), null);
+    }
+
+    public GatelineAdminService(
+            GatelineProcessingSettingsRepository repository,
+            SurfaceTransportReferenceValidator surfaceTransportReferences
+    ) {
+        this(repository, surfaceTransportReferences, null);
+    }
+
+    public GatelineAdminService(
+            GatelineProcessingSettingsRepository repository,
+            SurfaceTransportReferenceValidator surfaceTransportReferences,
+            AdminPublishedFareDataReferences publishedFareDataReferences
+    ) {
+        if (repository == null) {
+            throw new IllegalArgumentException("gateline settings repository must not be null");
+        }
+        if (surfaceTransportReferences == null) {
+            throw new IllegalArgumentException("surface transport references must not be null");
+        }
+        this.repository = repository;
+        this.surfaceTransportReferences = surfaceTransportReferences;
+        this.publishedFareDataReferences = publishedFareDataReferences;
+    }
+
+    public GatelineProcessingSettings settings() {
+        return repository.load();
+    }
+
+    public List<GatelineLinkage> linkages() {
+        return settings().linkages().linkages();
+    }
+
+    public GatelineLinkage create(String linkageId, String railStationId, String tramStopId, boolean enabled) {
+        GatelineProcessingSettings settings = settings();
+        String id = normalise(linkageId, "linkage id");
+        if (find(settings, id).isPresent()) {
+            throw new IllegalArgumentException("Gateline linkage id is already configured.");
+        }
+        GatelineLinkage linkage = linkage(id, railStationId, tramStopId, enabled);
+        List<GatelineLinkage> linkages = new ArrayList<>(settings.linkages().linkages());
+        linkages.add(linkage);
+        save(linkages, settings.inGatelineExitAbsorptionWindow());
+        return linkage;
+    }
+
+    public GatelineLinkage update(String linkageId, String railStationId, String tramStopId, boolean enabled) {
+        GatelineProcessingSettings settings = settings();
+        String id = normalise(linkageId, "linkage id");
+        GatelineLinkage updated = linkage(id, railStationId, tramStopId, enabled);
+        List<GatelineLinkage> linkages = new ArrayList<>();
+        boolean replaced = false;
+        for (GatelineLinkage linkage : settings.linkages().linkages()) {
+            if (linkage.linkageId().equals(id)) {
+                linkages.add(updated);
+                replaced = true;
+            } else {
+                linkages.add(linkage);
+            }
+        }
+        if (!replaced) {
+            throw new IllegalArgumentException("Gateline linkage is not recognised.");
+        }
+        save(linkages, settings.inGatelineExitAbsorptionWindow());
+        return updated;
+    }
+
+    public void delete(String linkageId) {
+        GatelineProcessingSettings settings = settings();
+        String id = normalise(linkageId, "linkage id");
+        List<GatelineLinkage> linkages = new ArrayList<>();
+        boolean removed = false;
+        for (GatelineLinkage linkage : settings.linkages().linkages()) {
+            if (linkage.linkageId().equals(id)) {
+                removed = true;
+            } else {
+                linkages.add(linkage);
+            }
+        }
+        if (!removed) {
+            throw new IllegalArgumentException("Gateline linkage is not recognised.");
+        }
+        save(linkages, settings.inGatelineExitAbsorptionWindow());
+    }
+
+    public void updateAbsorptionWindow(String secondsText) {
+        GatelineProcessingSettings settings = settings();
+        long seconds = parseSeconds(secondsText);
+        save(settings.linkages().linkages(), Duration.ofSeconds(seconds));
+    }
+
+    public Optional<GatelineLinkage> find(String linkageId) {
+        String id = normalise(linkageId, "linkage id");
+        return find(settings(), id);
+    }
+
+    private static Optional<GatelineLinkage> find(GatelineProcessingSettings settings, String linkageId) {
+        return settings.linkages().linkages().stream()
+                .filter(linkage -> linkage.linkageId().equals(linkageId))
+                .findFirst();
+    }
+
+    private GatelineLinkage linkage(String linkageId, String railStationId, String tramStopId, boolean enabled) {
+        String tramStop = normalise(tramStopId, "tram stop id");
+        surfaceTransportReferences.requireKnownTramStop(tramStop);
+        String railStation = normalise(railStationId, "rail station id");
+        if (publishedFareDataReferences != null) {
+            publishedFareDataReferences.references(java.time.Instant.now()).requireStation(railStation);
+        }
+        return new GatelineLinkage(
+                linkageId,
+                new StationId(railStation),
+                new StationId(tramStop),
+                enabled
+        );
+    }
+
+    private void save(List<GatelineLinkage> linkages, Duration absorptionWindow) {
+        repository.save(new GatelineProcessingSettings(new GatelineLinkageSet(linkages), absorptionWindow));
+    }
+
+    private static long parseSeconds(String secondsText) {
+        String text = normalise(secondsText, "absorption window");
+        try {
+            long seconds = Long.parseLong(text);
+            if (seconds < 0) {
+                throw new IllegalArgumentException("Absorption window must not be negative.");
+            }
+            return seconds;
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("Absorption window must be a whole number of seconds.", exception);
+        }
+    }
+
+    private static String normalise(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(name + " must not be blank");
+        }
+        return value.trim();
+    }
+}

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin Cards</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+    <p><a href="/admin">Admin Back-office</a></p>
+    <h1>Cards</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <form class="form" method="get" action="/admin/cards">
+        <label>Card number
+            <input name="cardNumber" required>
+        </label>
+        <button type="submit">Open card</button>
+    </form>
+</main>
+</body>
+</html>

@@ -1,0 +1,68 @@
+plugins {
+    id 'java-library'
+    id 'java-test-fixtures'
+    id 'maven-publish'
+}
+
+base { archivesName = 'uk-ticketing-common' }
+java { withSourcesJar() }
+
+dependencies {
+    api 'com.google.code.gson:gson:2.10.1'
+    api 'org.eclipse.jetty:jetty-server:11.0.19'
+    api 'org.eclipse.jetty:jetty-servlet:11.0.19'
+    api 'org.eclipse.jetty:jetty-util:11.0.19'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+}
+
+processResources {
+    from(rootProject.file('../LICENSE')) {
+        into 'META-INF/uktm-own-work'
+        rename { 'LICENSE.txt' }
+    }
+    from(rootProject.file('../COPYRIGHT-SCOPE.md')) {
+        into 'META-INF/uktm-own-work'
+    }
+    from(rootProject.file('../user-manual/site')) {
+        into 'assets/uk-ticketing-mod/web/manual'
+    }
+}
+sourceSets.testFixtures.resources.srcDir rootProject.file('example-data')
+
+def fixtures = [runAudienceTaskFixture: ['AudienceTaskFixture', 'fixtureMode', 'seed', 'fixtureWorld'],
+                runRoundCFixture: ['RoundCTimeFixture', 'roundCFixtureMode', 'export', 'fixtureWorld'],
+                runAudienceHistoryFixture: ['AudienceHistoryFixture', 'fixtureMode', 'seed', 'fixtureWorld']]
+fixtures.each { name, options ->
+    tasks.register(name, JavaExec) {
+        dependsOn testFixturesClasses
+        classpath = sourceSets.testFixtures.runtimeClasspath
+        mainClass = "uk.co.nemoshu.uk_ticketing_mod.testing.${options[0]}"
+        args providers.gradleProperty(options[1]).getOrElse(options[2]),
+                providers.gradleProperty(options[3]).getOrElse('')
+    }
+}
+tasks.register('runInGameTaskFixture', JavaExec) {
+    dependsOn testFixturesClasses
+    classpath = sourceSets.testFixtures.runtimeClasspath
+    mainClass = 'uk.co.nemoshu.uk_ticketing_mod.testing.InGameTaskFixture'
+    args providers.gradleProperty('fixtureMode').getOrElse('seed'),
+            providers.gradleProperty('fixtureTask').getOrElse('6'),
+            providers.gradleProperty('fixtureRoot').getOrElse('')
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) { from components.java }
+    }
+}
+
+tasks.named('sourcesJar') {
+    from(rootProject.file('../LICENSE')) {
+        into 'META-INF/uktm-own-work'
+        rename { 'LICENSE.txt' }
+    }
+    from(rootProject.file('../COPYRIGHT-SCOPE.md')) {
+        into 'META-INF/uktm-own-work'
+    }
+}

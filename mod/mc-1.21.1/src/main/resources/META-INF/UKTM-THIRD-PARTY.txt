@@ -1,0 +1,9 @@
+UK Ticketing Mod — third-party notices
+
+Bundled third-party licence texts, attribution and source availability are in
+META-INF/uktm-third-party/ inside the nested uk-ticketing-common jar under this
+jar's META-INF/jars/. Open that common jar to read README.txt and the component
+terms. Original notices also remain in each respective nested dependency jar.
+
+These terms concern the identified third-party components. UKTM's own licence
+metadata is separate; these files do not grant rights to its own code or assets.

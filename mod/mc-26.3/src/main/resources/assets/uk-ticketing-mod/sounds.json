@@ -1,0 +1,32 @@
+{
+  "barrier_success": {
+    "subtitle": "sounds.uk-ticketing-mod.barrier_success",
+    "sounds": ["uk-ticketing-mod:barrier_success"]
+  },
+  "barrier_fail": {
+    "subtitle": "sounds.uk-ticketing-mod.barrier_fail",
+    "sounds": ["uk-ticketing-mod:barrier_fail"]
+  },
+  "barrier_emergency_fare": {
+    "subtitle": "sounds.uk-ticketing-mod.barrier_emergency_fare",
+    "sounds": ["uk-ticketing-mod:barrier_emergency_fare"]
+  },
+  "validator_success": {
+    "subtitle": "sounds.uk-ticketing-mod.validator_success",
+    "sounds": [
+      "uk-ticketing-mod:validator_success"
+    ]
+  },
+  "validator_emergency_fare": {
+    "subtitle": "sounds.uk-ticketing-mod.validator_emergency_fare",
+    "sounds": [
+      "uk-ticketing-mod:validator_emergency_fare"
+    ]
+  },
+  "validator_fail": {
+    "subtitle": "sounds.uk-ticketing-mod.validator_fail",
+    "sounds": [
+      "uk-ticketing-mod:validator_fail"
+    ]
+  }
+}

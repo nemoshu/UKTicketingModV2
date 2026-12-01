@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "uk-ticketing-mod:block/barrier_upper_target" },
+    "facing=east": { "model": "uk-ticketing-mod:block/barrier_upper_target" },
+    "facing=south": { "model": "uk-ticketing-mod:block/barrier_upper_target" },
+    "facing=west": { "model": "uk-ticketing-mod:block/barrier_upper_target" }
+  }
+}

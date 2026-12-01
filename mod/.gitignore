@@ -1,0 +1,7 @@
+.gradle/
+/build/
+/*/build/
+bin/
+run/
+logs/
+out/

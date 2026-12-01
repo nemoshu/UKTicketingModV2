@@ -1,0 +1,126 @@
+/* UK Ticketing Mod — User Manual
+   Shared styling. Content fragments carry no styling of their own; all
+   presentation lives here so the manual reads as one system. */
+
+:root {
+  --bg: #ffffff;
+  --surface: #f6f7f9;
+  --border: #e2e5ea;
+  --text: #1c2024;
+  --muted: #5b636d;
+  --accent: #1f5fa8;
+  --accent-soft: #e8f0f9;
+  --maxw: 46rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171a;
+    --surface: #1c2024;
+    --border: #2b3037;
+    --text: #e6e9ec;
+    --muted: #9aa2ac;
+    --accent: #6ea8e6;
+    --accent-soft: #1e2a38;
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #ffffff; --surface: #f6f7f9; --border: #e2e5ea;
+  --text: #1c2024; --muted: #5b636d; --accent: #1f5fa8; --accent-soft: #e8f0f9;
+}
+:root[data-theme="dark"] {
+  --bg: #14171a; --surface: #1c2024; --border: #2b3037;
+  --text: #e6e9ec; --muted: #9aa2ac; --accent: #6ea8e6; --accent-soft: #1e2a38;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.layout { display: flex; gap: 0; align-items: flex-start; min-width: 0; }
+
+nav.toc {
+  position: sticky;
+  top: 0;
+  flex: 0 0 16rem;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 1.5rem 1.25rem;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+nav.toc h1 { font-size: 1rem; margin: 0; }
+.toc-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+#toc-toggle { display: none; }
+.manual-search { display: block; }
+.manual-search input { width: 100%; padding: .45rem .55rem; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--text); font: inherit; font-size: .9rem; }
+.search-status { min-height: 1.25rem; margin: .35rem 0 0; color: var(--muted); font-size: .8rem; }
+.search-navigation { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .25rem 0 .6rem; }
+.search-navigation button { width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--text); font: inherit; cursor: pointer; }
+.search-navigation button:disabled { cursor: default; opacity: .45; }
+.search-navigation span { color: var(--muted); font-size: .8rem; }
+.search-results { margin: 0; padding: 0; list-style: none; }
+.search-results li { border-top: 1px solid var(--border); }
+.search-results a { padding: .55rem 0; }
+.search-results strong, .search-results span { display: block; }
+.search-results span { margin-top: .15rem; color: var(--muted); font-size: .78rem; line-height: 1.35; }
+.search-results a[aria-current] { color: var(--accent); }
+mark { padding: 0 .05em; background: #ffdd75; color: #1c2024; }
+nav.toc .part { font-size: .75rem; text-transform: uppercase; letter-spacing: 0; color: var(--muted); margin: 1.25rem 0 .4rem; }
+nav.toc a { display: block; padding: .2rem 0; color: var(--text); text-decoration: none; font-size: .92rem; }
+nav.toc a:hover, nav.toc a:focus { color: var(--accent); }
+nav.toc a[aria-current="true"] { color: var(--accent); font-weight: 700; }
+
+main {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  max-width: var(--maxw);
+  padding: 2.5rem 2rem 6rem;
+  margin: 0 auto;
+}
+
+section.manual-section { min-width: 0; padding-bottom: 2.5rem; margin-bottom: 2.5rem; border-bottom: 1px solid var(--border); scroll-margin-top: 1.5rem; overflow-wrap: anywhere; }
+section.manual-section:last-child { border-bottom: 0; }
+.back-to-contents { display: inline-block; margin-top: 1.25rem; font-size: .9rem; }
+
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 1rem; }
+h2 { font-size: 1.25rem; margin: 2rem 0 .6rem; }
+h3 { font-size: 1.05rem; margin: 1.5rem 0 .4rem; }
+
+a { color: var(--accent); }
+code { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: .05em .35em; font-size: .9em; }
+pre { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: .8rem 1rem; margin: 1rem 0; overflow-x: auto; }
+pre code { background: none; border: 0; padding: 0; font-size: .9em; }
+
+.source { margin: .7rem 0; color: var(--muted); font-size: .82rem; }
+.source summary { color: var(--accent); cursor: pointer; font-weight: 600; }
+.source p { margin: .35rem 0 0; font-style: italic; }
+
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+th, td { text-align: left; padding: .5rem .7rem; border-bottom: 1px solid var(--border); }
+th { font-size: .85rem; text-transform: uppercase; letter-spacing: 0; color: var(--muted); }
+
+.toolbar { display: flex; justify-content: flex-end; padding: .75rem 1rem 0; }
+.toolbar button { font: inherit; font-size: .85rem; padding: .3rem .7rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
+
+:focus-visible { outline: 3px solid #ffbf47; outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+[hidden] { display: none !important; }
+
+@media (max-width: 46rem) {
+  .layout { flex-direction: column; }
+  nav.toc { position: static; height: auto; width: 100%; flex-basis: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  #toc-toggle { display: block; font: inherit; font-size: .85rem; padding: .3rem .6rem; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--text); cursor: pointer; }
+  .manual-js nav.toc:not(.toc-expanded) #toc-body { display: none; }
+  .toc-heading { margin-bottom: 0; }
+  nav.toc.toc-expanded .toc-heading { margin-bottom: 1rem; }
+  main { padding: 1.75rem 1.25rem 4rem; }
+  table { display: block; overflow-x: auto; }
+}

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Route-generation Policy</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} Route-generation Policy</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/route-generation-policy">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label for="route-policy-default-path-strategy">Default path strategy</label>
+                <select id="route-policy-default-path-strategy" name="defaultPathStrategy" required {{defaultPathStrategyAttributes}}>
+                    <option value="LOWEST_WEIGHT" {{lowestWeightSelected}}>Lowest weight</option>
+                </select>
+            {{defaultPathStrategyError}}
+            <label for="route-policy-alternative-path-strategy">Alternative path strategy</label>
+                <select id="route-policy-alternative-path-strategy" name="alternativePathStrategy" required {{alternativePathStrategyAttributes}}>
+                    <option value="BOUNDED_K_SHORTEST" {{boundedShortestSelected}}>Bounded shortest paths</option>
+                </select>
+            {{alternativePathStrategyError}}
+            <label for="route-policy-reasonableness-strategy">Reasonableness strategy</label>
+                <select id="route-policy-reasonableness-strategy" name="reasonablenessStrategy" required {{reasonablenessStrategyAttributes}}>
+                    <option value="CONFIGURED_BOUNDS" {{configuredBoundsSelected}}>Configured bounds</option>
+                </select>
+            {{reasonablenessStrategyError}}
+            <label for="route-policy-max-alternatives">Maximum alternatives</label>
+            <input id="route-policy-max-alternatives" type="number" min="0" name="maxAlternatives" value="{{maxAlternatives}}" required {{maxAlternativesAttributes}}>{{maxAlternativesError}}
+            <label for="route-policy-max-weight-ratio-to-default">Maximum weight ratio to default</label>
+            <input id="route-policy-max-weight-ratio-to-default" type="number" min="1" step="0.01" name="maxWeightRatioToDefault" value="{{maxWeightRatioToDefault}}" required {{maxWeightRatioToDefaultAttributes}}>{{maxWeightRatioToDefaultError}}
+            <label for="route-policy-max-additional-transfers">Maximum additional transfers</label>
+            <input id="route-policy-max-additional-transfers" type="number" min="0" name="maxAdditionalTransfers" value="{{maxAdditionalTransfers}}" required {{maxAdditionalTransfersAttributes}}>{{maxAdditionalTransfersError}}
+            <label for="route-policy-max-osi-links">Maximum OSI links</label>
+            <input id="route-policy-max-osi-links" type="number" min="0" name="maxOsiLinks" value="{{maxOsiLinks}}" required {{maxOsiLinksAttributes}}>{{maxOsiLinksError}}
+            <label><input type="checkbox" name="requireObservableEvidenceForAlternativeFare" {{requireEvidenceChecked}}> Require observable evidence for an alternative fare</label>
+            <label><input type="checkbox" name="collapseEquivalentFareCandidates" {{collapseEquivalentChecked}}> Collapse equivalent fare candidates</label>
+            <button type="submit">Save route-generation policy</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

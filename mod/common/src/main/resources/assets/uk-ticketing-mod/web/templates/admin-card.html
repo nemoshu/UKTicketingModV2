@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin Card {{cardNumber}}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/cards">Cards</a></p>
+    <h1>Card {{cardNumber}}</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <section class="panel">
+        <h2>State</h2>
+        <table>
+            <tbody>
+            <tr><th>Balance</th><td>{{balance}}</td></tr>
+            <tr><th>Status</th><td>{{status}}</td></tr>
+            <tr><th>Concession</th><td>{{concession}}</td></tr>
+            </tbody>
+        </table>
+        <p><a href="/admin/cards/{{cardUrlPart}}/history">View history</a></p>
+    </section>
+
+    <section class="panel">
+        <h2>Travelcards</h2>
+        {{travelcards}}
+    </section>
+
+    <section class="panel">
+        <h2>Pending retained instructions</h2>
+        {{pendingFul}}
+    </section>
+
+    <section class="panel">
+        <h2>Failed retained instructions</h2>
+        {{failedFul}}
+    </section>
+
+    <section class="panel">
+        <h2>Refund</h2>
+        <form class="form inline-form" method="post" action="/admin/cards/{{cardUrlPart}}/refund">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label>Amount
+                <input name="amount" placeholder="£5.00" required>
+            </label>
+            <button type="submit">Queue refund</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Concession</h2>
+        <form class="form" method="post" action="/admin/cards/{{cardUrlPart}}/concession">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label>Class
+                <select name="concessionClassId">
+                    {{concessionOptions}}
+                </select>
+            </label>
+            <label>Valid from
+                <input type="date" name="validFrom" value="{{startDate}}" required>
+            </label>
+            <button type="submit">Queue concession update</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Disable card</h2>
+        <p><a class="button secondary" href="/admin/cards/{{cardUrlPart}}/disable">Disable card</a></p>
+    </section>
+</main>
+</body>
+</html>

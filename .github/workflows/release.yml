@@ -1,0 +1,76 @@
+name: Release (draft)
+
+# Plan 019 19.5 (InS). A version tag on main builds the full matrix with every gate, then assembles exactly the
+# shipped targets' jars (named by ci/targets.json), the pinned example asset and SHA256SUMS into a DRAFT release.
+# Publishing the draft, and the repository's visibility, stay the developer's decision. Nothing ships unless
+# release/<version>/shipped-targets.json lists it, and each shipped jar must be byte-identical to the SHA-256 in
+# release/<version>/accepted-candidates.json (both written after installed-client acceptance).
+# CI budget (#341): runs only on a version tag, about one full matrix run plus two small jobs per release.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Release preflight
+    runs-on: ubuntu-latest
+    outputs:
+      shipped: ${{ steps.check.outputs.shipped }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The tagged commit must be on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - id: check
+        name: Tag, version, notes and shipped targets
+        # The assignment carries the validator's exit status (bash -e fails the step); an `echo "x=$(...)"` would not.
+        run: |
+          shipped="$(python3 ci/release_prepare.py preflight . "$GITHUB_REF_NAME")"
+          printf 'shipped=%s\n' "$shipped" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Full build matrix with all gates
+    needs: preflight
+    uses: ./.github/workflows/build-matrix.yml
+    with:
+      upload_distributions: true
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+
+  draft-release:
+    name: Assemble assets and create the draft release
+    needs: [preflight, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: distribution-*
+          path: downloads
+      - name: Assemble exactly the shipped assets and SHA256SUMS
+        run: python3 ci/release_prepare.py assemble . "$GITHUB_REF_NAME" downloads assets
+      - name: Create the draft release (never published by CI)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "UK Ticketing Mod $version" \
+            --notes-file "release/$version/RELEASE-NOTES.md" \
+            assets/*

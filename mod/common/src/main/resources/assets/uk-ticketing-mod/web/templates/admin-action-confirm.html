@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{title}}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+    <p><a href="{{backPath}}">Cancel</a></p>
+    <h1>{{title}}</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <section class="panel {{panelClass}}">
+        <h2>{{itemType}}</h2>
+        <p>{{summary}}</p>
+        <p class="muted">{{detail}}</p>
+        <form class="form" method="post" action="{{actionPath}}">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="confirm" value="{{confirmValue}}">
+            <button class="{{buttonClass}}" type="submit">{{buttonLabel}}</button>
+            <a href="{{backPath}}">Cancel</a>
+        </form>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Import Configuration</title>
+    <link rel="stylesheet" href="{{contextPath}}/static/style.css">
+</head>
+<body>
+<main class="shell wide" data-configuration-import-edit>
+    <p><a href="{{contextPath}}/admin/fare-data">Fare Data</a></p>
+    <h1>Import Configuration</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <form class="form" method="post" action="{{contextPath}}/admin/configuration/import" target="configuration-import-preview">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="previewResponse" value="embedded">
+            <label for="configuration-import-bundle-json">Configuration bundle JSON</label>
+            <textarea id="configuration-import-bundle-json" name="bundleJson" rows="26" required {{bundleJsonAttributes}}>{{bundleJson}}</textarea>
+            {{bundleJsonError}}
+            <button type="submit" name="action" value="preview">Preview import</button>
+        </form>
+    </section>
+    <section class="panel" data-configuration-import-result>
+        <h2>Preview result</h2>
+        <iframe class="configuration-import-preview" name="configuration-import-preview" title="Configuration import preview"
+                sandbox="allow-forms allow-same-origin allow-top-navigation-by-user-activation"
+                srcdoc="<p>The preview and any errors will appear here.</p>"></iframe>
+    </section>
+</main>
+<script src="{{contextPath}}/static/admin-form-errors.js"></script>
+<script src="{{contextPath}}/static/configuration-import.js"></script>
+</body>
+</html>

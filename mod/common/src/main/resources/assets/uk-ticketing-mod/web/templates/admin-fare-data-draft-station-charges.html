@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{pageTitle}}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} {{heading}}</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>{{listHeading}}</h2>
+        {{stationCharges}}
+    </section>
+
+    <section class="panel">
+        <h2>{{formHeading}}</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/{{collectionPath}}">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="rowKey" value="{{rowKey}}">
+            <label for="station-charge-station-id">Station</label>
+            <select id="station-charge-station-id" name="stationId" required {{stationIdAttributes}}>{{stationOptions}}</select>{{stationIdError}}
+            <label for="station-charge-discount">Discount</label>
+            <input id="station-charge-discount" name="discount" value="{{discount}}" required {{discountAttributes}}>{{discountError}}
+            <label for="station-charge-peak-status">Peak status</label>
+                <select id="station-charge-peak-status" name="peakStatus" required {{peakStatusAttributes}}>
+                    <option value="PEAK" {{peakSelected}}>PEAK</option>
+                    <option value="OFF_PEAK" {{offPeakSelected}}>OFF_PEAK</option>
+                </select>
+            {{peakStatusError}}
+            <label for="station-charge-charge-pence">Charge pence</label>
+            <input id="station-charge-charge-pence" type="number" min="0" step="1" name="chargePence" value="{{chargePence}}" required {{chargePenceAttributes}}>{{chargePenceError}}
+            <label for="station-charge-threshold-pence">Threshold pence</label>
+            <input id="station-charge-threshold-pence" type="number" step="1" name="thresholdPence" value="{{thresholdPence}}" required {{thresholdPenceAttributes}}>{{thresholdPenceError}}
+            <button type="submit">{{saveLabel}}</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

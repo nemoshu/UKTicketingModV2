@@ -1,0 +1,121 @@
+{
+  "comment": "Plan 018 InS CI contract. Every implemented adapter project included by mod/settings.gradle must appear in 'implemented'; 'planned' targets have no CI cell until their adapter exists, and are never reported as passing. Server inputs are pinned by hash.",
+  "gradle_host_java": "25",
+  "gradle_host_java_comment": "JVM that runs Gradle itself (mod/build.gradle host guard). Each target's 'java' is the game JVM used for its compilers, tests and the installed server smoke.",
+  "runtime_probe_boot": "enabled",
+  "installed_runtime_comment": "Per target: installed smoke and runtime-probe boots run only when 'enabled'. A newly implemented target is committed 'disabled-pending-review' and enabled after AS disposition; build, tests, inspection and static probe checks always run.",
+  "package_task_comment": "Gradle task that produces each target's distribution: remapJar for the obfuscated (remapping Loom) targets, jar for 26.3 (non-remapping net.fabricmc.fabric-loom).",
+  "runtime_probe_boot_comment": "Plan 018 section 3.1 installed runtime-probe boot. Only the exact value 'enabled' runs it; it is set after AS review/disposition (IS 6814199958). Static corpus hash checks and the probe compile always run.",
+  "implemented": [
+    {
+      "project": "mc-1.20.1",
+      "minecraft": "1.20.1",
+      "java": "17",
+      "installed_runtime": "enabled",
+      "package_task": "remapJar",
+      "distribution": "mod/mc-1.20.1/build/libs/uk-ticketing-mod-mc-1.20.1-0.1.0-alpha.1.jar",
+      "minecraft_dependency": "~1.20.1",
+      "nested_jars": [
+        "gson-2.10.1.jar",
+        "jetty-http-11.0.19.jar",
+        "jetty-io-11.0.19.jar",
+        "jetty-jakarta-servlet-api-5.0.2.jar",
+        "jetty-security-11.0.19.jar",
+        "jetty-server-11.0.19.jar",
+        "jetty-servlet-11.0.19.jar",
+        "jetty-util-11.0.19.jar",
+        "uk-ticketing-common-0.1.0-alpha.1.jar"
+      ],
+      "registry": "ci/expected/mc-1.20.1-registry.txt",
+      "server": {
+        "launcher_url": "https://meta.fabricmc.net/v2/versions/loader/1.20.1/0.16.14/1.1.2/server/jar",
+        "launcher_sha256": "856a5f9fe4809ac1972778ff5bac71f8995b7ae0513caa6d0be94288b92cf113",
+        "fabric_api_url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/UapVHwiP/fabric-api-0.92.6%2B1.20.1.jar",
+        "fabric_api_sha512": "2bd2ed0cee22305b7ff49597c103a57c8fbe5f64be54a906796d48b589862626c951ff4cbf5cb1ed764a4d6479d69c3077594e693b7a291240eeea2bb3132b0c"
+      }
+    },
+    {
+      "project": "mc-1.21.1",
+      "minecraft": "1.21.1",
+      "java": "21",
+      "installed_runtime": "enabled",
+      "package_task": "remapJar",
+      "distribution": "mod/mc-1.21.1/build/libs/uk-ticketing-mod-mc-1.21.1-0.1.0-alpha.1.jar",
+      "minecraft_dependency": "1.21.1",
+      "nested_jars": [
+        "gson-2.10.1.jar",
+        "jetty-http-11.0.19.jar",
+        "jetty-io-11.0.19.jar",
+        "jetty-jakarta-servlet-api-5.0.2.jar",
+        "jetty-security-11.0.19.jar",
+        "jetty-server-11.0.19.jar",
+        "jetty-servlet-11.0.19.jar",
+        "jetty-util-11.0.19.jar",
+        "uk-ticketing-common-0.1.0-alpha.1.jar"
+      ],
+      "registry": "ci/expected/mc-1.21.1-registry.txt",
+      "server": {
+        "launcher_url": "https://meta.fabricmc.net/v2/versions/loader/1.21.1/0.20.1/1.1.2/server/jar",
+        "launcher_sha256": "7638dc69ef2cecb27d1cff1a1b0a6e2c3ced7ece0000d584039a3f4e1386123c",
+        "fabric_api_url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/Mys3P7lK/fabric-api-0.116.17%2B1.21.1.jar",
+        "fabric_api_sha512": "98c478217da19181f0e4df3ea6c2da6bdbda271c7544a4aea048513a49b444f1ff5b71dc0df6303017c48e8ff69b7bb6af6179bdf0d0e09ab3c1ee08411857a8"
+      }
+    },
+    {
+      "project": "mc-26.3",
+      "minecraft": "26.3",
+      "java": "25",
+      "installed_runtime": "enabled",
+      "package_task": "jar",
+      "distribution": "mod/mc-26.3/build/libs/uk-ticketing-mod-mc-26.3-0.1.0-alpha.1.jar",
+      "minecraft_dependency": "26.3",
+      "nested_jars": [
+        "gson-2.10.1.jar",
+        "jetty-http-11.0.19.jar",
+        "jetty-io-11.0.19.jar",
+        "jetty-jakarta-servlet-api-5.0.2.jar",
+        "jetty-security-11.0.19.jar",
+        "jetty-server-11.0.19.jar",
+        "jetty-servlet-11.0.19.jar",
+        "jetty-util-11.0.19.jar",
+        "uk-ticketing-common-0.1.0-alpha.1.jar"
+      ],
+      "registry": "ci/expected/mc-26.3-registry.txt",
+      "server": {
+        "launcher_url": "https://meta.fabricmc.net/v2/versions/loader/26.3/0.20.1/1.1.2/server/jar",
+        "launcher_sha256": "70446947655b4f8f286aba896aa4c19a255e8ca8a730636ef2a6017ae4415d95",
+        "fabric_api_url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/nJlcvFfj/fabric-api-0.165.2%2B26.3.jar",
+        "fabric_api_sha512": "21ce87863ed73c4c871e072f13c5a7b00bd148a098c5064a5f381479d1ddd7c54b0f40ef7d17ce2ae5712deb647c5fcaf12cb72fb663fe8d958188e870b33de0"
+      }
+    },
+    {
+      "project": "mc-1.21.11",
+      "minecraft": "1.21.11",
+      "java": "21",
+      "installed_runtime": "enabled",
+      "package_task": "remapJar",
+      "distribution": "mod/mc-1.21.11/build/libs/uk-ticketing-mod-mc-1.21.11-0.1.0-alpha.1.jar",
+      "minecraft_dependency": "1.21.11",
+      "nested_jars": [
+        "gson-2.13.2.jar",
+        "jetty-http-11.0.19.jar",
+        "jetty-io-11.0.19.jar",
+        "jetty-jakarta-servlet-api-5.0.2.jar",
+        "jetty-security-11.0.19.jar",
+        "jetty-server-11.0.19.jar",
+        "jetty-servlet-11.0.19.jar",
+        "jetty-util-11.0.19.jar",
+        "uk-ticketing-common-0.1.0-alpha.1.jar"
+      ],
+      "registry": "ci/expected/mc-1.21.11-registry.txt",
+      "server": {
+        "launcher_url": "https://meta.fabricmc.net/v2/versions/loader/1.21.11/0.20.1/1.1.2/server/jar",
+        "launcher_sha256": "2b06e5e0719199ba100659a283626d9b055e5fded1cb87fa1cdf4df571c0754d",
+        "fabric_api_url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/6qAuTtLR/fabric-api-0.141.6%2B1.21.11.jar",
+        "fabric_api_sha512": "852d3682c4f353fd0ca86546af8578513e8bcf628377fa9d49c556bc59c5024c69ab56c92fc6dfba11fed19e4316a3f5636e7e07fd3d96f7043b531aef59b637"
+      }
+    }
+  ],
+  "planned": [
+  ]
+}

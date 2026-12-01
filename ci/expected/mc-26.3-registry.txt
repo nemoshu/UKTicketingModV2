@@ -1,0 +1,27 @@
+# Registry entries the installed dedicated-server smoke must find
+# (kind id [probe block for block entities | probe item for data components]; game_rule: full /gamerule name, default, min, max).
+# ci/check_targets.py cross-checks every kind against the adapter's registry sources.
+block entry_barrier
+block exit_barrier
+block standalone_validator
+block continuation_entry_barrier
+block continuation_exit_validator
+block pink_reader
+block bus_reader
+block tram_reader
+block passenger_operated_machine
+block barrier_side_cover
+block barrier_upper_target
+block validator_pole
+item oyster_card
+item entry_barrier
+item exit_barrier
+item standalone_validator
+item bus_reader
+item passenger_operated_machine
+item barrier_side_cover
+item validator_pole
+block_entity validation_device standalone_validator
+block_entity passenger_operated_machine passenger_operated_machine
+data_component card_number oyster_card
+game_rule uk-ticketing-mod:gate_open_timeout_ticks 400 100 1200

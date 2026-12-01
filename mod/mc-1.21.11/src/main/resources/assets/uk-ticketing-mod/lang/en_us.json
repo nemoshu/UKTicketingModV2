@@ -1,0 +1,22 @@
+{
+  "sounds.uk-ticketing-mod.barrier_success": "Ticket accepted",
+  "sounds.uk-ticketing-mod.barrier_fail": "Ticket rejected",
+  "sounds.uk-ticketing-mod.barrier_emergency_fare": "Emergency fare accepted",
+  "item.uk-ticketing-mod.oyster_card": "Nautilus Card",
+  "block.uk-ticketing-mod.entry_barrier": "Entry Barrier",
+  "block.uk-ticketing-mod.exit_barrier": "Exit Barrier",
+  "block.uk-ticketing-mod.standalone_validator": "Standalone Validator",
+  "block.uk-ticketing-mod.continuation_entry_barrier": "Continuation Entry Barrier",
+  "block.uk-ticketing-mod.continuation_exit_validator": "Continuation Exit Validator",
+  "block.uk-ticketing-mod.pink_reader": "Pink Reader",
+  "block.uk-ticketing-mod.bus_reader": "Bus Reader",
+  "block.uk-ticketing-mod.tram_reader": "Tram Reader",
+  "block.uk-ticketing-mod.passenger_operated_machine": "Passenger Operated Machine",
+  "block.uk-ticketing-mod.barrier_side_cover": "Barrier Side Cover",
+  "block.uk-ticketing-mod.validator_pole": "Validator Pole",
+  "sounds.uk-ticketing-mod.validator_success": "Ticket accepted",
+  "sounds.uk-ticketing-mod.validator_emergency_fare": "Emergency fare accepted",
+  "sounds.uk-ticketing-mod.validator_fail": "Ticket rejected",
+  "gamerule.uk-ticketing-mod.gate_open_timeout_ticks": "Gate open timeout (ticks)",
+  "gamerule.uk-ticketing-mod.gate_open_timeout_ticks.description": "Maximum game ticks before an unoccupied open gate closes."
+}

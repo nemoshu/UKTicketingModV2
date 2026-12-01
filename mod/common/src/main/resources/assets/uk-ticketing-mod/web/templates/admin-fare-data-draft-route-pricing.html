@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Route Pricing</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} Route Pricing</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Configured route pricing</h2>
+        {{routePricingRows}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update route pricing</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/route-pricing">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="rowKey" value="{{rowKey}}">
+            <label>Route candidate
+                <select id="route-pricing-candidate-id" name="candidateId" {{candidateIdAttributes}} required>{{candidateOptions}}</select>
+                {{candidateIdError}}
+            </label>
+            <label>Discount
+                <input id="route-pricing-discount" name="discount" value="{{discount}}" {{discountAttributes}} required>
+                {{discountError}}
+            </label>
+            <label>Peak status
+                <select id="route-pricing-peak-status" name="peakStatus" {{peakStatusAttributes}} required>
+                    <option value="PEAK" {{peakSelected}}>PEAK</option>
+                    <option value="OFF_PEAK" {{offPeakSelected}}>OFF_PEAK</option>
+                </select>
+                {{peakStatusError}}
+            </label>
+            <label>Pricing type
+                <select id="route-pricing-pricing-type" name="pricingType" {{pricingTypeAttributes}} required>
+                    <option value="FARE_TABLE_REFERENCE" {{fareTableReferenceSelected}}>FARE_TABLE_REFERENCE</option>
+                    <option value="FIXED_AMOUNT_OVERRIDE" {{fixedAmountOverrideSelected}}>FIXED_AMOUNT_OVERRIDE</option>
+                </select>
+                {{pricingTypeError}}
+            </label>
+            <label>Fare scale
+                <select id="route-pricing-fare-scale-id" name="fareScaleId" {{fareScaleIdAttributes}}>{{fareScaleOptions}}</select>
+                {{fareScaleIdError}}
+            </label>
+            <label>Zones
+                <input id="route-pricing-zones" name="zones" value="{{zones}}" placeholder="1, 2, 3" {{zonesAttributes}}>
+                {{zonesError}}
+            </label>
+            <label>Fixed amount pence
+                <input id="route-pricing-amount-pence" type="number" min="0" step="1" name="amountPence" value="{{amountPence}}" {{amountPenceAttributes}}>
+                {{amountPenceError}}
+            </label>
+            <label>Fare source
+                <input id="route-pricing-fare-source" name="fareSource" value="{{fareSource}}" {{fareSourceAttributes}}>
+                {{fareSourceError}}
+            </label>
+            <button type="submit">Save route pricing</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

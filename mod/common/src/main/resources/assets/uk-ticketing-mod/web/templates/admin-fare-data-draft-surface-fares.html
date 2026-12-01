@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Bus and Tram Fares</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} Bus and Tram Fares</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Surface fare policy</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/surface-fares/policy">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label>Hopper window seconds
+                <input id="surface-fare-hopper-window-seconds" type="number" min="0" step="1" name="hopperWindowSeconds" value="{{hopperWindowSeconds}}" {{hopperWindowSecondsAttributes}} required>
+                {{hopperWindowSecondsError}}
+            </label>
+            <label>Tram-eligible Travelcard zones
+                <input id="surface-fare-tram-eligible-travelcard-zones" name="tramEligibleTravelcardZones" value="{{tramEligibleTravelcardZones}}" {{tramEligibleTravelcardZonesAttributes}}>
+                {{tramEligibleTravelcardZonesError}}
+            </label>
+            <button type="submit">Save surface fare policy</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Configured bus and tram fares</h2>
+        {{busTramFares}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update bus or tram fare</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/surface-fares">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="rowKey" value="{{rowKey}}">
+            <label>Mode
+                <select id="surface-fare-mode" name="mode" {{modeAttributes}} required>
+                    <option value="BUS" {{busSelected}}>BUS</option>
+                    <option value="TRAM" {{tramSelected}}>TRAM</option>
+                </select>
+                {{modeError}}
+            </label>
+            <label>Discount
+                <input id="surface-fare-discount" name="discount" value="{{discount}}" {{discountAttributes}} required>
+                {{discountError}}
+            </label>
+            <label>Amount pence
+                <input id="surface-fare-amount-pence" type="number" min="0" step="1" name="amountPence" value="{{amountPence}}" {{amountPenceAttributes}} required>
+                {{amountPenceError}}
+            </label>
+            <button type="submit">Save fare</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

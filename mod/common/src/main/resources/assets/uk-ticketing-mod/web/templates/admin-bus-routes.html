@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bus Routes</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin">Admin Back-office</a></p>
+    <h1>Bus Routes</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Configured routes</h2>
+        {{routes}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update route</h2>
+        <form class="form" method="post" action="/admin/bus-routes">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label>Route id
+                <input id="bus-route-route-id" name="routeId" value="{{routeId}}" {{routeIdAttributes}} required>
+                {{routeIdError}}
+            </label>
+            <label>Display name
+                <input id="bus-route-display-name" name="displayName" value="{{displayName}}" {{displayNameAttributes}}>
+                {{displayNameError}}
+            </label>
+            <label class="checkbox-row">
+                <input id="bus-route-available" type="checkbox" name="available" {{availableChecked}} {{availableAttributes}}>
+                Available
+                {{availableError}}
+            </label>
+            <button type="submit">Save route</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Fare Scales</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} Fare Scales</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Configured fare scales</h2>
+        {{fareScales}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update fare scale</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/fare-scales">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label>Fare scale id
+                <input id="fare-scale-fare-scale-id" name="fareScaleId" value="{{fareScaleId}}" {{fareScaleIdAttributes}} required>
+                {{fareScaleIdError}}
+            </label>
+            <label>Name
+                <input id="fare-scale-display-name" name="displayName" value="{{fareScaleName}}" {{displayNameAttributes}} required>
+                {{displayNameError}}
+            </label>
+            <label>Family
+                <input id="fare-scale-family" name="family" value="{{family}}" {{familyAttributes}} required>
+                {{familyError}}
+            </label>
+            <button type="submit">Save fare scale</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Configured fare scale rules</h2>
+        {{fareScaleRules}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update fare scale rule</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/fare-scale-rules">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label>Rule id
+                <input id="fare-scale-rule-rule-id" name="ruleId" value="{{ruleId}}" {{ruleIdAttributes}} required>
+                {{ruleIdError}}
+            </label>
+            <label>Fare scale
+                <select id="fare-scale-rule-fare-scale-id" name="ruleFareScaleId" {{ruleFareScaleIdAttributes}} required>
+                    {{fareScaleOptions}}
+                </select>
+                {{ruleFareScaleIdError}}
+            </label>
+            <label>Priority
+                <input id="fare-scale-rule-priority" type="number" name="priority" value="{{priority}}" {{priorityAttributes}} required>
+                {{priorityError}}
+            </label>
+            <label>Required any attributes
+                <input id="fare-scale-rule-required-any-attributes" name="requiredAnyAttributes" value="{{requiredAnyAttributes}}" placeholder="nr_required" {{requiredAnyAttributesAttributes}}>
+                {{requiredAnyAttributesError}}
+            </label>
+            <label>Required all attributes
+                <input id="fare-scale-rule-required-all-attributes" name="requiredAllAttributes" value="{{requiredAllAttributes}}" placeholder="tfl_lu_allowed" {{requiredAllAttributesAttributes}}>
+                {{requiredAllAttributesError}}
+            </label>
+            <label>Permitted attributes
+                <input id="fare-scale-rule-permitted-attributes" name="permittedAttributes" value="{{permittedAttributes}}" placeholder="nr_required, tfl_lu_allowed" {{permittedAttributesAttributes}}>
+                {{permittedAttributesError}}
+            </label>
+            <button type="submit">Save fare scale rule</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

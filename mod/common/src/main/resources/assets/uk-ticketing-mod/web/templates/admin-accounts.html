@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Administrator Accounts</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin">Admin Back-office</a></p>
+    <div class="bar">
+        <div>
+            <h1>Administrator Accounts</h1>
+            <p class="message" role="status" aria-live="polite">{{message}}</p>
+        </div>
+        <a href="/admin/accounts/new">Create account</a>
+    </div>
+    {{defects}}
+    <section class="panel">
+        <h2>Configured administrators</h2>
+        {{accounts}}
+    </section>
+</main>
+</body>
+</html>

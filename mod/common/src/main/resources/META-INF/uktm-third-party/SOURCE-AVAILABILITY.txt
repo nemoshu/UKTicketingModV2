@@ -1,0 +1,32 @@
+Source code for bundled third-party components
+
+Gson2.10.1 and2.13.2 source:
+https://github.com/google/gson/tree/gson-parent-2.10.1
+https://github.com/google/gson/tree/gson-parent-2.13.2
+Both exact releases provide the Apache2.0 text in Gson-APACHE-2.0.txt.
+
+Jetty11.0.19 (http,io,security,server,servlet,util) source:
+https://github.com/jetty/jetty.project/tree/jetty-11.0.19
+The upstream licence and notice texts are included unchanged. These components
+are offered under EPL2.0 or Apache2.0; the Apache2.0 option is used here.
+
+The org.eclipse.jetty.toolchain:jetty-jakarta-servlet-api:5.0.2 composite build:
+https://github.com/jetty/jetty-toolchain/tree/jetty-jakarta-servlet-api-5.0.2/jetty-jakarta-servlet-api
+It combines jakarta.servlet:jakarta.servlet-api:5.0.0 with
+org.eclipse.jetty.toolchain:jetty-schemas:5.2. The Servlet API source code is
+available under EPL2.0; upstream secondary-licence provisions are preserved.
+Schemas retain their per-file terms and notices; no single blanket schema grant
+replaces them. Source code is available from these exact-version archives:
+https://repo.maven.apache.org/maven2/jakarta/servlet/jakarta.servlet-api/5.0.0/jakarta.servlet-api-5.0.0-sources.jar
+https://repo.maven.apache.org/maven2/org/eclipse/jetty/toolchain/jetty-schemas/5.2/jetty-schemas-5.2-sources.jar
+The schema release tree and unchanged individual source files are also at:
+https://github.com/jetty/jetty-toolchain/tree/43f2a4bb4094d126d965e59e9d35b54ff7466cd0/jetty-schemas
+
+For the W3C-origin XMLSchema.dtd,datatypes.dtd andxml.xsd resources, see the
+individual W3C-Short-Notices.txt entries and the full dated 2015 notice. The
+bundled bytes are the jetty-schemas 5.2 copies, which may differ from files
+currently served at W3C's original URLs. Original embedded headers are retained.
+
+These source statements and component licence texts do not limit recipients'
+rights under the applicable third-party terms or grant a licence for UKTM's own
+work. Original notices remain in the respective nested component jars.

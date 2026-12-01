@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><title>Maximum journey time extra chunks</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} maximum journey time extra chunks</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>{{defects}}
+    <section class="panel"><h2>Configured rules</h2>{{extraChunks}}</section>
+    <section class="panel">
+        <h2>Create or replace rule</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/mjt-extra-chunks">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label for="mjt-extra-origin-station-id">Origin</label>
+            <select id="mjt-extra-origin-station-id" name="originStationId" required {{originStationIdAttributes}}>{{originStationOptions}}</select>
+            {{originStationIdError}}
+            <label for="mjt-extra-destination-station-id">Destination</label>
+            <select id="mjt-extra-destination-station-id" name="destinationStationId" required {{destinationStationIdAttributes}}>{{destinationStationOptions}}</select>
+            {{destinationStationIdError}}
+            <label for="mjt-extra-chunks">Extra chunks</label>
+            <input id="mjt-extra-chunks" type="number" min="0" step="1" name="chunks" value="{{chunks}}" required {{chunksAttributes}}>
+            {{chunksError}}
+            <label for="mjt-extra-reason">Reason</label>
+            <input id="mjt-extra-reason" name="reason" value="{{reason}}" {{reasonAttributes}}>
+            {{reasonError}}
+            <button type="submit">Save extra-chunk rule</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

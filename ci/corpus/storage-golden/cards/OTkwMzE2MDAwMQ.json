@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "cardState": {
+    "cardNumber": "9903160001",
+    "internalId": "00000000-0000-0000-0000-000000003160",
+    "balance": 4260,
+    "terminated": false,
+    "concessionEntitlement": {
+      "discountEntitlement": {
+        "value": "adult"
+      }
+    },
+    "travelcards": [
+      {
+        "zoneCoverage": [
+          1,
+          2,
+          3
+        ],
+        "validFrom": "2026-11-06",
+        "validUntil": "2026-11-12"
+      }
+    ],
+    "journeyState": {
+      "origin": "TEST-STATION",
+      "originalTouchInTime": "2026-11-06T12:00:00Z",
+      "status": "ACTIVE",
+      "deposit": 695,
+      "committedFare": 0,
+      "routingTraces": [],
+      "osiHistory": [],
+      "journeyChainId": "TEST-CHAIN"
+    },
+    "capLedgers": [
+      {
+        "capIdentity": "TEST-CAP",
+        "windowStart": "2026-11-06",
+        "spentTotal": 800,
+        "runningMaximumZone": 3
+      }
+    ],
+    "hopperState": {
+      "lastChargedTapTime": "2026-11-06T11:50:00Z",
+      "negativeBusTramDebt": false
+    },
+    "appliedFulInstructionIds": [
+      "TEST-FUL-A",
+      "TEST-FUL-B"
+    ]
+  }
+}

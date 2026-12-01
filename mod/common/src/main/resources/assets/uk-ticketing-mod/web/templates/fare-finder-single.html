@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Single Fare Finder</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/fare-finder">Find Fares</a></p>
+    <h1>Single Fare Finder</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <p><a href="/manual/#surface-fare-finder">Fare Finder guide</a></p>
+    <p class="muted">Fares between two stations may vary by route, direction, time of day, and day of the week.</p>
+
+    <section class="panel">
+        <form class="form fare-finder-form" method="get" action="/fare-finder/single">
+            <label>From
+                <select name="origin" required>{{originOptions}}</select>
+            </label>
+            <label>To
+                <select name="destination" required>{{destinationOptions}}</select>
+            </label>
+            <label>Passenger type
+                <select name="discount" required>{{discountOptions}}</select>
+            </label>
+            <button type="submit">Show Single Fares</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Single fares</h2>
+        {{results}}
+    </section>
+</main>
+</body>
+</html>

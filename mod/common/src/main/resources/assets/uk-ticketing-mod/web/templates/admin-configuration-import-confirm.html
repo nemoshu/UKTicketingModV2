@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Confirm Configuration Import</title>
+    <link rel="stylesheet" href="{{contextPath}}/static/style.css">
+</head>
+<body>
+<main class="shell wide" data-configuration-import-confirm>
+    <h1>Confirm Configuration Import</h1>
+
+    <section class="panel">
+        <h2>Immediate changes</h2>
+        <p>Apply import uses the document shown in this preview. To make changes, return to the editor and preview again.</p>
+        {{changes}}
+        <form class="form" method="post" action="{{contextPath}}/admin/configuration/import" target="{{confirmTarget}}">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="token" value="{{token}}">
+            <button type="submit" name="action" value="confirm">Apply import</button>
+        </form>
+        <p><a href="{{contextPath}}/admin/configuration/import" target="{{confirmTarget}}">Start a new import</a></p>
+    </section>
+</main>
+</body>
+</html>

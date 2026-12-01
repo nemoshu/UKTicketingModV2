@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Single Fare Preview</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} PAYG single fare preview</h1>
+    <p class="muted">No Travelcard applied.</p>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+    <section class="panel">
+        <h2>Preview query</h2>
+        <form class="form" method="get">
+            <label>Origin
+                <select name="origin" required>{{originOptions}}</select>
+            </label>
+            <label>Destination
+                <select name="destination" required>{{destinationOptions}}</select>
+            </label>
+            <label>Passenger type
+                <select name="discount" required>{{discountOptions}}</select>
+            </label>
+            <label>Query date
+                <input type="date" name="date" value="{{date}}" required>
+            </label>
+            <button type="submit">Preview fare</button>
+        </form>
+    </section>
+    <section class="panel">
+        <h2>Preview result</h2>
+        {{results}}
+    </section>
+</main>
+</body>
+</html>

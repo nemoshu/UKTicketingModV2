@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "uk-ticketing-mod:block/tfl_ticket_machine_block",
+    "side": "uk-ticketing-mod:block/ticket_machine_casing",
+    "top": "uk-ticketing-mod:block/ticket_machine_casing"
+  }
+}

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin Back-office</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <h1>Admin Back-office</h1>
+    <p class="message" role="status" aria-live="polite">Signed in as {{username}}</p>
+    <p><a href="/manual/#surface-admin-fare-data">Administration guide</a></p>
+    <section class="task-group">
+        <h2>Customers and access</h2>
+        <nav class="admin-link-list" aria-label="Customers and access">
+            <a class="admin-link" href="/admin/customers"><strong>Customers</strong><span>Review customer accounts and their associated cards.</span></a>
+            <a class="admin-link" href="/admin/cards"><strong>Cards</strong><span>Inspect card state, instructions, and journey history.</span></a>
+            <a class="admin-link" href="/admin/accounts"><strong>Administrator accounts</strong><span>Create accounts and manage administrator access.</span></a>
+        </nav>
+    </section>
+    <section class="task-group">
+        <h2>Fares and products</h2>
+        <nav class="admin-link-list" aria-label="Fares and products">
+            <a class="admin-link" href="/admin/fare-data"><strong>Fare data</strong><span>Build, validate, and publish fare snapshots.</span></a>
+            <a class="admin-link" href="/admin/travelcards"><strong>Travelcard products</strong><span>Configure the products customers can load.</span></a>
+            <a class="admin-link" href="/admin/concessions"><strong>Concession classes</strong><span>Configure passenger discount entitlements.</span></a>
+        </nav>
+    </section>
+    <section class="task-group">
+        <h2>Network and devices</h2>
+        <nav class="admin-link-list" aria-label="Network and devices">
+            <a class="admin-link" href="/admin/bus-routes"><strong>Bus routes</strong><span>Maintain route and destination choices for bus devices.</span></a>
+            <a class="admin-link" href="/admin/tram-stops"><strong>Tram stops</strong><span>Maintain the stops available to tram devices.</span></a>
+            <a class="admin-link" href="/admin/devices"><strong>Validation devices</strong><span>Manage centrally bound reader configurations.</span></a>
+            <a class="admin-link" href="/admin/gateline-linkages"><strong>Gateline linkages</strong><span>Link rail stations and tram stops for in-gateline interchange.</span></a>
+        </nav>
+    </section>
+    <form method="post" action="/admin/logout">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <button type="submit">Log out</button>
+    </form>
+</main>
+</body>
+</html>

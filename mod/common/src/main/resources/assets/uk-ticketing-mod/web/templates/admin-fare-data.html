@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fare Data</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin">Admin Back-office</a></p>
+    <h1>Fare Data</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Published snapshots</h2>
+        {{snapshots}}
+    </section>
+
+    <section class="panel">
+        <h2>Draft snapshots</h2>
+        {{drafts}}
+        <form class="form" method="post" action="/admin/fare-data/drafts">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label for="fare-data-draft-display-name">Display name</label>
+            <input id="fare-data-draft-display-name" name="displayName" value="{{displayName}}" {{displayNameAttributes}}>
+            {{displayNameError}}
+            <label for="fare-data-draft-base-snapshot-id">Base snapshot</label>
+            <select id="fare-data-draft-base-snapshot-id" name="baseSnapshotId" required {{baseSnapshotIdAttributes}}>
+                {{snapshotOptions}}
+            </select>
+            {{baseSnapshotIdError}}
+            <button type="submit">Create draft</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Configuration bundle</h2>
+        <p>
+            <a class="button" href="/admin/configuration/export">Export bundle</a>
+            <a class="button secondary" href="/admin/configuration/import">Import bundle</a>
+        </p>
+    </section>
+
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Cap Levels</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} Cap Levels</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+
+    <section class="panel">
+        <h2>Configured cap levels</h2>
+        {{capLevels}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update cap level</h2>
+        {{defects}}
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/cap-levels">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="originalRowKey" value="{{originalRowKey}}">
+            <label for="cap-level-cap-identity-id">Cap identity</label>
+            <select id="cap-level-cap-identity-id" name="capIdentityId" required {{capIdentityIdAttributes}}>{{capIdentityOptions}}</select>{{capIdentityIdError}}
+            <label for="cap-level-zones">Zones</label>
+            <input id="cap-level-zones" name="zones" value="{{zones}}" placeholder="Leave empty for a non-zonal cap" {{zonesAttributes}}>{{zonesError}}
+            <label for="cap-level-discount">Discount entitlement</label>
+            <input id="cap-level-discount" name="discount" value="{{discount}}" required {{discountAttributes}}>{{discountError}}
+            <label for="cap-level-amount-pence">Amount in pence</label>
+            <input id="cap-level-amount-pence" type="number" min="0" name="amountPence" value="{{amountPence}}" required {{amountPenceAttributes}}>{{amountPenceError}}
+            <button type="submit">Save cap level</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

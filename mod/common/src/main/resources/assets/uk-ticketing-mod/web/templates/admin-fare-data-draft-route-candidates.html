@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Route Candidates</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script defer src="/static/admin-form-errors.js"></script>
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} Route Candidates</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Configured route candidates</h2>
+        {{routeCandidates}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update route candidate</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/route-candidates">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="originalCandidateId" value="{{originalCandidateId}}">
+            <label>Candidate id
+                <input id="route-candidate-candidate-id" name="candidateId" value="{{candidateId}}" {{candidateIdAttributes}} required>
+                {{candidateIdError}}
+            </label>
+            <label>Origin station
+                <select id="route-candidate-origin-station-id" name="originStationId" {{originStationIdAttributes}} required>{{originStationOptions}}</select>
+                {{originStationIdError}}
+            </label>
+            <label>Destination station
+                <select id="route-candidate-destination-station-id" name="destinationStationId" {{destinationStationIdAttributes}} required>{{destinationStationOptions}}</select>
+                {{destinationStationIdError}}
+            </label>
+            <label>Route description
+                <select id="route-candidate-route-id" name="routeId" {{routeIdAttributes}} required>{{routeDescriptionOptions}}</select>
+                {{routeIdError}}
+            </label>
+            <label>Routing type
+                <select id="route-candidate-routing-type" name="routingType" {{routingTypeAttributes}} required>
+                    <option value="DEFAULT" {{defaultSelected}}>DEFAULT</option>
+                    <option value="ALTERNATIVE" {{alternativeSelected}}>ALTERNATIVE</option>
+                </select>
+                {{routingTypeError}}
+            </label>
+            {{initialEvidenceFields}}
+            <label>Description
+                <input id="route-candidate-description" name="description" value="{{description}}" {{descriptionAttributes}}>
+                {{descriptionError}}
+            </label>
+            <label>Zones
+                <input id="route-candidate-zones" name="zones" value="{{zones}}" placeholder="1, 2, 3" {{zonesAttributes}} required>
+                {{zonesError}}
+            </label>
+            <label>Zone sequence
+                <input id="route-candidate-zone-sequence" name="zoneSequence" value="{{zoneSequence}}" placeholder="1, 2, 2, 3" {{zoneSequenceAttributes}}>
+                {{zoneSequenceError}}
+            </label>
+            <label>Low zone
+                <input id="route-candidate-low-zone" type="number" min="1" step="1" name="lowZone" value="{{lowZone}}" {{lowZoneAttributes}}>
+                {{lowZoneError}}
+            </label>
+            <label>High zone
+                <input id="route-candidate-high-zone" type="number" min="1" step="1" name="highZone" value="{{highZone}}" {{highZoneAttributes}}>
+                {{highZoneError}}
+            </label>
+            <label>Fare scale
+                <select id="route-candidate-fare-scale-id" name="fareScaleId" {{fareScaleIdAttributes}}>{{fareScaleOptions}}</select>
+                {{fareScaleIdError}}
+            </label>
+            <label>Tariff attributes
+                <input id="route-candidate-tariff-attributes" name="tariffAttributes" value="{{tariffAttributes}}" placeholder="tfl_lu_allowed" {{tariffAttributesAttributes}}>
+                {{tariffAttributesError}}
+            </label>
+            <label>Path signature
+                <input id="route-candidate-path-signature" name="pathSignature" value="{{pathSignature}}" {{pathSignatureAttributes}}>
+                {{pathSignatureError}}
+            </label>
+            <label>En-route stations, including origin and destination
+                <input id="route-candidate-en-route-station-ids" name="enRouteStationIds" value="{{enRouteStationIds}}" placeholder="A, P, B" {{enRouteStationIdsAttributes}}>
+                {{enRouteStationIdsError}}
+            </label>
+            <label>Catalogue source
+                <select id="route-candidate-source" name="source" {{sourceAttributes}} required>
+                    <option value="OPERATOR_TABLE" {{operatorTableSelected}}>OPERATOR_TABLE</option>
+                    <option value="GENERATED" {{generatedSelected}}>GENERATED</option>
+                    <option value="MANUAL" {{manualSelected}}>MANUAL</option>
+                </select>
+                {{sourceError}}
+            </label>
+            <button type="submit">Save route candidate</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Concession Classes</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin">Admin Back-office</a></p>
+    <h1>Concession Classes</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Configured classes</h2>
+        {{concessionClasses}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update class</h2>
+        <form class="form" method="post" action="/admin/concessions">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label>Class id
+                <input id="concession-concession-class-id" name="concessionClassId" value="{{concessionClassId}}" {{concessionClassIdAttributes}} required>
+                {{concessionClassIdError}}
+            </label>
+            <label>Display name
+                <input id="concession-display-name" name="displayName" value="{{displayName}}" {{displayNameAttributes}}>
+                {{displayNameError}}
+            </label>
+            <label>Discount entitlement
+                <select id="concession-discount-entitlement" name="discountEntitlement" {{discountEntitlementAttributes}} required>
+                    {{discountOptions}}
+                </select>
+                {{discountEntitlementError}}
+            </label>
+            <label>Validity days
+                <input id="concession-validity-days" type="number" min="1" step="1" name="validityDays" value="{{validityDays}}" {{validityDaysAttributes}}>
+                {{validityDaysError}}
+            </label>
+            <label class="checkbox-row">
+                <input id="concession-available" type="checkbox" name="available" {{availableChecked}} {{availableAttributes}}>
+                Available
+                {{availableError}}
+            </label>
+            <button type="submit">Save class</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

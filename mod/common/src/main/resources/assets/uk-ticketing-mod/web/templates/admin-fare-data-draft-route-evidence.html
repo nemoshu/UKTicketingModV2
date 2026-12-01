@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Route Evidence</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script defer src="/static/admin-form-errors.js"></script>
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}/route-candidates">Route Candidates</a></p>
+    <h1>{{candidateId}} Route Evidence</h1>
+    <p class="message" role="status" aria-live="polite">{{candidateDescription}} / {{routingType}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Evidence groups</h2>
+        {{evidenceGroups}}
+    </section>
+
+    <section class="panel">
+        <h2>{{groupHeading}}</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/route-candidates/{{candidateUrlPart}}/evidence/groups">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="groupIndex" value="{{groupIndex}}">
+            <label>Group id
+                <input id="route-evidence-group-id" name="groupId" value="{{groupId}}" {{groupIdAttributes}}>
+                {{groupIdError}}
+            </label>
+            {{groupInitialRequirementFields}}
+            <button type="submit">{{groupButtonLabel}}</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>{{requirementHeading}}</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/route-candidates/{{candidateUrlPart}}/evidence/requirements">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="originalRequirementGroupIndex" value="{{originalRequirementGroupIndex}}">
+            <input type="hidden" name="originalRequirementIndex" value="{{originalRequirementIndex}}">
+            <label>Evidence group
+                <select id="route-evidence-requirement-group-index" name="requirementGroupIndex" {{requirementGroupIndexAttributes}} required>{{requirementGroupOptions}}</select>
+                {{requirementGroupIndexError}}
+            </label>
+            <label>Station
+                <select id="route-evidence-requirement-station-id" name="stationId" {{requirementStationIdAttributes}} required>{{requirementStationOptions}}</select>
+                {{requirementStationIdError}}
+            </label>
+            <fieldset id="route-evidence-requirement-methods" {{requirementMethodsAttributes}}>
+                <legend>Evidence methods</legend>
+                <label><input type="checkbox" name="osi" {{osiChecked}}> OSI</label>
+                <label><input type="checkbox" name="continuationEntryAsOsi" {{continuationEntryAsOsiChecked}}> Continuation entry as OSI</label>
+                <label><input type="checkbox" name="pinkReader" {{pinkReaderChecked}}> Pink reader</label>
+                {{requirementMethodsError}}
+            </fieldset>
+            <label><input type="checkbox" name="requiredEvidence" {{requiredEvidenceChecked}}> Required evidence</label>
+            <button type="submit">{{requirementButtonLabel}}</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

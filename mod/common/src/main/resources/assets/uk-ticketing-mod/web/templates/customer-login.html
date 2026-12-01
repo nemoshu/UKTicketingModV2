@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Customer Login</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+    <h1>Customer Login</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <form method="post" action="/customer/login" class="form">
+        <label>
+            Username
+            <input name="username" autocomplete="username" required>
+        </label>
+        <label>
+            Password
+            <input name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit">Log in</button>
+    </form>
+    <p><a href="/customer/register">Create customer account</a></p>
+    <p><a href="/">Back</a></p>
+</main>
+</body>
+</html>

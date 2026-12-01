@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Edit Gateline Linkage</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+    <p><a href="/admin/gateline-linkages">Gateline linkages</a></p>
+    <h1>Edit Gateline Linkage</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <form class="form" method="post" action="/admin/gateline-linkages/{{linkageUrlPart}}">
+        <input type="hidden" name="_csrf" value="{{csrf}}">
+        <label>Linkage id
+            <input value="{{linkageId}}" disabled>
+        </label>
+        <label>Rail station id
+            <select name="railStationId" required>
+                {{railStationOptions}}
+            </select>
+        </label>
+        <label>Tram stop
+            <select name="tramStopId" required>
+                {{tramStopOptions}}
+            </select>
+        </label>
+        <label class="checkbox-row">
+            <input type="checkbox" name="enabled" {{enabledChecked}}>
+            Enabled
+        </label>
+        <button type="submit">Save</button>
+    </form>
+</main>
+</body>
+</html>

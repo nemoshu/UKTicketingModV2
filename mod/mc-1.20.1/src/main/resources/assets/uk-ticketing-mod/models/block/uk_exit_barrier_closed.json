@@ -1,0 +1,7 @@
+{
+  "parent": "uk-ticketing-mod:block/uk_barrier_closed",
+  "textures": {
+    "approach_penalty": "uk-ticketing-mod:block/metal",
+    "reverse_penalty": "uk-ticketing-mod:block/device_notice"
+  }
+}

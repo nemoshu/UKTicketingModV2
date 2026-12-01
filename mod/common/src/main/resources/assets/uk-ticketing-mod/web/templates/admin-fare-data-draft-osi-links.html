@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Out-of-station Interchanges</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} Out-of-station Interchanges</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+
+    <section class="panel">
+        <h2>Configured OSI links</h2>
+        {{osiLinks}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update OSI link</h2>
+        {{defects}}
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/osi-links">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="originalOsiId" value="{{originalOsiId}}">
+            <label for="osi-link-osi-id">OSI id</label>
+            <input id="osi-link-osi-id" name="osiId" value="{{osiId}}" required {{osiIdAttributes}}>
+            {{osiIdError}}
+            <label for="osi-link-from-station-id">From station</label>
+            <select id="osi-link-from-station-id" name="fromStationId" required {{fromStationIdAttributes}}>{{fromStationOptions}}</select>
+            {{fromStationIdError}}
+            <label for="osi-link-to-station-id">To station</label>
+            <select id="osi-link-to-station-id" name="toStationId" required {{toStationIdAttributes}}>{{toStationOptions}}</select>
+            {{toStationIdError}}
+            <label for="osi-link-window-seconds">Window in seconds</label>
+            <input id="osi-link-window-seconds" type="number" min="0" name="windowSeconds" value="{{windowSeconds}}" required {{windowSecondsAttributes}}>
+            {{windowSecondsError}}
+            <label for="osi-link-weight">Graph weight</label>
+            <input id="osi-link-weight" type="number" min="0" name="weight" value="{{weight}}" required {{weightAttributes}}>
+            {{weightError}}
+            <label for="osi-link-demonstrates-station-ids">Demonstrated station ids</label>
+            <input id="osi-link-demonstrates-station-ids" name="demonstratesStationIds" value="{{demonstratesStationIds}}" placeholder="A, B" {{demonstratesStationIdsAttributes}}>
+            {{demonstratesStationIdsError}}
+            <label><input type="checkbox" name="directional" {{directionalChecked}}> Directional</label>
+            <label><input type="checkbox" name="routeDemonstrationEligible" {{routeDemonstrationEligibleChecked}}> Eligible as route demonstration</label>
+            <label><input type="checkbox" name="inService" {{inServiceChecked}}> In service</label>
+            <button type="submit">Save OSI link</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

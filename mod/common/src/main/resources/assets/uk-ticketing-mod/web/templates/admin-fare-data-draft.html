@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fare Data Draft</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data">Fare Data</a></p>
+    <h1>{{displayName}}</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+
+    <section class="panel">
+        <h2>Draft metadata</h2>
+        <dl class="metadata-list">
+            <dt>Draft id</dt>
+            <dd>{{draftId}}</dd>
+            <dt>Base snapshot</dt>
+            <dd>{{baseSnapshotId}}</dd>
+            <dt>Updated</dt>
+            <dd>{{updatedAt}}</dd>
+        </dl>
+    </section>
+
+    <section class="panel">
+        <h2>Validation</h2>
+        {{validation}}
+    </section>
+
+    <section class="panel">
+        <h2>Structured editors</h2>
+        <p class="muted">For a new draft, work from top to bottom because later editors select records created earlier. Existing drafts may be edited in any order that returns them to a valid state.</p>
+        <ol class="editor-steps">
+            <li class="editor-group">
+                <h3>Stations and network</h3>
+                <nav class="editor-links" aria-label="Stations and network editors">
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/stations">Stations</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/station-groups">Station groups</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/network-nodes">Transport-network nodes</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/network-links">Service, transfer and pink-reader links</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/osi-links">Out-of-station interchanges</a>
+                </nav>
+            </li>
+            <li class="editor-group">
+                <h3>Base fares and charges</h3>
+                <nav class="editor-links" aria-label="Base fare and charge editors">
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/fare-scales">Fare scales and rules</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/fare-table">Fare table</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/station-pair-fares">Station-pair fares</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/entry-charges">Entry charges</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/no-entry-exit-charges">No-entry/exit charges</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/surface-fares">Bus and tram fares</a>
+                </nav>
+            </li>
+            <li class="editor-group">
+                <h3>Routes and route-specific fares</h3>
+                <nav class="editor-links" aria-label="Route editors">
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/route-generation-policy">Route-generation policy</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/route-descriptions">Route descriptions</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/route-candidates">Route candidates and evidence</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/route-pricing">Route pricing</a>
+                </nav>
+            </li>
+            <li class="editor-group">
+                <h3>Caps and calendar</h3>
+                <nav class="editor-links" aria-label="Cap and calendar editors">
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/public-holidays">Public holidays</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/cap-identities">Cap identities and applicability</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/cap-levels">Cap levels</a>
+                </nav>
+            </li>
+            <li class="editor-group">
+                <h3>Maximum journey times</h3>
+                <nav class="editor-links" aria-label="Maximum journey time editors">
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/mjt-policy">Maximum journey time policy</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/mjt-extra-chunks">Maximum journey time extra chunks</a>
+                    <a href="/admin/fare-data/drafts/{{draftUrlPart}}/mjt-overrides">Maximum journey time overrides</a>
+                </nav>
+            </li>
+        </ol>
+    </section>
+
+    <section class="panel">
+        <h2>Route catalogue preview</h2>
+        <p class="message" role="status" aria-live="polite">{{routePreview}}</p>
+        <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}/preview">PAYG single fare preview</a></p>
+    </section>
+
+    <section class="panel">
+        <h2>Publish draft</h2>
+        {{defects}}
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftId}}/publish">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label for="fare-data-publish-target-snapshot-id">Target snapshot id</label>
+            <input id="fare-data-publish-target-snapshot-id" name="targetSnapshotId" value="{{targetSnapshotId}}" required {{targetSnapshotIdAttributes}}>
+            {{targetSnapshotIdError}}
+            <label for="fare-data-publish-valid-from">Valid from</label>
+            <input id="fare-data-publish-valid-from" type="date" name="validFrom" value="{{validFrom}}" required {{validFromAttributes}}>
+            {{validFromError}}
+            <button type="submit">Publish snapshot</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

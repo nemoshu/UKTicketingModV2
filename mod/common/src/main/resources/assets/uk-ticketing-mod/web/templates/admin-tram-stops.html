@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tram Stops</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin">Admin Back-office</a></p>
+    <h1>Tram Stops</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Configured stops</h2>
+        {{stops}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update stop</h2>
+        <form class="form" method="post" action="/admin/tram-stops">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label>Stop id
+                <input id="tram-stop-stop-id" name="stopId" value="{{stopId}}" {{stopIdAttributes}} required>
+                {{stopIdError}}
+            </label>
+            <label>Display name
+                <input id="tram-stop-display-name" name="displayName" value="{{displayName}}" {{displayNameAttributes}}>
+                {{displayNameError}}
+            </label>
+            <label class="checkbox-row">
+                <input id="tram-stop-available" type="checkbox" name="available" {{availableChecked}} {{availableAttributes}}>
+                Available
+                {{availableError}}
+            </label>
+            <button type="submit">Save stop</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

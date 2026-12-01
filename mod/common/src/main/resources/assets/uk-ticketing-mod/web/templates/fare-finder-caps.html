@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cap Prices</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/fare-finder">Find Fares</a></p>
+    <h1>Cap Prices</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <p><a href="/manual/#concept-caps">Guide to caps</a></p>
+
+    <section class="panel">
+        <form class="form fare-finder-form" method="get" action="/fare-finder/caps">
+            <fieldset class="choice-group">
+                <legend>Cap type</legend>
+                <label><input type="radio" name="capType" value="RAIL" {{railChecked}} required> Rail cap</label>
+                <label><input type="radio" name="capType" value="BUS_TRAM" {{busTramChecked}} required> Bus and tram cap</label>
+            </fieldset>
+            <fieldset id="rail-zone-group" class="choice-group">
+                <legend>Rail zones</legend>
+                <label>Lowest zone
+                    <select name="lowZone" required>{{lowZoneOptions}}</select>
+                </label>
+                <label>Highest zone
+                    <select name="highZone" required>{{highZoneOptions}}</select>
+                </label>
+            </fieldset>
+            <label>Passenger type
+                <select name="discount" required>{{discountOptions}}</select>
+            </label>
+            <button type="submit">Show Cap Prices</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Pay as you go caps for {{date}}</h2>
+        {{results}}
+    </section>
+</main>
+<script>
+    const capTypeControls = document.querySelectorAll('input[name="capType"]');
+    const railZoneGroup = document.getElementById('rail-zone-group');
+    const railZoneControls = railZoneGroup.querySelectorAll('select');
+
+    function updateCapType() {
+        const busTram = document.querySelector('input[name="capType"]:checked')?.value === 'BUS_TRAM';
+        railZoneGroup.hidden = busTram;
+        railZoneControls.forEach(control => control.disabled = busTram);
+    }
+
+    capTypeControls.forEach(control => control.addEventListener('change', updateCapType));
+    updateCapType();
+</script>
+</body>
+</html>

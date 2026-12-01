@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "uk-ticketing-mod",
+  "version": "${version}",
+  "name": "UK Ticketing Mod",
+  "description": "A Minecraft mod emulating UK rail and bus ticketing.",
+  "authors": [
+    "NemoShu"
+  ],
+  "contact": {
+    "homepage": "https://github.com/nemoshu/UKTicketingModV2",
+    "issues": "https://github.com/nemoshu/UKTicketingModV2/issues",
+    "sources": "https://github.com/nemoshu/UKTicketingModV2"
+  },
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "uk.co.nemoshu.uk_ticketing_mod.UKTicketingMod"
+    ],
+    "client": [
+      "uk.co.nemoshu.uk_ticketing_mod.UKTicketingModClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": ">=0.116.17"
+  }
+}

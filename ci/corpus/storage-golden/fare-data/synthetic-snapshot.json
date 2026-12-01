@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "snapshotId": "2026-01-01",
+  "validFrom": "2026-01-01",
+  "fareScales": [
+    {
+      "id": "tfl_eus",
+      "name": "TfL Euston",
+      "family": "CURRENT_Z1_9"
+    },
+    {
+      "id": "tfl_lu",
+      "name": "TfL LU",
+      "family": "CURRENT_Z1_9"
+    },
+    {
+      "id": "tfl_ang",
+      "name": "TfL Anglia",
+      "family": "CURRENT_Z1_9"
+    },
+    {
+      "id": "nr",
+      "name": "National Rail",
+      "family": "CURRENT_Z1_9"
+    },
+    {
+      "id": "nr_t",
+      "name": "National Rail Through TfL",
+      "family": "CURRENT_Z1_9"
+    }
+  ],
+  "stations": [
+    {
+      "id": "A",
+      "name": "Station A",
+      "pomShortName": "",
+      "zones": [
+        1
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Station B",
+      "pomShortName": "",
+      "zones": [
+        3
+      ]
+    },
+    {
+      "id": "P",
+      "name": "Station P",
+      "pomShortName": "",
+      "zones": [
+        2
+      ]
+    },
+    {
+      "id": "Q",
+      "name": "Station Q",
+      "pomShortName": "",
+      "zones": [
+        2
+      ]
+    },
+    {
+      "id": "E",
+      "name": "Station E",
+      "pomShortName": "",
+      "zones": [
+        5
+      ]
+    },
+    {
+      "id": "X",
+      "name": "Dual Zone X",
+      "pomShortName": "",
+      "zones": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "Z10",
+      "name": "Beyond Zone 9",
+      "pomShortName": "",
+      "zones": [
+        10
+      ]
+    }
+  ]
+}

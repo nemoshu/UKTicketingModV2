@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Fare Table</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script defer src="/static/admin-form-errors.js"></script>
+    <script defer src="/static/admin-fare-table.js"></script>
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} Fare Table</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Configured fare table entries</h2>
+        {{fareTableEntries}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update fare table entry</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/fare-table">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="rowKey" value="{{rowKey}}">
+            <fieldset id="fare-table-zones" {{zonesAttributes}}>
+                <legend>Zones</legend>
+                {{zoneCheckboxes}}
+                {{zonesError}}
+            </fieldset>
+            <label>Fare scale
+                <select id="fare-table-fare-scale" name="fareScaleId" {{fareScaleIdAttributes}} required>
+                    {{fareScaleOptions}}
+                </select>
+                {{fareScaleIdError}}
+            </label>
+            <fieldset data-discount-input>
+                <legend>Discount entitlement</legend>
+                <label>
+                    <input type="radio" name="discountMode" value="catalogue" {{catalogueDiscountModeChecked}}>
+                    Use a configured or existing entitlement
+                </label>
+                <label>
+                    <select id="fare-table-discount" name="discountSelection" {{catalogueDiscountAttributes}}>
+                        {{discountOptions}}
+                    </select>
+                </label>
+                <details>
+                    <summary>Add another entitlement id</summary>
+                    <label>
+                        <input type="radio" name="discountMode" value="new" {{newDiscountModeChecked}}>
+                        Use a new entitlement id
+                    </label>
+                    <label>New entitlement id
+                        <input id="fare-table-new-discount-id" name="newDiscountId" value="{{newDiscountId}}" {{newDiscountAttributes}}>
+                    </label>
+                </details>
+                {{discountError}}
+            </fieldset>
+            <label>Peak status
+                <select id="fare-table-peak-status" name="peakStatus" {{peakStatusAttributes}} required>
+                    <option value="PEAK" {{peakSelected}}>Peak</option>
+                    <option value="OFF_PEAK" {{offPeakSelected}}>Off peak</option>
+                </select>
+                {{peakStatusError}}
+            </label>
+            <label>Amount, pounds
+                <input id="fare-table-amount-pounds" type="text" inputmode="decimal" name="amountPounds" value="{{amountPounds}}" {{amountPoundsAttributes}} required>
+                {{amountPoundsError}}
+            </label>
+            <button type="submit">Save fare table entry</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

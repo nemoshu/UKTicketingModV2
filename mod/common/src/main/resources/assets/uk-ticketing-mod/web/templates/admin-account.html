@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Administrator Account</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/accounts">Administrator accounts</a></p>
+    <h1>{{username}}</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+    <section class="panel">
+        <h2>Account</h2>
+        <dl class="metadata-list">
+            <dt>Account id</dt>
+            <dd>{{adminId}}</dd>
+            <dt>Status</dt>
+            <dd>{{status}}</dd>
+            <dt>Created</dt>
+            <dd>{{createdAt}}</dd>
+        </dl>
+        {{statusAction}}
+    </section>
+    <section class="panel">
+        <h2>Reset credentials</h2>
+        <form class="form" method="post" action="/admin/accounts/{{adminUrlPart}}/credentials">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label for="admin-account-password">New password</label>
+            <input id="admin-account-password" type="password" name="password" autocomplete="new-password" required {{passwordAttributes}}>
+            {{passwordError}}
+            <button type="submit">Reset credentials</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>UK Ticketing</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+    <h1>UK Ticketing</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <nav class="grid">
+        <a class="tile" href="/fare-finder">
+            <strong>Find fares</strong>
+            <span>Check single fares, caps, and Travelcard prices without signing in.</span>
+        </a>
+        <a class="tile" href="/customer">
+            <strong>My Nautilus account</strong>
+            <span>Manage an associated card, top up, load Travelcards, and view journey history.</span>
+        </a>
+        <a class="tile" href="/admin">
+            <strong>Administration</strong>
+            <span>Configure fares, products, devices, cards, and operator accounts.</span>
+        </a>
+        <a class="tile" href="/manual/">
+            <strong>User manual</strong>
+            <span>Read the complete guide to fares, Nautilus Cards, devices, and administration.</span>
+        </a>
+    </nav>
+<p class="muted">Independent simulation; not affiliated with transport operators. Payments are simulated.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "issue": "https://github.com/nemoshu/UKTicketingModV2/issues/326",
+  "cues": {
+    "validator_success": {
+      "sha256": "7e75ae0a4c6bde6d65b3ac1a276e06f64b5f5fb37582abd3d2ce7bde50304c53",
+      "source": "developer-v1-recording",
+      "authenticity": "standalone-validator recording"
+    },
+    "validator_fail": {
+      "sha256": "f6b33b452a4e3671a034932c2ad77790a0bd7007f84333a0325526ab2cdaf39c",
+      "source": "developer-v1-recording",
+      "authenticity": "standalone-validator recording"
+    },
+    "validator_emergency_fare": {
+      "sha256": "b0a62cb233c3f1db6df26f1864a46e80ce299b8ad800e3942ff9e08791a3dcf7",
+      "source": "original-synthetic-cue",
+      "authenticity": "interim, not a recording"
+    },
+    "barrier_success": {
+      "sha256": "ed3f9ca13f69724cbdb4091bdf5e8ef1e9d25ba7ff5aae0da7ba5009bcb5a5ec",
+      "source": "original-synthetic-cue",
+      "authenticity": "interim, not an authentic barrier recording"
+    },
+    "barrier_fail": {
+      "sha256": "c558751f6f291a54791459d19bfcff8423b8713029eefbdc205660a270eb0441",
+      "source": "original-synthetic-cue",
+      "authenticity": "interim, not an authentic barrier recording"
+    },
+    "barrier_emergency_fare": {
+      "sha256": "b0a62cb233c3f1db6df26f1864a46e80ce299b8ad800e3942ff9e08791a3dcf7",
+      "source": "original-synthetic-cue",
+      "authenticity": "interim, not a recording"
+    }
+  }
+}

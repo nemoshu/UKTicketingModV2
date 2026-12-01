@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Export Configuration Bundle</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell">
+    <p><a href="/admin/fare-data">Cancel</a></p>
+    <h1>Export Configuration Bundle</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <section class="panel danger-panel">
+        <h2>Sensitive full export</h2>
+        <p>This full round-trip configuration bundle includes administrator password hashes and salts.</p>
+        <p class="muted">Treat the downloaded file as sensitive credentials and store it securely.</p>
+        <form class="form" method="post" action="/admin/configuration/export">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <input type="hidden" name="confirm" value="export">
+            <button class="danger" type="submit">Export full bundle</button>
+            <a href="/admin/fare-data">Cancel</a>
+        </form>
+    </section>
+</main>
+</body>
+</html>

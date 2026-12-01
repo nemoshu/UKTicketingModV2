@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Card {{cardNumber}}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/customer/cards">Cards</a></p>
+    <h1>Card {{cardNumber}}</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <section class="grid">
+        <a class="tile" href="/customer/cards/{{cardNumber}}/history">History</a>
+        <a class="tile" href="/customer/cards/{{cardNumber}}/top-up">Top up</a>
+        <a class="tile" href="/customer/cards/{{cardNumber}}/travelcards">Travelcards</a>
+    </section>
+    <section class="panel">
+        <h2>Summary</h2>
+        <table>
+            <tbody>
+            <tr><th>Balance</th><td>{{balance}}</td></tr>
+            <tr><th>Status</th><td>{{status}}</td></tr>
+            <tr><th>Concession</th><td>{{concession}}</td></tr>
+            </tbody>
+        </table>
+    </section>
+    <section class="panel">
+        <h2>Travelcards</h2>
+        {{travelcards}}
+    </section>
+    <section class="panel">
+        <h2>Pending instructions</h2>
+        <p class="muted">These changes are waiting to be collected by presenting the card at a barrier or validator.</p>
+        {{pendingFul}}
+    </section>
+    <section class="panel">
+        <h2>Failed instructions</h2>
+        <p class="muted">These changes were not loaded onto the card. The reason explains why.</p>
+        {{failedFul}}
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Draft Stations</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/admin/fare-data/drafts/{{draftUrlPart}}">Fare Data Draft</a></p>
+    <h1>{{displayName}} Stations</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    {{defects}}
+
+    <section class="panel">
+        <h2>Configured stations</h2>
+        {{stations}}
+    </section>
+
+    <section class="panel">
+        <h2>Create or update station</h2>
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/stations">
+            <input type="hidden" name="_csrf" value="{{csrf}}">
+            <label for="draft-station-station-id">Station id</label>
+            <input id="draft-station-station-id" name="stationId" value="{{stationId}}" required {{stationIdAttributes}}>
+            {{stationIdError}}
+            <label for="draft-station-display-name">Station name</label>
+            <input id="draft-station-display-name" name="displayName" value="{{stationName}}" required {{displayNameAttributes}}>
+            {{displayNameError}}
+            <label for="draft-station-pom-short-name">POM short name</label>
+            <input id="draft-station-pom-short-name" name="pomShortName" maxlength="15" value="{{pomShortName}}" {{pomShortNameAttributes}}>
+            {{pomShortNameError}}
+            <label for="draft-station-zones">Zones</label>
+            <input id="draft-station-zones" name="zones" placeholder="1,2" value="{{zones}}" required {{zonesAttributes}}>
+            {{zonesError}}
+            <button type="submit">Save station</button>
+        </form>
+    </section>
+</main>
+<script src="/static/admin-form-errors.js"></script>
+</body>
+</html>
