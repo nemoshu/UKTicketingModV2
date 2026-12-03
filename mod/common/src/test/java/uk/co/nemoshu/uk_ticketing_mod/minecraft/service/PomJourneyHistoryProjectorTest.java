@@ -82,7 +82,7 @@ final class PomJourneyHistoryProjectorTest {
 
         assertEquals(3, rows.size());
         assertEquals(new PomHistoryRow("Wed 17 Jun", "10:02", "Pay as you go", "+£5.00", "£13.25"), rows.get(0));
-        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:01", "Pay as you go", "£2.50", "£10.75"), rows.get(1));
+        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:01", "Pay as you go", "+£2.50", "£10.75"), rows.get(1));
         assertEquals(new PomHistoryRow("Wed 17 Jun", "10:00", "Bus route 19", "£1.75", "£8.25"), rows.get(2));
     }
 
@@ -104,7 +104,7 @@ final class PomJourneyHistoryProjectorTest {
         ), List.of());
 
         assertEquals(new PomHistoryRow("Wed 17 Jun", "10:00", "Pay as you go", "+£5.00", "£15.00"), rows.get(0));
-        assertEquals(new PomHistoryRow("", "", "Pay as you go", "£2.50", "£12.50"), rows.get(1));
+        assertEquals(new PomHistoryRow("", "", "Pay as you go", "+£2.50", "£12.50"), rows.get(1));
     }
 
     @Test

@@ -90,7 +90,7 @@ public record PomHistoryEvent(
                 Optional.empty(),
                 Optional.empty(),
                 Optional.of("Pay As You Go"),
-                Optional.of(Money.ofPence(-amount.pence())),
+                Optional.of(amount),
                 resultingBalance,
                 Optional.empty(),
                 false,
