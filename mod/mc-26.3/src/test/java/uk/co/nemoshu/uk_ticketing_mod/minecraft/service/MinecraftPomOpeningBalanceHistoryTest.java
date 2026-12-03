@@ -66,6 +66,27 @@ final class MinecraftPomOpeningBalanceHistoryTest {
         assertTrue(!pom.topUp(null, "top_up_500", null).success());
     }
 
+    @Test
+    void refundAboveTheBalanceCreditsTheCardAndRecordsTheMovement() {
+        JsonPomHistoryEventRepository history = new JsonPomHistoryEventRepository(directory.resolve("history"));
+        MinecraftPomService pom = pom(history, new MinecraftCardItemAdapter());
+        var cardNumber = pom.issueCardState(Money.ofPence(200), new StationId("A"));
+
+        var invalidRefund = pom.refundCard(cardNumber, Money.ZERO);
+        assertTrue(!invalidRefund.success());
+        assertEquals(1, history.recentFor(cardNumber, 8).size());
+
+        var refund = pom.refundCard(cardNumber, Money.ofPence(500));
+        assertTrue(refund.success());
+        var cards = new JsonOysterCardRepository(directory.resolve("cards"));
+        assertEquals(Money.ofPence(700), cards.find(cardNumber).orElseThrow().balance());
+        var refundEvent = history.recentFor(cardNumber, 8).stream()
+                .filter(event -> event.eventType() == PomHistoryEventType.POM_REFUND)
+                .findFirst().orElseThrow();
+        assertEquals(Money.ofPence(500), refundEvent.charge().orElseThrow());
+        assertEquals(Money.ofPence(700), refundEvent.resultingBalance().orElseThrow());
+    }
+
     private MinecraftPomService pom(JsonPomHistoryEventRepository history, MinecraftCardItemAdapter adapter) {
         return new MinecraftPomService(
                 new JsonOysterCardRepository(directory.resolve("cards")),

@@ -240,15 +240,7 @@ public final class MinecraftPomService {
         if (amount == null || amount.pence() <= 0) {
             return PomOperationResult.failure("Refund amount must be positive.");
         }
-        return mutate(stack, state -> {
-            Money balance = state.balance().minus(amount);
-            if (balance.isNegative()) {
-                throw new IllegalArgumentException("Refund exceeds balance.");
-            }
-            return withBalance(state, balance);
-        }, state -> appendCurrentTravelcards(
-                "Refunded " + format(amount) + ". Balance " + format(state.balance()) + ".",
-                state.travelcards(), new RailwayClock().railwayDate(Instant.now())));
+        return refundPresentedCard(stack, amount);
     }
 
     public PomOperationResult refund(Player player, String decimalPoundsText) {
@@ -261,24 +253,35 @@ public final class MinecraftPomService {
         } catch (IllegalArgumentException exception) {
             return PomOperationResult.failure(exception.getMessage(), openSnapshot(player).withView(PomView.REFUND));
         }
-        PomOperationResult result = mutate(player.getMainHandItem(), state -> {
-            Money balance = state.balance().minus(amount);
-            if (balance.isNegative()) {
-                throw new IllegalArgumentException("Refund exceeds balance.");
-            }
-            return withBalance(state, balance);
-        }, state -> appendCurrentTravelcards(
-                "Refunded " + PomMoneyFormatter.pounds(amount) + ". Balance " + PomMoneyFormatter.pounds(state.balance()) + ".",
-                state.travelcards(), new RailwayClock().railwayDate(Instant.now())));
+        PomOperationResult result = refundPresentedCard(player.getMainHandItem(), amount);
         if (result.success()) {
-            Optional<Money> resultingBalance = findCard(player.getMainHandItem()).map(OysterCardState::balance);
-            cardItemAdapter.readCardNumber(player.getMainHandItem())
-                    .ifPresent(cardNumber -> pomHistoryEventRepository.append(
-                            PomHistoryEvent.refund(cardNumber, Instant.now(), amount, resultingBalance)
-                    ));
             return PomOperationResult.success(result.displayText(), openSnapshot(player).withView(PomView.ADMIN_DASHBOARD));
         }
         return PomOperationResult.failure(result.displayText(), openSnapshot(player).withView(PomView.REFUND));
+    }
+
+    private PomOperationResult refundPresentedCard(ItemStack stack, Money amount) {
+        Optional<CardNumber> cardNumber = cardItemAdapter.readCardNumber(stack);
+        if (cardNumber.isEmpty()) {
+            return PomOperationResult.failure("Present one issued Nautilus Card in the main hand.");
+        }
+        return refundCard(cardNumber.get(), amount);
+    }
+
+    PomOperationResult refundCard(CardNumber cardNumber, Money amount) {
+        if (amount == null || amount.pence() <= 0) {
+            return PomOperationResult.failure("Refund amount must be positive.");
+        }
+        Instant time = Instant.now();
+        PomOperationResult result = mutate(cardNumber, state -> withBalance(state, state.balance().plus(amount)),
+                state -> appendCurrentTravelcards(
+                        "Refunded " + format(amount) + ". Balance " + format(state.balance()) + ".",
+                        state.travelcards(), new RailwayClock().railwayDate(time)));
+        if (result.success()) {
+            Optional<Money> resultingBalance = oysterCardRepository.find(cardNumber).map(OysterCardState::balance);
+            pomHistoryEventRepository.append(PomHistoryEvent.refund(cardNumber, time, amount, resultingBalance));
+        }
+        return result;
     }
 
     public PomOperationResult loadTravelcard(ItemStack stack, TravelcardEntitlement travelcard) {
