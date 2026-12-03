@@ -20,6 +20,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataSnapshot;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareFinderCore;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.JsonFareDataRepository;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.MaximumJourneyTimeQuery;
+import uk.co.nemoshu.uk_ticketing_mod.testing.ExampleFareDataFixtures;
 import uk.co.nemoshu.uk_ticketing_mod.testing.FareDataFixtures;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
@@ -560,6 +561,32 @@ class DefaultOysterCoreTest {
         assertEquals(JourneyStatus.CLOSED_REACTIVATABLE, journey.status());
         assertEquals(Money.ofPence(200), journey.deposit());
         assertEquals(Money.ofPence(200), journey.committedFare());
+    }
+
+    @Test
+    void earlySameStationExitDoesNotTurnTheDepositIntoACarriedFare() {
+        FareFinderCore fareFinder = ExampleFareDataFixtures.fareFinder();
+        DeviceContext station = device(DeviceClass.STANDALONE_VALIDATOR, "ACB");
+        Instant start = Instant.parse("2026-12-03T17:37:47.514Z");
+        Instant finalExit = Instant.parse("2026-12-03T17:41:46.060Z");
+        OysterOutcome touchIn = oysterCore.process(query(card(1500), station, start, fareFinder));
+        assertEquals(OutcomeCategory.ACCEPTED, touchIn.category());
+        assertEquals(Money.ofPence(1030), touchIn.cardState().journeyState().orElseThrow().deposit());
+
+        OysterOutcome earlyExit = oysterCore.process(query(touchIn.cardState(), station, start.plusSeconds(20), fareFinder));
+        assertEquals(OysterTapAction.SAME_STATION_EXIT, earlyExit.tapAction());
+        assertTrue(earlyExit.balanceMovements().isEmpty());
+        JourneyState retained = earlyExit.cardState().journeyState().orElseThrow();
+        assertTrue(retained.active());
+        assertEquals(Money.ofPence(1030), retained.deposit());
+        assertEquals(Money.ZERO, retained.committedFare());
+
+        OysterOutcome settled = oysterCore.process(query(earlyExit.cardState(), station, finalExit, fareFinder));
+        assertEquals(OysterTapAction.SAME_STATION_EXIT, settled.tapAction());
+        assertEquals(JourneyStatus.CLOSED_REACTIVATABLE, settled.cardState().journeyState().orElseThrow().status());
+        assertEquals(Money.ofPence(210), settled.cardState().journeyState().orElseThrow().committedFare());
+        assertEquals(Money.ofPence(820), settled.balanceMovements().get(0).amount());
+        assertEquals(Money.ofPence(1290), settled.cardState().balance());
     }
 
     @Test

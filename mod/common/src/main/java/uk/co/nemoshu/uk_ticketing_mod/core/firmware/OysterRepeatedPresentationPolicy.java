@@ -144,12 +144,10 @@ public final class OysterRepeatedPresentationPolicy {
 record RepeatedPresentationDecision(
         int resultCode,
         Optional<String> displayText,
-        boolean tapRecordProduced,
-        boolean updateLastSuccessfulPresentation,
-        FirmwareAction firmwareAction
+        boolean tapRecordProduced
 ) {
     RepeatedPresentationDecision {
-        if (resultCode < 0 || firmwareAction == null) {
+        if (resultCode < 0) {
             throw new IllegalArgumentException("repeated-presentation decision fields are invalid");
         }
         displayText = displayText == null ? Optional.empty() : displayText;
@@ -160,9 +158,7 @@ record RepeatedPresentationDecision(
         return new RepeatedPresentationDecision(
                 resultCode,
                 Optional.of(text),
-                tapRecordProduced,
-                false,
-                FirmwareAction.REPEATED_PRESENTATION
+                tapRecordProduced
         );
     }
 
@@ -170,9 +166,7 @@ record RepeatedPresentationDecision(
         return new RepeatedPresentationDecision(
                 OysterResultCodeMapper.SUCCESS,
                 Optional.of("Enter"),
-                false,
-                true,
-                FirmwareAction.VALIDATOR_ENTER_FAST_PATH
+                false
         );
     }
 }

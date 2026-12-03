@@ -266,9 +266,6 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
                         ? frontEndDisplay.fastPath(device, cardState, interaction.interactionTime(), fareFinder,
                                 gatelineProcessingSettings())
                         : frontEndDisplay.rejected(device, decision.resultCode(), false));
-        Optional<FirmwarePresentationRecord> presentationRecord = decision.updateLastSuccessfulPresentation()
-                ? Optional.of(presentationRecord(cardNumber, device, interaction, decision.resultCode(), Optional.empty(), decision.firmwareAction(), false))
-                : Optional.empty();
         Optional<FirmwareTapRecord> tapRecord = decision.tapRecordProduced()
                 ? Optional.of(tapRecord(
                         Optional.of(cardNumber),
@@ -287,7 +284,7 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
                 Optional.of(cardNumber),
                 Optional.empty(),
                 Set.of(),
-                presentationRecord,
+                Optional.empty(),
                 tapRecord
         );
         if (!commit(request)) {

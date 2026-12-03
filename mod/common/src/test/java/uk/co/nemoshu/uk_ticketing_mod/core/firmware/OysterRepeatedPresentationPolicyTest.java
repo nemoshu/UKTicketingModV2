@@ -58,7 +58,6 @@ final class OysterRepeatedPresentationPolicyTest {
         RepeatedPresentationDecision decision = policy.evaluate(device, TEN_AM,
                 Optional.of(presentation(device, OysterTapAction.TOUCH_IN, TEN_AM.minusSeconds(10)))).orElseThrow();
         assertEquals(OysterResultCodeMapper.DOUBLE_ENTRY, decision.resultCode());
-        assertFalse(decision.updateLastSuccessfulPresentation());
     }
 
     @Test
@@ -78,7 +77,6 @@ final class OysterRepeatedPresentationPolicyTest {
         DeviceConfiguration current = device(DeviceClass.STANDALONE_VALIDATOR, "current");
         RepeatedPresentationDecision decision = policy.evaluate(current, TEN_AM,
                 Optional.of(presentation(previous, action, TEN_AM.minusSeconds(60)))).orElseThrow();
-        assertEquals(FirmwareAction.VALIDATOR_ENTER_FAST_PATH, decision.firmwareAction());
         assertFalse(decision.tapRecordProduced());
     }
 
