@@ -131,7 +131,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Test and check common
         working-directory: mod
-        run: ./gradlew --no-daemon -Porg.gradle.java.installations.auto-detect=false "-Porg.gradle.java.installations.paths=${{ steps.game.outputs.path }}" javaToolchains :common:check
+        run: ../ci/gradle_retry.sh --no-daemon -Porg.gradle.java.installations.auto-detect=false "-Porg.gradle.java.installations.paths=${{ steps.game.outputs.path }}" javaToolchains :common:check
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -177,7 +177,7 @@ jobs:
       - id: package
         name: Test, check and package the adapter
         working-directory: mod
-        run: ./gradlew --no-daemon -Porg.gradle.java.installations.auto-detect=false "-Porg.gradle.java.installations.paths=${{ steps.java17.outputs.path }},${{ steps.game.outputs.path }}" javaToolchains :${{ matrix.project }}:check :${{ matrix.project }}:${{ steps.target.outputs.package_task }}
+        run: ../ci/gradle_retry.sh --no-daemon -Porg.gradle.java.installations.auto-detect=false "-Porg.gradle.java.installations.paths=${{ steps.java17.outputs.path }},${{ steps.game.outputs.path }}" javaToolchains :${{ matrix.project }}:check :${{ matrix.project }}:${{ steps.target.outputs.package_task }}
       - name: Inspect the distributable
         run: python3 ci/inspect_distribution.py . ${{ matrix.project }} | tee inspect-${{ matrix.project }}.json
       - name: Installed dedicated-server smoke (target game Java)
