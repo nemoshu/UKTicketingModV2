@@ -32,6 +32,12 @@ It preserves:
   `osiList` values, preserving their 600- or 900-second windows, and eight
   planned mandatory links between the four H-platform and non-H farewise pairs.
 
+The generator uses the reviewed ticket-machine station names in
+`v1-pom-short-names.json` for the example network. For other station codes it
+derives a short name from the source station name and retains the mode
+abbreviation when the name has a rail, underground, DLR or minecart suffix.
+Each emitted name must be non-blank and fit the 15-character POM label.
+
 The v1 station-level `routes` arrays are empty. Network connectivity is instead
 derived from the supplied MTR MessagePack data by locating route platforms in
 MTR station bounds and matching those station names to v1 farewise stations.
