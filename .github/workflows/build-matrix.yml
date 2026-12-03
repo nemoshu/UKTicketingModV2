@@ -12,14 +12,13 @@ name: Build matrix
 on:
   pull_request:
     branches:
-      - implementation
+      - main
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "**"
-      # Evidence, plans, legislation and most Markdown are not build inputs (#341 CI budget; Markdown inputs are re-included below) ...
+      # Evidence, plans and most Markdown are not build inputs (#341 CI budget; Markdown inputs are re-included below) ...
       - "!working/**"
       - "!implementation-plans/**"
-      - "!UK-Ticketing-Mod-*.md"
       - "!**/*.md"
       # Release data (notes, shipped list, example asset) is read only by release.yml at tag time, never by the build.
       - "!release/**"
@@ -28,13 +27,12 @@ on:
       - "working/device-geometry-308/**"
   push:
     branches:
-      - implementation
+      - main
     paths:
       - "**"
-      # Evidence, plans, legislation and most Markdown are not build inputs (#341 CI budget; Markdown inputs are re-included below) ...
+      # Evidence, plans and most Markdown are not build inputs (#341 CI budget; Markdown inputs are re-included below) ...
       - "!working/**"
       - "!implementation-plans/**"
-      - "!UK-Ticketing-Mod-*.md"
       - "!**/*.md"
       # Release data (notes, shipped list, example asset) is read only by release.yml at tag time, never by the build.
       - "!release/**"

@@ -1,5 +1,6 @@
 package uk.co.nemoshu.uk_ticketing_mod.minecraft.service;
 
+import java.util.List;
 import java.util.Optional;
 
 public record PomOperationResult(
@@ -20,6 +21,10 @@ public record PomOperationResult(
 
     public static PomOperationResult success(String displayText, PomSnapshot snapshot) {
         return new PomOperationResult(true, displayText, Optional.of(snapshot));
+    }
+
+    static PomOperationResult openJourneyHistory(PomSnapshot snapshot, List<PomHistoryRow> rows) {
+        return success("", snapshot.withJourneyHistory(rows));
     }
 
     public static PomOperationResult failure(String displayText) {

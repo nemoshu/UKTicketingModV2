@@ -201,8 +201,7 @@ public final class MinecraftPomService {
         List<FirmwareTapRecord> records = tapRecordRepository.historyFor(cardNumber.get());
         List<PomHistoryEvent> events = pomHistoryEventRepository.recentFor(cardNumber.get(), POM_HISTORY_SCAN_LIMIT);
         List<PomHistoryRow> rows = historyProjector.project(events, records, cardState.get().journeyState());
-        PomSnapshot snapshot = openSnapshot(player).withJourneyHistory(rows);
-        return PomOperationResult.success(rows.isEmpty() ? "No journey history on this card." : "Showing recent journey history.", snapshot);
+        return PomOperationResult.openJourneyHistory(openSnapshot(player), rows);
     }
 
     public PomOperationResult topUp(ItemStack stack, Money amount) {
@@ -396,7 +395,7 @@ public final class MinecraftPomService {
     public PomOperationResult authenticateAdmin(Player player) {
         PomSnapshot snapshot = openSnapshot(player);
         if (player != null && player.hasPermissions(2)) {
-            return PomOperationResult.success("Authorised.", snapshot.withView(PomView.ADMIN_DASHBOARD));
+            return PomOperationResult.success("", snapshot.withView(PomView.ADMIN_DASHBOARD));
         }
         return PomOperationResult.failure("Advanced options require operator permission.", snapshot.withView(PomView.ADMIN_AUTHENTICATE));
     }

@@ -232,6 +232,15 @@ associated. The file is operator material, not a persona brief.
 ./gradlew runAudienceHistoryFixture --offline -PfixtureMode=serve -PfixtureWorld=/private/tmp/uktm-task5
 ```
 
+With that fixture still serving, run the populated history layout check from
+`mod/`. It uses installed Google Chrome and measures document and table panel
+scrolling at 320 CSS pixels before and after opening charging detail.
+
+```text
+npm install --prefix /private/tmp/uktm-history-browser playwright-core@1.56.1
+NODE_PATH=/private/tmp/uktm-history-browser/node_modules node example-data/check-history-layout.mjs /private/tmp/uktm-task5/task5-operator.txt
+```
+
 For Task 3 in game, use a fresh root with
 `runInGameTaskFixture -PfixtureTask=3`. Its player receives an issued card in
 the main hand; the operator signs the web customer in before the run, but the

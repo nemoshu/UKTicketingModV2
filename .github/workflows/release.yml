@@ -70,7 +70,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+          # A SemVer pre-release version (any "-" suffix, e.g. 0.1.0-alpha.1) is created as a pre-release, so that
+          # publishing the draft never makes it the repository's "Latest" full release.
+          prerelease=""
+          case "$version" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag $prerelease \
             --title "UK Ticketing Mod $version" \
             --notes-file "release/$version/RELEASE-NOTES.md" \
             assets/*
