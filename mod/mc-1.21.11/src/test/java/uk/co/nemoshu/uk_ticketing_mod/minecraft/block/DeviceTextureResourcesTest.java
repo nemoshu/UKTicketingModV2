@@ -51,10 +51,10 @@ final class DeviceTextureResourcesTest {
 
     @Test
     void ticketMachineHasOneNorthFacingScreenAndCasingElsewhere() throws Exception {
-        JsonObject model = json(ASSETS.resolve("models/block/tfl_ticket_machine_block.json"));
+        JsonObject model = json(ASSETS.resolve("models/block/ticket_machine.json"));
         assertEquals("minecraft:block/orientable", model.get("parent").getAsString());
         JsonObject textures = model.getAsJsonObject("textures");
-        assertEquals(PREFIX + "block/tfl_ticket_machine_block", textures.get("front").getAsString());
+        assertEquals(PREFIX + "block/ticket_machine", textures.get("front").getAsString());
         assertEquals(PREFIX + "block/ticket_machine_casing", textures.get("side").getAsString());
         assertEquals(textures.get("side"), textures.get("top"));
         JsonObject variants = json(ASSETS.resolve("blockstates/passenger_operated_machine.json"))
@@ -62,7 +62,7 @@ final class DeviceTextureResourcesTest {
         String[] directions = {"north", "east", "south", "west"};
         for (int i = 0; i < directions.length; i++) {
             JsonObject variant = variants.getAsJsonObject("facing=" + directions[i]);
-            assertEquals(PREFIX + "block/tfl_ticket_machine_block", variant.get("model").getAsString());
+            assertEquals(PREFIX + "block/ticket_machine", variant.get("model").getAsString());
             assertEquals(i * 90, variant.has("y") ? variant.get("y").getAsInt() : 0);
         }
     }
@@ -142,7 +142,7 @@ final class DeviceTextureResourcesTest {
                 }
             }
         }
-        assertEquals(0xff323e48, pixel("tfl_ticket_machine_block", 20, 6));
+        assertEquals(0xff323e48, pixel("ticket_machine", 20, 6));
         BufferedImage card = ImageIO.read(ASSETS.resolve("textures/item/oyster_card.png").toFile());
         assertEquals(0xfff5d9a3, card.getRGB(20, 8));
         assertEquals(0xff147d79, card.getRGB(20, 22));

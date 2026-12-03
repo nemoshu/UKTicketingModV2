@@ -141,7 +141,7 @@ final class DeviceGeometryTest {
                     for (var value : elements) {
                         var element = value.getAsJsonObject();
                         if (!List.of(side + " reader", side + " LCD", side + " status lamp",
-                                side + " direction roundel", side + " blue notice")
+                                side + " direction disc", side + " blue notice")
                                 .contains(element.get("name").getAsString())) continue;
                         var low = element.getAsJsonArray("from");
                         var high = element.getAsJsonArray("to");
@@ -229,11 +229,11 @@ final class DeviceGeometryTest {
                 var element = value.getAsJsonObject();
                 String name = element.get("name").getAsString();
                 assertFalse(name.endsWith(" post") || name.contains("direction pod"));
-                if (name.equals("approach direction roundel")) {
+                if (name.equals("approach direction disc")) {
                     assertEquals("#direction", element.getAsJsonObject("faces").getAsJsonObject("south")
                             .get("texture").getAsString());
                     checked++;
-                } else if (name.equals("reverse direction roundel")) {
+                } else if (name.equals("reverse direction disc")) {
                     assertEquals("#reverse_direction", element.getAsJsonObject("faces").getAsJsonObject("north")
                             .get("texture").getAsString());
                     checked++;

@@ -1801,7 +1801,7 @@
       }
     },
     {
-      "name": "approach direction roundel",
+      "name": "approach direction disc",
       "from": [
         13.05,
         3.5,
@@ -1825,7 +1825,7 @@
       }
     },
     {
-      "name": "reverse direction roundel",
+      "name": "reverse direction disc",
       "from": [
         0.05,
         3.5,

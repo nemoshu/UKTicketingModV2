@@ -86,8 +86,8 @@ def cabinets():
         parts += [plane(side + " blue notice", [x, 8, z], [x+2.2, 10, z], face, "notice")]
     parts += [plane("approach penalty notice", [0.4, 5, 20.01], [2.6, 8, 20.01], "south", "approach_penalty"),
               plane("reverse penalty notice", [13.4, 5, -4.01], [15.6, 8, -4.01], "north", "reverse_penalty")]
-    parts += [plane("approach direction roundel", [13.05, 3.5, 20.03], [15.95, 6.4, 20.03], "south", "direction"),
-              plane("reverse direction roundel", [0.05, 3.5, -4.03], [2.95, 6.4, -4.03], "north", "reverse_direction")]
+    parts += [plane("approach direction disc", [13.05, 3.5, 20.03], [15.95, 6.4, 20.03], "south", "direction"),
+              plane("reverse direction disc", [0.05, 3.5, -4.03], [2.95, 6.4, -4.03], "north", "reverse_direction")]
     return parts
 
 
