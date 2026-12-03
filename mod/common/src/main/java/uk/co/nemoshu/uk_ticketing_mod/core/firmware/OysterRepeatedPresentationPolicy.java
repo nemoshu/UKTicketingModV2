@@ -120,8 +120,7 @@ public final class OysterRepeatedPresentationPolicy {
 
     private static boolean entryOrRouteValidation(FirmwarePresentationRecord last) {
         return last.oysterTapAction().map(action -> switch (action) {
-            case TOUCH_IN -> isEntryBarrier(last.deviceClass());
-            case OSI_REENTRY -> true;
+            case TOUCH_IN, OSI_REENTRY -> true;
             case ROUTE_TRACE -> last.deviceClass() == DeviceClass.CONTINUATION_ENTRY_BARRIER
                     || last.deviceClass() == DeviceClass.PINK_READER;
             default -> false;

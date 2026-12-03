@@ -477,6 +477,57 @@ class DefaultTicketValidationFirmwareTest {
     }
 
     @Test
+    void ordinaryValidatorTouchInEnablesTheFastPathWithoutExtendingItsWindow() {
+        FirmwareFixtures.InMemoryFirmwareStore store = storeWithCard(CARD_1, 1000);
+        DefaultTicketValidationFirmware firmware = firmware(store, new DefaultOysterCore());
+        List<PresentedTicketingMedium> media = List.of(PresentedTicketingMedium.oyster(CARD_1));
+        DeviceConfiguration entry = FirmwareFixtures.device(DeviceClass.STANDALONE_VALIDATOR, "first-A", "A");
+        DeviceConfiguration other = FirmwareFixtures.device(DeviceClass.STANDALONE_VALIDATOR, "second-A", "A");
+
+        assertEquals(0, firmware.processInteraction(interaction(media, entry, TEN_AM)).resultCode());
+        var entered = store.find(CARD_1).orElseThrow();
+        var presentation = store.lastSuccessfulPresentation(CARD_1).orElseThrow();
+        assertEquals(Optional.of(OysterTapAction.TOUCH_IN), presentation.oysterTapAction());
+
+        assertEquals(21, firmware.processInteraction(interaction(media, entry, TEN_AM.plusSeconds(14))).resultCode());
+        var atFifteenSeconds = firmware.processInteraction(interaction(media, entry, TEN_AM.plusSeconds(15)));
+        assertEquals(0, atFifteenSeconds.resultCode());
+        assertEquals(Optional.of("Enter £3.05"), atFifteenSeconds.displayText());
+
+        var atOtherReader = firmware.processInteraction(interaction(media, other, TEN_AM.plusSeconds(119)));
+        assertEquals(0, atOtherReader.resultCode());
+        assertEquals(Optional.of("Enter £3.05"), atOtherReader.displayText());
+        assertEquals(2, store.tapRecords().size(), "only the touch-in and the rejected same-reader repeat are recorded");
+        assertEquals(entered, store.find(CARD_1).orElseThrow());
+        assertEquals(presentation, store.lastSuccessfulPresentation(CARD_1).orElseThrow());
+
+        assertEquals(0, firmware.processInteraction(interaction(media, other, TEN_AM.plusSeconds(120))).resultCode());
+        assertEquals(OysterTapAction.SAME_STATION_EXIT, store.tapRecords().get(2).oysterTapAction().orElseThrow());
+        assertEquals(Money.ofPence(800), store.find(CARD_1).orElseThrow().balance());
+    }
+
+    @Test
+    void pinkReaderTouchInEnablesPlaceboEntryAtAnotherPinkReader() {
+        FirmwareFixtures.InMemoryFirmwareStore store = storeWithCard(CARD_1, 1000);
+        DefaultTicketValidationFirmware firmware = firmware(store, new DefaultOysterCore());
+        List<PresentedTicketingMedium> media = List.of(PresentedTicketingMedium.oyster(CARD_1));
+        DeviceConfiguration entry = FirmwareFixtures.device(DeviceClass.PINK_READER, "pink-entry-A", "A");
+        DeviceConfiguration other = FirmwareFixtures.device(DeviceClass.PINK_READER, "pink-other-A", "A");
+
+        assertEquals(0, firmware.processInteraction(interaction(media, entry, TEN_AM)).resultCode());
+        var entered = store.find(CARD_1).orElseThrow();
+        var last = store.lastSuccessfulPresentation(CARD_1).orElseThrow();
+        assertEquals(Optional.of(OysterTapAction.TOUCH_IN), last.oysterTapAction());
+
+        var placebo = firmware.processInteraction(interaction(media, other, TEN_AM.plusSeconds(60)));
+        assertEquals(0, placebo.resultCode());
+        assertEquals(Optional.of("Enter"), placebo.displayText());
+        assertEquals(1, store.tapRecords().size());
+        assertEquals(entered, store.find(CARD_1).orElseThrow());
+        assertEquals(last, store.lastSuccessfulPresentation(CARD_1).orElseThrow());
+    }
+
+    @Test
     void pinkReaderFastPathDisplaysEnterWithoutDelegationOrRecord() {
         FirmwareFixtures.InMemoryFirmwareStore store = storeWithCard(CARD_1, 1000);
         store.putLastSuccessfulPresentation(presentation(

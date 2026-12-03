@@ -18,24 +18,13 @@ final class OysterRepeatedPresentationPolicyTest {
     private final OysterRepeatedPresentationPolicy policy = new OysterRepeatedPresentationPolicy();
 
     @Test
-    void pinkAndStandaloneTouchInsDoNotQualifyForTheTwoMinuteFastPath() {
+    void anyStationTouchInAndSpecifiedRouteOperationsQualify() {
         for (DeviceClass deviceClass : new DeviceClass[] {
+                DeviceClass.ENTRY_BARRIER,
+                DeviceClass.CONTINUATION_ENTRY_BARRIER,
                 DeviceClass.PINK_READER,
                 DeviceClass.STANDALONE_VALIDATOR,
                 DeviceClass.CONTINUATION_EXIT_VALIDATOR
-        }) {
-            DeviceConfiguration device = device(deviceClass, "reader-A");
-            assertTrue(policy.evaluate(device, TEN_AM,
-                    Optional.of(presentation(device, OysterTapAction.TOUCH_IN, TEN_AM.minusSeconds(20)))).isEmpty(),
-                    deviceClass.name());
-        }
-    }
-
-    @Test
-    void entryBarrierTouchInsAndSpecifiedRouteOperationsStillQualify() {
-        for (DeviceClass deviceClass : new DeviceClass[] {
-                DeviceClass.ENTRY_BARRIER,
-                DeviceClass.CONTINUATION_ENTRY_BARRIER
         }) {
             assertFastPath(deviceClass, OysterTapAction.TOUCH_IN);
         }
