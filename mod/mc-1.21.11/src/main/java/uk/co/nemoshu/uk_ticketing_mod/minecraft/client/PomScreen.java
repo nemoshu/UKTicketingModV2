@@ -34,10 +34,8 @@ public final class PomScreen extends AbstractContainerScreen<PomScreenHandler> {
     );
     private static final int OPTIONS_PER_PAGE = 4;
 
-    private PomView view;
+    private final PomViewState presentation;
     private EditBox refundField;
-    private String status = "";
-    private boolean statusSuccess = true;
     private int travelcardPage = 0;
     private int currentTravelcardIndex = 0;
     private int concessionPage = 0;
@@ -48,18 +46,14 @@ public final class PomScreen extends AbstractContainerScreen<PomScreenHandler> {
         super(handler, inventory, title);
         imageWidth = PomScreenLayout.PANEL_WIDTH;
         imageHeight = PomScreenLayout.PANEL_HEIGHT;
-        view = handler.snapshot().view();
+        presentation = new PomViewState(handler.snapshot().view());
     }
 
     public void applyResult(boolean success, String message, Optional<PomSnapshot> snapshot) {
-        statusSuccess = success;
-        status = message == null ? "" : message;
         pendingSelection = "";
         paymentSubmissionPending = false;
-        snapshot.ifPresent(value -> {
-            menu.applySnapshot(value);
-            view = value.view();
-        });
+        snapshot.ifPresent(menu::applySnapshot);
+        presentation.applyResult(success, message, snapshot.map(PomSnapshot::view));
         rebuildWidgets();
     }
 
@@ -73,7 +67,7 @@ public final class PomScreen extends AbstractContainerScreen<PomScreenHandler> {
         refundField = null;
         int x = PomScreenLayout.centeredPanelX(width);
         int y = PomScreenLayout.centeredPanelY(height);
-        switch (view) {
+        switch (presentation.view()) {
             case NO_CARD_MAIN -> initNoCardMain(x, y);
             case PURCHASE_OYSTER -> initPurchaseOyster(x, y);
             case CARD_HOME -> initCardHome(x, y);
@@ -273,21 +267,19 @@ public final class PomScreen extends AbstractContainerScreen<PomScreenHandler> {
 
     private void selectOption(String action, String id) {
         if (action.equals("preview_travelcard")) {
-            status = "";
+            presentation.showStatus(presentation.statusSuccess(), "");
             send(action, id);
             return;
         }
         String key = PomOptionPresentation.selectionKey(action, id);
         if (!key.equals(pendingSelection)) {
             pendingSelection = key;
-            statusSuccess = true;
-            status = PomOptionPresentation.confirmationMessage(action);
+            presentation.showStatus(true, PomOptionPresentation.confirmationMessage(action));
             rebuildWidgets();
             return;
         }
         pendingSelection = "";
-        statusSuccess = true;
-        status = "Applying selection...";
+        presentation.showStatus(true, "Applying selection...");
         rebuildWidgets();
         send(action, id);
     }
@@ -300,7 +292,7 @@ public final class PomScreen extends AbstractContainerScreen<PomScreenHandler> {
 
     private void open(PomView nextView) {
         pendingSelection = "";
-        view = nextView;
+        presentation.navigate(nextView);
         rebuildWidgets();
     }
 
@@ -325,12 +317,12 @@ public final class PomScreen extends AbstractContainerScreen<PomScreenHandler> {
         super.renderContents(context, mouseX, mouseY, delta);
         context.drawString(font, Component.literal(titleForView()), x + 10, y + 10, 0xFFFFFFFF, false);
         drawViewText(context, x, y);
-        int statusColor = statusSuccess ? 0xFF80FF80 : 0xFFFF8080;
+        int statusColor = presentation.statusSuccess() ? 0xFF80FF80 : 0xFFFF8080;
         context.drawWordWrap(
                 font,
-                Component.literal(status),
+                Component.literal(presentation.status()),
                 x + 10,
-                y + (view == PomView.ADMIN_DASHBOARD
+                y + (presentation.view() == PomView.ADMIN_DASHBOARD
                         ? PomScreenLayout.ADMIN_STATUS_Y : PomScreenLayout.STATUS_Y),
                 imageWidth - 20,
                 statusColor
@@ -349,7 +341,7 @@ public final class PomScreen extends AbstractContainerScreen<PomScreenHandler> {
 
     private void drawViewText(GuiGraphics context, int x, int y) {
         PomSnapshot snapshot = menu.snapshot();
-        switch (view) {
+        switch (presentation.view()) {
             case NO_CARD_MAIN -> context.drawWordWrap(font, Component.literal("Present a Nautilus Card for top-up, balance, and history."), x + 22, y + 118, 200, 0xFFD8DDE8);
             case PURCHASE_OYSTER -> context.drawString(font, Component.literal("Opening balance"), x + 34, y + 28, 0xFFD8DDE8, false);
             case CARD_HOME -> {
@@ -467,7 +459,7 @@ public final class PomScreen extends AbstractContainerScreen<PomScreenHandler> {
     }
 
     private void drawHistoryTooltip(GuiGraphics context, int mouseX, int mouseY) {
-        if (view != PomView.JOURNEY_HISTORY) {
+        if (presentation.view() != PomView.JOURNEY_HISTORY) {
             return;
         }
         int x = PomScreenLayout.centeredPanelX(width);
@@ -505,7 +497,7 @@ public final class PomScreen extends AbstractContainerScreen<PomScreenHandler> {
     }
 
     private String titleForView() {
-        return switch (view) {
+        return switch (presentation.view()) {
             case NO_CARD_MAIN, PURCHASE_OYSTER -> "Tickets";
             case CARD_HOME -> "Nautilus Card";
             case JOURNEY_HISTORY -> "Journey history";

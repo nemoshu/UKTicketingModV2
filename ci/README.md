@@ -1,12 +1,12 @@
 # Build matrix CI (Plan 018 slice 18.3)
 
-Owned by the Infrastructure Secretary. The workflow is `.github/workflows/build-matrix.yml`. It runs on pull requests to `implementation`, on pushes to `implementation`, and on manual dispatch. The existing manual and legislation synchronization workflows are unchanged.
+Owned by the Infrastructure Secretary. The workflow is `.github/workflows/build-matrix.yml`. It runs on pull requests to `main`, on pushes to `main`, and on manual dispatch. The existing manual synchronization workflow is unchanged.
 
 **CI budget (#341).** The account has a fixed 3,000 Actions minutes a month, and a full matrix run costs about 15 billed minutes.
 - Draft pull requests don't run. They run when marked ready for review, or by manual dispatch for an earlier check.
-- Pull requests and pushes whose changed files are all in `working/**` (except `working/device-geometry-308/**`, which `ValidationSoundResourcesTest` reads), `implementation-plans/**`, the root `UK-Ticketing-Mod-*.md` legislation texts, release data (`release/**`, read only by `release.yml` at tag time) or other Markdown (`**/*.md`; except root `COPYRIGHT-SCOPE.md`, which is packaged in binary and source jars and is re-included after both exclusions). The packaged manual is the HTML in `user-manual/site`, which still triggers. These excluded-only changes don't trigger a run. On a pull request, GitHub filters against the PR's whole diff, so an evidence commit on a PR that also changes code still runs.
+- Pull requests and pushes whose changed files are all in `working/**` (except `working/device-geometry-308/**`, which `ValidationSoundResourcesTest` reads), `implementation-plans/**`, release data (`release/**`, read only by `release.yml` at tag time) or other Markdown (`**/*.md`; except root `COPYRIGHT-SCOPE.md`, which is packaged in binary and source jars and is re-included after both exclusions). The packaged manual is the HTML in `user-manual/site`, which still triggers. These excluded-only changes don't trigger a run. On a pull request, GitHub filters against the PR's whole diff, so an evidence commit on a PR that also changes code still runs.
 
-- On a push to `implementation`, `ci/already_verified.py` runs in the contract job. If the pushed tree is byte-identical to the head of the merged pull request, and that head already passed a run in which every job succeeded, only the contract job runs. Any doubt or API error means a full run.
+- On a push to `main`, `ci/already_verified.py` runs in the contract job. If the pushed tree is byte-identical to the head of the merged pull request, and that head already passed a run in which every job succeeded, only the contract job runs. Any doubt or API error means a full run.
 
 No branch requires these checks, so a skipped run blocks nothing. Any new target or cell should state its cost per run, and the InS keeps a monthly usage tally.
 

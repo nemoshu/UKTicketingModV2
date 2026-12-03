@@ -5,7 +5,7 @@
 `validator_success.ogg` and `validator_fail.ogg` are exact, unedited copies of
 Nemo Shu's own recordings of standalone validators from
 `UK Ticketing Mod v1/src/main/resources/assets/uk-ticketing-mod/sounds/`.
-The developer offered these recordings in [issue #326](https://github.com/nemoshu/UKTicketingModV2/issues/326).
+The developer supplied these recordings for the project.
 The inspected v1 `LICENSE` is CC0 1.0 Universal:
 <https://creativecommons.org/publicdomain/zero/1.0/>.
 Recording provenance is the developer's statement, not an IS field recording

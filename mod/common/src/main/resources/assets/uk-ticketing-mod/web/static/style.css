@@ -364,6 +364,8 @@ th {
 }
 
 .history-table {
+    /* Keep clipped screen-reader text within the scrolling panel. */
+    position: relative;
     min-width: 640px;
 }
 

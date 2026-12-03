@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decide whether a push to `implementation` repeats a tree the build matrix has already verified (#341 CI budget).
+"""Decide whether a push to `main` repeats a tree the build matrix has already verified (#341 CI budget).
 
 A squash or merge of a pull request whose head already passed the full build matrix produces a commit whose tree is
 often byte-identical to that head. Re-running the whole matrix on it costs ~15 billed minutes and proves nothing new.
