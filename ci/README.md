@@ -2,7 +2,7 @@
 
 Owned by the Infrastructure Secretary. The workflow is `.github/workflows/build-matrix.yml`. It runs on pull requests to `main`, on pushes to `main`, and on manual dispatch. The existing manual synchronization workflow is unchanged.
 
-**Transient download failures.** Both Gradle steps run through `ci/gradle_retry.sh`, which retries up to three times, with back-off, only when the log shows HTTP 429 rate limiting, a timeout or a connection reset. Any other failure fails at once.
+**Transient download failures.** Both Gradle steps run through `ci/gradle_retry.sh`, which retries up to three times, with back-off, only for a dependency-download failure. The log must show Gradle's resolution failure (`Could not GET`, `HEAD`, `download` or `resolve`), a transient network marker (HTTP 429, a timeout or a connection reset), and no failing test. Any other failure, including a test that prints a network error, fails at once.
 
 **CI budget (#341).** The account has a fixed 3,000 Actions minutes a month, and a full matrix run costs about 15 billed minutes.
 - Draft pull requests don't run. They run when marked ready for review, or by manual dispatch for an earlier check.
