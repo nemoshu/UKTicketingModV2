@@ -17,6 +17,7 @@ const fareScales = [
 ];
 
 const readJson = async (...parts) => JSON.parse(await readFile(join(sourceDirectory, ...parts), "utf8"));
+const pomShortNames = JSON.parse(await readFile(join(scriptDirectory, "v1-pom-short-names.json"), "utf8"));
 
 async function filesUnder(directory) {
   const result = [];
@@ -90,6 +91,25 @@ function v1StationMode(station) {
   if (/\bunderground\b/i.test(station.name)) return "LU";
   if (/\brail\b|\bminecart\b/i.test(station.name)) return "NR";
   return station.fareScale === 0 ? "LU" : "NR";
+}
+
+function pomShortName(station) {
+  const originalName = station.name.split("|")[0].trim();
+  const baseName = originalName.replace(/\s+(?:rail|underground|dlr|minecart) station$/i, "");
+  const suffix = baseName === originalName ? "" : ` ${v1StationMode(station)}`;
+  const limit = 15 - suffix.length;
+  let shortened = "";
+  for (const character of baseName) {
+    if (shortened.length + character.length > limit) break;
+    shortened += character;
+  }
+  const shortName = Object.hasOwn(pomShortNames, station.id)
+    ? pomShortNames[station.id]
+    : shortened.trimEnd() + suffix;
+  if (typeof shortName !== "string" || !shortName.trim() || shortName.length > 15) {
+    throw new Error(`Invalid POM short name for station ${station.id}.`);
+  }
+  return shortName;
 }
 
 function routeMode(route) {
@@ -644,6 +664,7 @@ const stations = allStationSources
   .map(station => ({
     id: station.id,
     name: station.name,
+    pomShortName: pomShortName(station),
     zones: stationZones(station.zone)
   }))
   .sort((left, right) => left.id.localeCompare(right.id));
