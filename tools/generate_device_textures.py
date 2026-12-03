@@ -102,7 +102,7 @@ def render():
     for y in (25,31,37):d.line((11,y,26,y),fill=INK,width=2);d.rectangle((30,y,34,y+2),fill=TEAL)
     pom.alpha_composite(target(16),(43,23))
     for y in (44,51):d.rectangle((44,y,57,y+3),fill=INK)
-    out['block/tfl_ticket_machine_block.png']=pom # compatibility resource path, not public branding
+    out['block/ticket_machine.png']=pom
     card=canvas(32,(0,0,0,0));d=ImageDraw.Draw(card)
     d.rounded_rectangle((0,6,31,25),radius=3,fill=SAND,outline=INK)
     d.rectangle((2,20,29,23),fill=TEAL)

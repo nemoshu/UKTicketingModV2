@@ -1,3 +1,3 @@
 {
-  "parent": "uk-ticketing-mod:block/tfl_ticket_machine_block"
+  "parent": "uk-ticketing-mod:block/ticket_machine"
 }
