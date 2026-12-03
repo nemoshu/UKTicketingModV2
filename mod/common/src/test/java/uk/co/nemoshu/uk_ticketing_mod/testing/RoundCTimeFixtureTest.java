@@ -111,7 +111,7 @@ final class RoundCTimeFixtureTest {
             h.tap(card, DeviceClass.EXIT_BARRIER, "MYE", entry.plusSeconds(elapsed[i]));
             assertEquals(i == 0 ? 4500 : 4800, h.card(card).balance().pence());
             assertEquals(i == 0, h.card(card).journeyState().orElseThrow().active());
-            assertEquals(i == 0 ? OysterTapAction.CONTINUATION_EXIT : i == 3 ? OysterTapAction.TOUCH_OUT : OysterTapAction.SAME_STATION_EXIT,
+            assertEquals(i == 3 ? OysterTapAction.TOUCH_OUT : OysterTapAction.SAME_STATION_EXIT,
                     h.taps.historyFor(card).get(0).oysterTapAction().orElseThrow());
         }
     }

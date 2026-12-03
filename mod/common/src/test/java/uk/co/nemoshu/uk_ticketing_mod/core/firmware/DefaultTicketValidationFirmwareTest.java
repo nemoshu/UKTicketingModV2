@@ -21,8 +21,11 @@ import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterCore;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterInteractionQuery;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterOutcome;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterTapAction;
+import uk.co.nemoshu.uk_ticketing_mod.testing.ExampleFareDataFixtures;
 import uk.co.nemoshu.uk_ticketing_mod.testing.FirmwareFixtures;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -415,7 +418,113 @@ class DefaultTicketValidationFirmwareTest {
         assertEquals(Optional.of("Enter £10.00"), enter.displayText());
         assertTrue(fastPathStore.tapRecords().isEmpty());
         assertEquals(Money.ofPence(1000), fastPathStore.find(CARD_1).orElseThrow().balance());
-        assertEquals(FirmwareAction.VALIDATOR_ENTER_FAST_PATH, fastPathStore.lastSuccessfulPresentation(CARD_1).orElseThrow().firmwareAction());
+        assertEquals(TEN_AM.minusSeconds(60), fastPathStore.lastSuccessfulPresentation(CARD_1).orElseThrow().interactionTime());
+        assertEquals(Optional.of(OysterTapAction.TOUCH_IN),
+                fastPathStore.lastSuccessfulPresentation(CARD_1).orElseThrow().oysterTapAction());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void standaloneOsiReentryRetainsItsChainAndDoesNotRecordSubsequentPlacebos(boolean withTopUp) {
+        FirmwareFixtures.InMemoryFirmwareStore store = storeWithCard(CARD_1, 240);
+        DefaultTicketValidationFirmware firmware = new DefaultTicketValidationFirmware(
+                store, store, store, store, store, new DefaultOysterCore(), ExampleFareDataFixtures.fareFinder());
+        List<PresentedTicketingMedium> media = List.of(PresentedTicketingMedium.oyster(CARD_1));
+        DeviceConfiguration start = FirmwareFixtures.device(DeviceClass.ENTRY_BARRIER, "origin", "GHV");
+        DeviceConfiguration exit = FirmwareFixtures.device(DeviceClass.STANDALONE_VALIDATOR, "exit", "ACB");
+        DeviceConfiguration reentry = FirmwareFixtures.device(DeviceClass.STANDALONE_VALIDATOR, "reentry", "ACBUND");
+        DeviceConfiguration other = FirmwareFixtures.device(DeviceClass.STANDALONE_VALIDATOR, "other", "ACBUND");
+        Instant touchOutTime = Instant.parse("2026-12-03T17:35:33.037Z");
+        Instant reentryTime = touchOutTime.plusSeconds(105);
+        assertEquals(0, firmware.processInteraction(interaction(media, start, Instant.parse("2026-12-03T17:30:54.423Z"))).resultCode());
+        assertEquals(0, firmware.processInteraction(interaction(media, exit, touchOutTime)).resultCode());
+        var closedCard = store.find(CARD_1).orElseThrow();
+        var closedJourney = closedCard.journeyState().orElseThrow();
+        assertEquals(OysterTapAction.TOUCH_OUT, store.tapRecords().get(1).oysterTapAction().orElseThrow());
+        assertTrue(closedCard.balance().pence() < 240);
+
+        DeviceConfiguration exitStationReader = FirmwareFixtures.device(DeviceClass.STANDALONE_VALIDATOR, "exit-station-reader", "ACB");
+        assertEquals(36, firmware.processInteraction(interaction(media, exitStationReader, touchOutTime.plusSeconds(5))).resultCode());
+        assertEquals(closedCard, store.find(CARD_1).orElseThrow(),
+                "a rejected fresh entry must leave the closed journey eligible for an OSI");
+
+        if (withTopUp) {
+            store.addInstruction(new FulInstruction(new FulInstructionId("osi-top-up"), CARD_1,
+                    FulInstructionType.TOP_UP, Optional.of(Money.ofPence(5000)), Optional.empty(), touchOutTime));
+        }
+        assertEquals(0, firmware.processInteraction(interaction(media, reentry, reentryTime)).resultCode());
+        var reenteredCard = store.find(CARD_1).orElseThrow();
+        var reenteredJourney = reenteredCard.journeyState().orElseThrow();
+        assertEquals(OysterTapAction.OSI_REENTRY, store.tapRecords().get(3).oysterTapAction().orElseThrow());
+        assertEquals(closedJourney.journeyChainId(), reenteredJourney.journeyChainId());
+        assertEquals(Money.ofPence(1030), reenteredJourney.deposit());
+        assertEquals(closedCard.balance().plus(closedJourney.committedFare()).minus(Money.ofPence(1030))
+                .plus(Money.ofPence(withTopUp ? 5000 : 0)), reenteredCard.balance());
+
+        var last = store.lastSuccessfulPresentation(CARD_1).orElseThrow();
+        for (long seconds : List.of(5L, 18L, 119L)) {
+            var placebo = firmware.processInteraction(interaction(media, other, reentryTime.plusSeconds(seconds)));
+            assertEquals(0, placebo.resultCode());
+            assertTrue(placebo.displayText().orElseThrow().startsWith("Enter "));
+            assertEquals(last, store.lastSuccessfulPresentation(CARD_1).orElseThrow());
+            assertEquals(reenteredCard, store.find(CARD_1).orElseThrow());
+            assertEquals(4, store.tapRecords().size());
+        }
+
+        assertEquals(0, firmware.processInteraction(interaction(media, other, reentryTime.plusSeconds(120))).resultCode());
+        assertEquals(5, store.tapRecords().size());
+        assertEquals(OysterTapAction.TOUCH_OUT, store.tapRecords().get(4).oysterTapAction().orElseThrow());
+    }
+
+    @Test
+    void ordinaryValidatorTouchInEnablesTheFastPathWithoutExtendingItsWindow() {
+        FirmwareFixtures.InMemoryFirmwareStore store = storeWithCard(CARD_1, 1000);
+        DefaultTicketValidationFirmware firmware = firmware(store, new DefaultOysterCore());
+        List<PresentedTicketingMedium> media = List.of(PresentedTicketingMedium.oyster(CARD_1));
+        DeviceConfiguration entry = FirmwareFixtures.device(DeviceClass.STANDALONE_VALIDATOR, "first-A", "A");
+        DeviceConfiguration other = FirmwareFixtures.device(DeviceClass.STANDALONE_VALIDATOR, "second-A", "A");
+
+        assertEquals(0, firmware.processInteraction(interaction(media, entry, TEN_AM)).resultCode());
+        var entered = store.find(CARD_1).orElseThrow();
+        var presentation = store.lastSuccessfulPresentation(CARD_1).orElseThrow();
+        assertEquals(Optional.of(OysterTapAction.TOUCH_IN), presentation.oysterTapAction());
+
+        assertEquals(21, firmware.processInteraction(interaction(media, entry, TEN_AM.plusSeconds(14))).resultCode());
+        var atFifteenSeconds = firmware.processInteraction(interaction(media, entry, TEN_AM.plusSeconds(15)));
+        assertEquals(0, atFifteenSeconds.resultCode());
+        assertEquals(Optional.of("Enter £3.05"), atFifteenSeconds.displayText());
+
+        var atOtherReader = firmware.processInteraction(interaction(media, other, TEN_AM.plusSeconds(119)));
+        assertEquals(0, atOtherReader.resultCode());
+        assertEquals(Optional.of("Enter £3.05"), atOtherReader.displayText());
+        assertEquals(2, store.tapRecords().size(), "only the touch-in and the rejected same-reader repeat are recorded");
+        assertEquals(entered, store.find(CARD_1).orElseThrow());
+        assertEquals(presentation, store.lastSuccessfulPresentation(CARD_1).orElseThrow());
+
+        assertEquals(0, firmware.processInteraction(interaction(media, other, TEN_AM.plusSeconds(120))).resultCode());
+        assertEquals(OysterTapAction.SAME_STATION_EXIT, store.tapRecords().get(2).oysterTapAction().orElseThrow());
+        assertEquals(Money.ofPence(800), store.find(CARD_1).orElseThrow().balance());
+    }
+
+    @Test
+    void pinkReaderTouchInEnablesPlaceboEntryAtAnotherPinkReader() {
+        FirmwareFixtures.InMemoryFirmwareStore store = storeWithCard(CARD_1, 1000);
+        DefaultTicketValidationFirmware firmware = firmware(store, new DefaultOysterCore());
+        List<PresentedTicketingMedium> media = List.of(PresentedTicketingMedium.oyster(CARD_1));
+        DeviceConfiguration entry = FirmwareFixtures.device(DeviceClass.PINK_READER, "pink-entry-A", "A");
+        DeviceConfiguration other = FirmwareFixtures.device(DeviceClass.PINK_READER, "pink-other-A", "A");
+
+        assertEquals(0, firmware.processInteraction(interaction(media, entry, TEN_AM)).resultCode());
+        var entered = store.find(CARD_1).orElseThrow();
+        var last = store.lastSuccessfulPresentation(CARD_1).orElseThrow();
+        assertEquals(Optional.of(OysterTapAction.TOUCH_IN), last.oysterTapAction());
+
+        var placebo = firmware.processInteraction(interaction(media, other, TEN_AM.plusSeconds(60)));
+        assertEquals(0, placebo.resultCode());
+        assertEquals(Optional.of("Enter"), placebo.displayText());
+        assertEquals(1, store.tapRecords().size());
+        assertEquals(entered, store.find(CARD_1).orElseThrow());
+        assertEquals(last, store.lastSuccessfulPresentation(CARD_1).orElseThrow());
     }
 
     @Test

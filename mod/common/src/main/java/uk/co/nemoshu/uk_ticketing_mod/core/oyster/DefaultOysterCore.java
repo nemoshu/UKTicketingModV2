@@ -352,9 +352,8 @@ public final class DefaultOysterCore implements OysterCore {
             if (osiMatch.isPresent()) {
                 return processOsiReentry(query, cardState, movements, station, journey, osiMatch.get());
             }
-            if (journey.status() == JourneyStatus.CLOSED_REACTIVATABLE) {
-                cardState = withJourney(cardState, Optional.empty());
-            } else if (journey.active() && journey.sameStationExit().isPresent()) {
+            // A failed fresh entry must leave a closed journey available for a later OSI.
+            if (journey.active() && journey.sameStationExit().isPresent()) {
                 SameStationExit sameStationExit = journey.sameStationExit().get();
                 if (Duration.between(sameStationExit.touchOutTime(), query.tapTime()).compareTo(SAME_STATION_REENTRY_LIMIT) <= 0) {
                     cardState = applyMovement(cardState, movements, sameStationExit.retainedDeposit(), "SAME_STATION_REFUND");
@@ -534,13 +533,14 @@ public final class DefaultOysterCore implements OysterCore {
                     Optional.of(station),
                     Optional.of(query.tapTime()),
                     journey.deposit(),
-                    journey.deposit(),
+                    journey.committedFare(),
                     journey.routingTraces(),
                     journey.osiHistory(),
                     Optional.of(sameStationExit),
                     journey.journeyChainId()
             );
-            return finish(query, OutcomeCategory.ACCEPTED, withJourney(cardState, Optional.of(retained)), movements, OysterTapAction.CONTINUATION_EXIT);
+            OysterTapAction tapAction = continuationExit ? OysterTapAction.CONTINUATION_EXIT : OysterTapAction.SAME_STATION_EXIT;
+            return finish(query, OutcomeCategory.ACCEPTED, withJourney(cardState, Optional.of(retained)), movements, tapAction);
         }
 
         if (journey.origin().equals(station) && elapsedFromTouchIn.compareTo(Duration.ofMinutes(30)) <= 0) {
