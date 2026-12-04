@@ -3,6 +3,7 @@ package uk.co.nemoshu.uk_ticketing_mod.core.firmware;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.DeviceClass;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.FulInstructionId;
@@ -266,6 +267,25 @@ class AdversarialValidationSequenceTest {
         assertEquals(4130, sequence.balance());
         sequence.action(OTHER_STATION_EXIT, 120_000, INCOMPLETE_EXIT_CHARGE);
         assertEquals(3535, sequence.balance());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = DeviceClass.class, names = {"BUS_READER", "TRAM_READER"})
+    void aSurfaceTapClosesAShortSameStationExitWithoutRefundingItsDeposit(DeviceClass deviceClass) {
+        var sequence = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 1000);
+        sequence.action(ENTRY, 0, TOUCH_IN);
+        sequence.action(EXIT, 60_000, SAME_STATION_EXIT);
+        assertEquals(305, sequence.balance());
+        assertTrue(sequence.journey().sameStationExit().isPresent());
+
+        var reader = deviceClass == BUS_READER
+                ? FirmwareFixtures.bus("station-bus", "station-bus-journey")
+                : OTHER_STOP_TRAM;
+        var surfaceTap = sequence.action(reader, 660_000, BUS_TRAM_TOUCH);
+        assertEquals(List.of(-175L), surfaceTap.balanceMovements().stream().map(m -> m.amount().pence()).toList());
+        assertTrue(surfaceTap.reversalDetails().isEmpty());
+        assertEquals(130, sequence.balance());
+        assertTrue(sequence.state().journeyState().isEmpty());
     }
 
     @Test
