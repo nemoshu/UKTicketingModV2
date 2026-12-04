@@ -352,21 +352,22 @@ public final class DefaultOysterCore implements OysterCore {
             StationId station
     ) {
         LocalDate date = clock.railwayDate(query.tapTime());
-        Money retainedDepositRefund = Money.ZERO;
-        if (cardState.journeyState().isPresent()) {
-            JourneyState journey = cardState.journeyState().get();
+        Optional<JourneyState> existingJourney = cardState.journeyState();
+        if (existingJourney.isPresent()) {
+            JourneyState journey = existingJourney.get();
             Optional<OsiMatch> osiMatch = qualifyingOsiForJourney(query, journey, station, date);
             if (osiMatch.isPresent()) {
                 return processOsiReentry(query, cardState, movements, station, journey, osiMatch.get());
             }
+            // A failed fresh entry must leave a closed journey available for a later OSI.
             if (journey.active() && journey.sameStationExit().isPresent()) {
                 SameStationExit sameStationExit = journey.sameStationExit().get();
-                Duration sinceExit = Duration.between(sameStationExit.touchOutTime(), query.tapTime());
-                if (sinceExit.compareTo(SAME_STATION_REENTRY_LIMIT) <= 0) {
-                    retainedDepositRefund = sameStationExit.retainedDeposit();
-                } else {
-                    cardState = withJourney(cardState, Optional.empty());
+                if (Duration.between(sameStationExit.touchOutTime(), query.tapTime()).compareTo(SAME_STATION_REENTRY_LIMIT) <= 0) {
+                    cardState = applyMovement(cardState, movements, sameStationExit.retainedDeposit(), "SAME_STATION_REFUND");
                 }
+                cardState = withJourney(cardState, Optional.empty());
+            } else if (journey.active()) {
+                cardState = withJourney(cardState, Optional.empty());
             }
         }
 
@@ -381,7 +382,7 @@ public final class DefaultOysterCore implements OysterCore {
         if (entryThreshold.isEmpty()) {
             return finish(query, OutcomeCategory.UNSUPPORTED, cardState, movements, OysterFailureReason.FARE_DATA_UNSUPPORTED);
         }
-        if (cardState.balance().plus(retainedDepositRefund).compareTo(entryThreshold.get().value()) < 0) {
+        if (cardState.balance().compareTo(entryThreshold.get().value()) < 0) {
             return finish(query, OutcomeCategory.INSUFFICIENT_BALANCE, cardState, movements, OysterFailureReason.INSUFFICIENT_ENTRY_BALANCE);
         }
 
@@ -391,11 +392,6 @@ public final class DefaultOysterCore implements OysterCore {
         }
         Money deposit = entryCharge.get().value();
 
-        // Closing the old journey and refunding a retained deposit are part of a successful fresh entry.
-        cardState = applyMovement(cardState, movements, retainedDepositRefund, "SAME_STATION_REFUND");
-        if (cardState.journeyState().filter(JourneyState::active).isPresent()) {
-            cardState = withJourney(cardState, Optional.empty());
-        }
         OysterCardState preEntryState = cardState;
         cardState = applyMovement(cardState, movements, debit(deposit), "ENTRY_CHARGE");
         String journeyChainId = UUID.randomUUID().toString();

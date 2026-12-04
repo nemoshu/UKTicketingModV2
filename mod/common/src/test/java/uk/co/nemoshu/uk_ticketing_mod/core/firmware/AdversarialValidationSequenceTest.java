@@ -231,16 +231,38 @@ class AdversarialValidationSequenceTest {
     }
 
     @Test
-    void rejectedFreshEntryKeepsTheLiveJourneyAvailableToSettle() {
+    void rejectedFreshEntryClosesTheLiveJourneyAtItsDeposit() {
         var sequence = new Sequence(sameStationFareFinder(), TEN_AM, 200);
         sequence.action(ENTRY, 0, TOUCH_IN);
-        String chain = sequence.chain();
-        assertEquals(-495, sequence.balance());
-        sequence.rejection(ENTRY, 300000, 36);
         assertTrue(sequence.journey().active());
-        sequence.action(EXIT, 301000, SAME_STATION_EXIT);
-        assertEquals(chain, sequence.chain());
-        assertEquals(0, sequence.balance());
+        assertEquals(-495, sequence.balance());
+
+        assertEquals(36, sequence.tap(FIRST_GATE_ALTERNATE_ENTRY, 300000).resultCode());
+        assertEquals(-495, sequence.balance());
+        assertTrue(sequence.state().journeyState().isEmpty());
+        assertTrue(sequence.store.tapRecords().get(1).balanceMovements().isEmpty());
+    }
+
+    @Test
+    void rejectedFreshEntryKeepsTheRetainedDepositRefund() {
+        var input = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        input.getAsJsonArray("entryCharges").add(JsonParser.parseString("""
+                {"station":"B","discount":"adult","peakStatus":"OFF_PEAK","chargePence":695,"thresholdPence":240}
+                """));
+        var finder = new DefaultFareFinderCore(new JsonFareDataRepository(List.of(FareDataFixtures.snapshot(input.toString()))));
+        var sequence = new Sequence(finder, TEN_AM, 200);
+        sequence.action(ENTRY, 0, TOUCH_IN);
+        sequence.action(EXIT, 60000, SAME_STATION_EXIT);
+        assertTrue(sequence.journey().sameStationExit().isPresent());
+        assertEquals(-495, sequence.balance());
+
+        var entryAtB = device(ENTRY_BARRIER, "B-entry", "B");
+        assertEquals(36, sequence.tap(entryAtB, 1200000).resultCode());
+        assertEquals(200, sequence.balance());
+        assertTrue(sequence.state().journeyState().isEmpty());
+        var rejected = sequence.store.tapRecords().get(2);
+        assertEquals(List.of("SAME_STATION_REFUND"), rejected.balanceMovements().stream().map(m -> m.reason()).toList());
+        assertEquals(Money.ofPence(695), rejected.balanceMovements().get(0).amount());
     }
 
     @Test
@@ -467,7 +489,7 @@ class AdversarialValidationSequenceTest {
 
     @ParameterizedTest(name = "original seed {0}")
     @ValueSource(longs = {3, 7, 29, 76, 209, 998, 20261103, 20261204})
-    void originalSeedsKeepUnexpiredSameStationJourneysOnRejection(long seed) {
+    void originalSeedsCloseActiveJourneysOnRejectedFreshEntry(long seed) {
         var sequence = new Sequence(sameStationFareFinder(false), TEN_AM, 5000);
         var devices = List.of(ENTRY, EXIT, FIRST, SECOND, PINK, OTHER_PINK, CONTINUATION);
         long[] gaps = {200, 500, 14999, 15000, 119999, 120000, 299999, 300000, 1800000, 3000000};
@@ -483,8 +505,8 @@ class AdversarialValidationSequenceTest {
                     .filter(j -> selected.stationId().filter(j.origin()::equals).isPresent())
                     .filter(j -> Duration.between(j.originalTouchInTime(), time).compareTo(Duration.ofMinutes(30)) <= 0);
             var result = sequence.tap(selected, at);
-            if (result.resultCode() == 36 && liveAtStation.isPresent()) {
-                assertEquals(before, sequence.state(), "seed " + seed + ", step " + step + ", time " + time);
+            if (result.resultCode() == 36 && selected.deviceClass() == ENTRY_BARRIER && liveAtStation.isPresent()) {
+                assertTrue(sequence.state().journeyState().isEmpty(), "seed " + seed + ", step " + step + ", time " + time);
             }
         }
     }
