@@ -1,6 +1,7 @@
 package uk.co.nemoshu.uk_ticketing_mod.core.fares;
 
 import uk.co.nemoshu.uk_ticketing_mod.core.common.CapIdentity;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.DeviceId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.DiscountEntitlement;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.Money;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.PeakStatus;
@@ -436,6 +437,39 @@ class DefaultFareFinderCoreTest {
         assertEquals("true", result.candidates().get(0).qualificationMetadata().get("routeDemonstrationEligible"));
         assertTrue(result.candidates().get(0).qualificationMetadata().get("demonstratesStations").contains("Q"));
         assertTrue(core().queryOsiLink(new OsiLinkQuery(station("Q"), station("P"), QUERY_DATE)).candidates().isEmpty());
+    }
+
+    @Test
+    void sameStationOsiUsesOnlyTheConfiguredGatelinesAndDirections() {
+        var snapshot = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        var links = snapshot.getAsJsonObject("transportNetwork").getAsJsonArray("osiLinks");
+        links.add(JsonParser.parseString("""
+                {"id":"legacy","fromStation":"A","toStation":"A","directional":false,
+                 "windowSeconds":600,"weight":1}
+                """));
+        links.add(JsonParser.parseString("""
+                {"id":"one-way","fromStation":"A","toStation":"A","directional":true,
+                 "fromDeviceIds":["first","first-other"],"toDeviceIds":["second"],"windowSeconds":900,"weight":1}
+                """));
+        links.add(JsonParser.parseString("""
+                {"id":"two-way","fromStation":"A","toStation":"A","directional":false,
+                 "fromDeviceIds":["second"],"toDeviceIds":["third","third-other"],"windowSeconds":1200,"weight":1}
+                """));
+        var finder = core(FareDataFixtures.snapshot(snapshot.toString()));
+        var station = station("A");
+        var first = Optional.of(new DeviceId("first"));
+        var second = Optional.of(new DeviceId("second"));
+        var third = Optional.of(new DeviceId("third"));
+
+        assertEquals(1, finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE, first, second)).candidates().size());
+        assertTrue(finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE, second, first)).candidates().isEmpty());
+        assertEquals(1, finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE, second, third)).candidates().size());
+        assertEquals(1, finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE, third, second)).candidates().size());
+        assertTrue(finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE, first, first)).candidates().isEmpty());
+        var firstOther = Optional.of(new DeviceId("first-other"));
+        assertTrue(finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE, first, firstOther)).candidates().isEmpty());
+        assertEquals(1, finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE, firstOther, second)).candidates().size());
+        assertTrue(finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE)).candidates().isEmpty());
     }
 
     @Test

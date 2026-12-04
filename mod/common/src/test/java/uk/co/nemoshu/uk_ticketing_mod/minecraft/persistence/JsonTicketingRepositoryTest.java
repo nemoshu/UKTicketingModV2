@@ -22,6 +22,8 @@ import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstructionType;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineLinkage;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineLinkageSet;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineProcessingSettings;
+import uk.co.nemoshu.uk_ticketing_mod.core.oyster.JourneyState;
+import uk.co.nemoshu.uk_ticketing_mod.core.oyster.JourneyStatus;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OutcomeCategory;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterTapAction;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.service.PomHistoryEvent;
@@ -58,6 +60,24 @@ final class JsonTicketingRepositoryTest {
         repository.save(FirmwareFixtures.card(CARD_NUMBER, 5000));
 
         assertEquals(Money.ofPence(5000), repository.find(CARD_NUMBER).orElseThrow().balance());
+    }
+
+    @Test
+    void journeyPersistsTheExitGatelineAndReadsOlderStateWithoutIt() {
+        var station = new StationId("A");
+        var device = new DeviceId("A-exit");
+        var journey = new JourneyState(station, TEN_AM, JourneyStatus.CLOSED_REACTIVATABLE,
+                Optional.of(station), Optional.of(TEN_AM.plusSeconds(120)),
+                Money.ofPence(200), Money.ofPence(200), List.of(), List.of(), Optional.empty(),
+                Optional.of("chain-1"), Optional.of(device));
+        var gson = TicketingGson.create();
+        var saved = gson.toJsonTree(journey).getAsJsonObject();
+        assertEquals(journey, gson.fromJson(saved, JourneyState.class));
+
+        saved.remove("priorTouchOutDeviceId");
+        var olderJourney = gson.fromJson(saved, JourneyState.class);
+        assertEquals(journey.priorTouchOutStation(), olderJourney.priorTouchOutStation());
+        assertTrue(olderJourney.priorTouchOutDeviceId().isEmpty());
     }
 
     @Test

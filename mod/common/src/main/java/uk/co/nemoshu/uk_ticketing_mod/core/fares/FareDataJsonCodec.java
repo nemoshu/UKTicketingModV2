@@ -1,6 +1,7 @@
 package uk.co.nemoshu.uk_ticketing_mod.core.fares;
 
 import uk.co.nemoshu.uk_ticketing_mod.core.common.CapIdentity;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.DeviceId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.DiscountEntitlement;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.FareScaleId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.Money;
@@ -355,7 +356,9 @@ public final class FareDataJsonCodec implements JsonCodec<FareDataSnapshot> {
                 requiredInt(object, "weight"),
                 optionalBoolean(object, "routeDemonstrationEligible", false),
                 stationSet(object.getAsJsonArray("demonstratesStations")),
-                optionalBoolean(object, "inService", true)
+                optionalBoolean(object, "inService", true),
+                deviceSet(object.getAsJsonArray("fromDeviceIds")),
+                deviceSet(object.getAsJsonArray("toDeviceIds"))
         );
     }
 
@@ -751,6 +754,14 @@ public final class FareDataJsonCodec implements JsonCodec<FareDataSnapshot> {
             result.add(new Zone(array.get(i).getAsInt()));
         }
         return List.copyOf(result);
+    }
+
+    private static Set<DeviceId> deviceSet(JsonArray array) {
+        Set<DeviceId> result = new HashSet<>();
+        for (String value : strings(array)) {
+            result.add(new DeviceId(value));
+        }
+        return Set.copyOf(result);
     }
 
     private static Set<StationId> stationSet(JsonArray array) {

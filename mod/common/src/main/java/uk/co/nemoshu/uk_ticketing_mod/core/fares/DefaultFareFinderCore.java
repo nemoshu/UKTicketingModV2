@@ -281,6 +281,14 @@ public final class DefaultFareFinderCore implements FareFinderCore {
             }
             boolean forward = link.fromStation().equals(query.fromStation()) && link.toStation().equals(query.toStation());
             boolean reverse = !link.directional() && link.toStation().equals(query.fromStation()) && link.fromStation().equals(query.toStation());
+            if (query.fromStation().equals(query.toStation())) {
+                forward = forward
+                        && query.fromDeviceId().filter(link.fromDeviceIds()::contains).isPresent()
+                        && query.toDeviceId().filter(link.toDeviceIds()::contains).isPresent();
+                reverse = reverse
+                        && query.fromDeviceId().filter(link.toDeviceIds()::contains).isPresent()
+                        && query.toDeviceId().filter(link.fromDeviceIds()::contains).isPresent();
+            }
             if (!forward && !reverse) {
                 continue;
             }

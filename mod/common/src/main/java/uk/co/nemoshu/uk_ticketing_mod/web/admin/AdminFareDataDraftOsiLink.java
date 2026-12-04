@@ -11,7 +11,9 @@ public record AdminFareDataDraftOsiLink(
         int weight,
         boolean routeDemonstrationEligible,
         List<String> demonstratesStationIds,
-        boolean inService
+        boolean inService,
+        List<String> fromDeviceIds,
+        List<String> toDeviceIds
 ) {
     public AdminFareDataDraftOsiLink {
         if (osiId == null || osiId.isBlank()
@@ -23,6 +25,8 @@ public record AdminFareDataDraftOsiLink(
         osiId = osiId.trim();
         fromStationId = fromStationId.trim();
         toStationId = toStationId.trim();
+        fromDeviceIds = List.copyOf(fromDeviceIds);
+        toDeviceIds = List.copyOf(toDeviceIds);
         demonstratesStationIds = demonstratesStationIds == null ? List.of() : List.copyOf(demonstratesStationIds);
     }
 
