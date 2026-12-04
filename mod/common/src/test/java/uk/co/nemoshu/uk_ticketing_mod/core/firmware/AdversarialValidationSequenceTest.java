@@ -7,12 +7,18 @@ import org.junit.jupiter.params.provider.ValueSource;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.DeviceClass;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.FulInstructionId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.Money;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.TravelcardEntitlement;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.DefaultFareFinderCore;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareFinderCore;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.JsonFareDataRepository;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.DefaultOysterCore;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstruction;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstructionType;
+import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineLinkage;
+import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineLinkageSet;
+import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineProcessingSettings;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.JourneyState;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterCardState;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterTapAction;
@@ -22,10 +28,13 @@ import uk.co.nemoshu.uk_ticketing_mod.testing.FirmwareFixtures;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -51,6 +60,14 @@ class AdversarialValidationSequenceTest {
     private static final DeviceConfiguration PINK = device(PINK_READER, "A-pink", "A");
     private static final DeviceConfiguration OTHER_PINK = device(PINK_READER, "A-other-pink", "A");
     private static final DeviceConfiguration CONTINUATION = device(CONTINUATION_EXIT_VALIDATOR, "P-continuation", "P");
+    private static final DeviceConfiguration TRAM = device(TRAM_READER, "P-tram-first", "TRAM-P");
+    private static final DeviceConfiguration SAME_STOP_TRAM = device(TRAM_READER, "P-tram-second", "TRAM-P");
+    private static final DeviceConfiguration OTHER_STOP_TRAM = device(TRAM_READER, "Q-tram", "TRAM-Q");
+    private static final DeviceConfiguration OTHER_STATION_EXIT = device(EXIT_BARRIER, "P-exit", "P");
+    private static final GatelineProcessingSettings LINKED_TRAM_SETTINGS = new GatelineProcessingSettings(
+            new GatelineLinkageSet(List.of(new GatelineLinkage(
+                    "A-TRAM-P", new StationId("A"), new StationId("TRAM-P"), true))),
+            Duration.ofMinutes(5));
     private static final Instant EXAMPLE_START = Instant.parse("2026-12-03T17:30:54.423Z");
 
     @Test
@@ -176,6 +193,241 @@ class AdversarialValidationSequenceTest {
         assertEquals(Set.of(id), sequence.store.appliedInstructionIds(CARD_1));
         sequence.action(FIRST, 120500, TOUCH_IN);
         assertEquals(1, sequence.topUpCount());
+    }
+
+    @Test
+    void tramRepeatAcrossReadersLeavesTheThirtyMinuteWindowAndPendingTopUpIntact() {
+        var sequence = new Sequence();
+        sequence.action(TRAM, 0, BUS_TRAM_TOUCH);
+        var id = sequence.queueTopUp(500, 500);
+        sequence.suppressedTramRepeat(TRAM, 500);
+        sequence.suppressedTramRepeat(SAME_STOP_TRAM, 1000);
+        sequence.suppressedTramRepeat(SAME_STOP_TRAM, 1_799_999);
+        assertTrue(sequence.store.appliedInstructionIds(CARD_1).isEmpty());
+        assertEquals(4825, sequence.balance());
+
+        var admitted = sequence.action(SAME_STOP_TRAM, 1_800_000, BUS_TRAM_TOUCH);
+        assertEquals(List.of(500L), admitted.balanceMovements().stream().map(m -> m.amount().pence()).toList());
+        assertEquals(Set.of(id), sequence.store.appliedInstructionIds(CARD_1));
+        sequence.suppressedTramRepeat(TRAM, 1_800_001);
+        sequence.action(OTHER_STOP_TRAM, 1_800_002, BUS_TRAM_TOUCH);
+        assertEquals(5325, sequence.balance());
+        assertEquals(1, sequence.topUpCount());
+    }
+
+    @Test
+    void alternatingTramStopsDoesNotExtendTheHopperWindow() {
+        var sequence = new Sequence();
+        sequence.action(TRAM, 0, BUS_TRAM_TOUCH);
+        assertTrue(sequence.action(OTHER_STOP_TRAM, 500, BUS_TRAM_TOUCH).balanceMovements().isEmpty());
+        assertTrue(sequence.action(TRAM, 1000, BUS_TRAM_TOUCH).balanceMovements().isEmpty());
+        assertTrue(sequence.action(OTHER_STOP_TRAM, 3_720_000, BUS_TRAM_TOUCH).balanceMovements().isEmpty());
+        var paid = sequence.action(TRAM, 3_720_001, BUS_TRAM_TOUCH);
+        assertEquals(List.of(-175L), paid.balanceMovements().stream().map(m -> m.amount().pence()).toList());
+        assertEquals(4650, sequence.balance());
+    }
+
+    @Test
+    void aSuccessfulBusTapBreaksTheTramRepeatSequenceAtTheSameStop() {
+        var sequence = new Sequence();
+        sequence.action(TRAM, 0, BUS_TRAM_TOUCH);
+        var bus = FirmwareFixtures.bus("tram-interchange-bus", "tram-interchange-journey");
+        assertTrue(sequence.action(bus, 60_000, BUS_TRAM_TOUCH).balanceMovements().isEmpty());
+        assertTrue(sequence.action(TRAM, 300_000, BUS_TRAM_TOUCH).balanceMovements().isEmpty());
+        assertEquals(4825, sequence.balance());
+    }
+
+    @Test
+    void rejectedTramTapAtAnotherStopDoesNotReplaceTheSuccessfulRepeatAnchor() {
+        var sequence = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 100);
+        assertEquals(ValidationCue.EMERGENCY_FARE, sequence.tap(TRAM, 0).cue());
+        assertEquals(-75, sequence.balance());
+        sequence.rejection(OTHER_STOP_TRAM, 500, OysterResultCodeMapper.LOW_STORED_VALUE);
+        var id = sequence.queueTopUp(1000, 100);
+        sequence.suppressedTramRepeat(SAME_STOP_TRAM, 1000);
+        sequence.action(OTHER_STOP_TRAM, 1001, BUS_TRAM_TOUCH);
+        assertEquals(Set.of(id), sequence.store.appliedInstructionIds(CARD_1));
+        assertEquals(25, sequence.balance());
+    }
+
+    @Test
+    void anUnlinkedTramTapClosesTheRailJourneyBeforeTheNextRailExit() {
+        var data = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        data.getAsJsonArray("noEntryExitCharges").add(JsonParser.parseString("""
+                {"station": "P", "discount": "adult", "peakStatus": "OFF_PEAK",
+                 "chargePence": 595, "thresholdPence": -200}
+                """));
+        var fareFinder = new DefaultFareFinderCore(
+                new JsonFareDataRepository(List.of(FareDataFixtures.snapshot(data.toString()))));
+        var sequence = new Sequence(fareFinder, TEN_AM, 5000);
+        sequence.action(ENTRY, 0, TOUCH_IN);
+        sequence.action(OTHER_STOP_TRAM, 60_000, BUS_TRAM_TOUCH);
+        assertTrue(sequence.state().journeyState().isEmpty());
+        assertEquals(4130, sequence.balance());
+        sequence.action(OTHER_STATION_EXIT, 120_000, INCOMPLETE_EXIT_CHARGE);
+        assertEquals(3535, sequence.balance());
+    }
+
+    @Test
+    void aCoveredTramTapKeepsANegativeRailBalanceAndUsesTheShortDisplay() {
+        var sequence = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, -75);
+        var entitlement = new TravelcardEntitlement(
+                ZoneSet.fromNumbers(3, 4), LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30));
+        sequence.store.putCard(FirmwareFixtures.card(CARD_1, -75, List.of(entitlement)));
+        var result = sequence.tap(TRAM, 0);
+        assertEquals(0, result.resultCode());
+        assertEquals(ValidationCue.STANDARD, result.cue());
+        assertEquals(Optional.of("Board Tram"), result.displayText());
+        assertEquals(-75, sequence.balance());
+        assertFalse(sequence.state().hopperState().negativeBusTramDebt());
+    }
+
+    @Test
+    void paidTramTapsInPeakAndOffPeakCountTowardsBothCapsWithoutAddingZones() {
+        var sequence = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM.minus(Duration.ofHours(2)), 5000);
+        sequence.action(TRAM, 0, BUS_TRAM_TOUCH);
+        sequence.assertTramCapSpend(175);
+        sequence.action(OTHER_STOP_TRAM, Duration.ofHours(2).toMillis(), BUS_TRAM_TOUCH);
+        sequence.assertTramCapSpend(350);
+    }
+
+    @Test
+    void linkedTramRefundsTheRailEntryOnceDespiteASecondReaderAtTheStop() {
+        var sequence = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 5000, LINKED_TRAM_SETTINGS);
+        sequence.action(ENTRY, 0, TOUCH_IN);
+        var tram = sequence.action(TRAM, 1000, BUS_TRAM_TOUCH);
+        assertEquals(List.of(PRIOR_RAIL_ENTRY_REVERSED),
+                tram.reversalDetails().stream().map(detail -> detail.reversalAction()).toList());
+        assertEquals(List.of(695L, -175L), tram.balanceMovements().stream().map(m -> m.amount().pence()).toList());
+        assertEquals(1, tram.fareAssessments().size());
+        assertTrue(sequence.state().journeyState().isEmpty());
+        sequence.suppressedTramRepeat(SAME_STOP_TRAM, 1500);
+        var later = sequence.action(SAME_STOP_TRAM, 1_801_000, BUS_TRAM_TOUCH);
+        assertTrue(later.reversalDetails().isEmpty());
+        assertTrue(later.balanceMovements().isEmpty());
+        assertEquals(4825, sequence.balance());
+    }
+
+    @Test
+    void topUpBeforeTheLinkedTramTapPreventsTheRailEntryReversal() {
+        var sequence = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 5000, LINKED_TRAM_SETTINGS);
+        sequence.action(ENTRY, 0, TOUCH_IN);
+        var id = sequence.queueTopUp(1000, 500);
+        var tram = sequence.action(TRAM, 180_000, GATELINE_RAIL_TOUCH_OUT_AND_TRAM_TOUCH);
+        assertTrue(tram.reversalDetails().isEmpty());
+        assertEquals(Set.of(id), sequence.store.appliedInstructionIds(CARD_1));
+        assertEquals(Optional.of(new StationId("TRAM-P")), tram.fareAssessments().get(0).settledAtStation());
+        assertTrue(sequence.state().journeyState().isEmpty());
+    }
+
+    @Test
+    void suppressedTramRepeatLeavesTheLinkedPinkReaderOneTramFareToReverse() {
+        var sequence = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 5000, LINKED_TRAM_SETTINGS);
+        sequence.action(TRAM, 0, BUS_TRAM_TOUCH);
+        sequence.suppressedTramRepeat(SAME_STOP_TRAM, 500);
+        var pink = sequence.action(PINK, 1000, TOUCH_IN);
+        assertEquals(List.of(PRIOR_TRAM_TAP_REVERSED),
+                pink.reversalDetails().stream().map(detail -> detail.reversalAction()).toList());
+        assertEquals(List.of(175L, -695L), pink.balanceMovements().stream().map(m -> m.amount().pence()).toList());
+        assertTrue(sequence.state().hopperState().lastChargedTapTime().isEmpty());
+
+        sequence.placebo(OTHER_PINK, 1500, "Enter");
+        assertEquals(4305, sequence.balance());
+        assertEquals(2, sequence.store.tapRecords().size());
+    }
+
+    @Test
+    void topUpAppliedAtTheLinkedPinkReaderBreaksTramReversalAdjacency() {
+        var sequence = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 5000, LINKED_TRAM_SETTINGS);
+        sequence.action(TRAM, 0, BUS_TRAM_TOUCH);
+        var id = sequence.queueTopUp(500, 500);
+        sequence.suppressedTramRepeat(SAME_STOP_TRAM, 500);
+        var pink = sequence.action(PINK, 1000, TOUCH_IN);
+        assertTrue(pink.reversalDetails().isEmpty());
+        assertEquals(List.of(500L, -695L), pink.balanceMovements().stream().map(m -> m.amount().pence()).toList());
+        assertEquals(Set.of(id), sequence.store.appliedInstructionIds(CARD_1));
+        assertEquals(Optional.of(TEN_AM), sequence.state().hopperState().lastChargedTapTime());
+        assertEquals(4630, sequence.balance());
+    }
+
+    @Test
+    void reversingAFreeLinkedTramTapPreservesTheHopperFromTheChargedStop() {
+        var sequence = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 5000, LINKED_TRAM_SETTINGS);
+        sequence.action(OTHER_STOP_TRAM, 0, BUS_TRAM_TOUCH);
+        assertTrue(sequence.action(TRAM, 500, BUS_TRAM_TOUCH).balanceMovements().isEmpty());
+        var pink = sequence.action(PINK, 1000, TOUCH_IN);
+        assertEquals(List.of(PRIOR_TRAM_TAP_REVERSED),
+                pink.reversalDetails().stream().map(detail -> detail.reversalAction()).toList());
+        assertEquals(List.of(-695L), pink.balanceMovements().stream().map(m -> m.amount().pence()).toList());
+        assertEquals(Optional.of(TEN_AM), sequence.state().hopperState().lastChargedTapTime());
+        assertEquals(4130, sequence.balance());
+    }
+
+    @Test
+    void tenAlternatingLinkedTramAndPinkPairsReverseEachChargedTramTapOnce() {
+        var sequence = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 5000, LINKED_TRAM_SETTINGS);
+        Set<UUID> reversedTransactions = new HashSet<>();
+        for (int cycle = 0; cycle < 10; cycle++) {
+            long tramTime = cycle * 181_000L;
+            var tram = sequence.action(TRAM, tramTime,
+                    cycle == 0 ? BUS_TRAM_TOUCH : GATELINE_RAIL_TOUCH_OUT_AND_TRAM_TOUCH);
+            assertTrue(sequence.state().journeyState().isEmpty());
+            var pink = sequence.action(PINK, tramTime + 1000, TOUCH_IN);
+            assertEquals(1, pink.reversalDetails().size());
+            var reversal = pink.reversalDetails().get(0);
+            assertEquals(PRIOR_TRAM_TAP_REVERSED, reversal.reversalAction());
+            assertEquals(tram.transactionId(), reversal.reversedTransactionId());
+            assertTrue(reversedTransactions.add(reversal.reversedTransactionId().orElseThrow()));
+            assertEquals(List.of(175L, -695L),
+                    pink.balanceMovements().stream().map(m -> m.amount().pence()).toList());
+            assertTrue(sequence.journey().active());
+            assertTrue(sequence.state().hopperState().lastChargedTapTime().isEmpty());
+        }
+    }
+
+    @Test
+    void linkedExitAbsorbsAnOtherStopTramFareOnlyOnce() {
+        var sequence = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 5000, LINKED_TRAM_SETTINGS);
+        sequence.action(OTHER_STOP_TRAM, 0, BUS_TRAM_TOUCH);
+        var absorbed = sequence.action(EXIT, 299_999, IN_GATELINE_EXIT_ABSORBED);
+        assertTrue(absorbed.balanceMovements().isEmpty());
+        sequence.rejection(EXIT, 300_500, OysterResultCodeMapper.DOUBLE_EXIT);
+        sequence.action(EXIT, 600_000, INCOMPLETE_EXIT_CHARGE);
+        assertEquals(4230, sequence.balance());
+    }
+
+    @Test
+    void linkedExitAbsorptionAcceptsANegativeBalance() {
+        var sequence = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 100, LINKED_TRAM_SETTINGS);
+        sequence.action(OTHER_STOP_TRAM, 0, BUS_TRAM_TOUCH);
+        var exit = sequence.action(EXIT, 299_999, IN_GATELINE_EXIT_ABSORBED);
+        assertTrue(exit.balanceMovements().isEmpty());
+        assertEquals(-75, sequence.balance());
+    }
+
+    @Test
+    void linkedExitDoesNotAbsorbATramAtTheLinkedStopOrPastTheWindow() {
+        var sameStop = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 5000, LINKED_TRAM_SETTINGS);
+        sameStop.action(TRAM, 0, BUS_TRAM_TOUCH);
+        sameStop.action(EXIT, 299_999, INCOMPLETE_EXIT_CHARGE);
+
+        var late = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 5000, LINKED_TRAM_SETTINGS);
+        late.action(OTHER_STOP_TRAM, 0, BUS_TRAM_TOUCH);
+        late.action(EXIT, 300_001, INCOMPLETE_EXIT_CHARGE);
+    }
+
+    @Test
+    void linkedExitDoesNotAbsorbAnEarlierTramWhenATopUpOrRailEntryIntervenes() {
+        var toppedUp = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 5000, LINKED_TRAM_SETTINGS);
+        toppedUp.action(OTHER_STOP_TRAM, 0, BUS_TRAM_TOUCH);
+        var id = toppedUp.queueTopUp(500, 500);
+        toppedUp.action(EXIT, 1000, INCOMPLETE_EXIT_CHARGE);
+        assertEquals(Set.of(id), toppedUp.store.appliedInstructionIds(CARD_1));
+
+        var activeJourney = new Sequence(FirmwareFixtures.fareFinder(), TEN_AM, 5000, LINKED_TRAM_SETTINGS);
+        activeJourney.action(OTHER_STOP_TRAM, 0, BUS_TRAM_TOUCH);
+        activeJourney.action(ENTRY, 1000, TOUCH_IN);
+        activeJourney.action(EXIT, 2000, SAME_STATION_EXIT);
     }
 
     @Test
@@ -555,9 +807,14 @@ class AdversarialValidationSequenceTest {
         }
 
         Sequence(FareFinderCore finder, Instant start, long balance) {
+            this(finder, start, balance, GatelineProcessingSettings.EMPTY);
+        }
+
+        Sequence(FareFinderCore finder, Instant start, long balance, GatelineProcessingSettings settings) {
             this.start = start;
             store.putCard(FirmwareFixtures.card(CARD_1, balance));
-            firmware = new DefaultTicketValidationFirmware(store, store, store, store, store, new DefaultOysterCore(), finder);
+            firmware = new DefaultTicketValidationFirmware(
+                    store, store, store, store, store, new DefaultOysterCore(), finder, settings);
         }
 
         ValidationResult tap(DeviceConfiguration device, long elapsed) {
@@ -608,6 +865,14 @@ class AdversarialValidationSequenceTest {
             assertEquals(lastSuccessful, store.lastSuccessfulPresentation(CARD_1));
         }
 
+        void suppressedTramRepeat(DeviceConfiguration device, long elapsed) {
+            int records = store.tapRecords().size();
+            var result = tap(device, elapsed);
+            assertEquals(OysterResultCodeMapper.DOUBLE_ENTRY, result.resultCode(), "tram tap at " + elapsed + " ms");
+            assertEquals(Optional.of("Seek assistance 21\nCard Already Used"), result.displayText());
+            assertEquals(records, store.tapRecords().size());
+        }
+
         void placebo(DeviceConfiguration device, long elapsed, String text) {
             int records = store.tapRecords().size();
             var result = tap(device, elapsed);
@@ -642,6 +907,15 @@ class AdversarialValidationSequenceTest {
         long topUpCount() {
             return store.tapRecords().stream().flatMap(record -> record.balanceMovements().stream())
                     .filter(movement -> movement.reason().equals("FUL_TOP_UP")).count();
+        }
+
+        void assertTramCapSpend(long pence) {
+            for (String cap : List.of("bus_tram_daily", "off_peak")) {
+                var ledger = state().capLedgers().stream()
+                        .filter(value -> value.capIdentity().value().equals(cap)).findFirst().orElseThrow();
+                assertEquals(Money.ofPence(pence), ledger.spentTotal(), cap);
+                assertTrue(ledger.runningMaximumZone().isEmpty(), cap);
+            }
         }
     }
 }
