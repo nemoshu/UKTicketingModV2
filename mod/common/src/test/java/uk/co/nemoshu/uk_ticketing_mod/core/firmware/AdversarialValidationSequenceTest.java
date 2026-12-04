@@ -40,6 +40,12 @@ import static uk.co.nemoshu.uk_ticketing_mod.testing.FirmwareFixtures.device;
 class AdversarialValidationSequenceTest {
     private static final DeviceConfiguration ENTRY = device(ENTRY_BARRIER, "A-entry", "A");
     private static final DeviceConfiguration EXIT = device(EXIT_BARRIER, "A-exit", "A");
+    private static final DeviceConfiguration FIRST_GATE_ALTERNATE_ENTRY = device(ENTRY_BARRIER, "A-entry-alternate", "A");
+    private static final DeviceConfiguration FIRST_GATE_ALTERNATE_EXIT = device(EXIT_BARRIER, "A-exit-alternate", "A");
+    private static final DeviceConfiguration SECOND_GATE_ENTRY = device(ENTRY_BARRIER, "A-other-entry", "A");
+    private static final DeviceConfiguration SECOND_GATE_EXIT = device(EXIT_BARRIER, "A-other-exit", "A");
+    private static final DeviceConfiguration SECOND_GATE_ALTERNATE_ENTRY = device(ENTRY_BARRIER, "A-other-entry-alternate", "A");
+    private static final DeviceConfiguration SECOND_GATE_ALTERNATE_EXIT = device(EXIT_BARRIER, "A-other-exit-alternate", "A");
     private static final DeviceConfiguration FIRST = device(STANDALONE_VALIDATOR, "A-first", "A");
     private static final DeviceConfiguration SECOND = device(STANDALONE_VALIDATOR, "A-second", "A");
     private static final DeviceConfiguration PINK = device(PINK_READER, "A-pink", "A");
@@ -181,12 +187,35 @@ class AdversarialValidationSequenceTest {
     }
 
     @Test
-    void exitAfterMaximumJourneyTimeDoesNotSettleTheOldJourney() {
-        var sequence = new Sequence(sameStationFareFinder(), TEN_AM, 5000);
+    void sameStationExitBarrierAppliesTheThirtyMinuteCutoffWithoutAnExplicitMaximum() {
+        var sequence = new Sequence();
         sequence.action(ENTRY, 0, TOUCH_IN);
-        var late = sequence.action(EXIT, 2401000, INCOMPLETE_EXIT_CHARGE);
+        var late = sequence.action(EXIT, 1800001, INCOMPLETE_EXIT_CHARGE);
         assertEquals(List.of(-595L),
                 late.balanceMovements().stream().map(m -> m.amount().pence()).toList());
+        assertEquals(3710, sequence.balance());
+        assertTrue(sequence.state().journeyState().isEmpty());
+    }
+
+    @Test
+    void sameStationValidatorStartsAFreshJourneyAfterThirtyMinutesWithoutAnExplicitMaximum() {
+        var sequence = new Sequence();
+        sequence.action(FIRST, 0, TOUCH_IN);
+        String originalChain = sequence.chain();
+        var late = sequence.action(SECOND, 1800001, TOUCH_IN);
+        assertEquals(List.of("ENTRY_CHARGE"), late.balanceMovements().stream().map(m -> m.reason()).toList());
+        assertEquals(3610, sequence.balance());
+        assertNotEquals(originalChain, sequence.chain());
+        assertEquals(TEN_AM.plusMillis(1800001), sequence.journey().originalTouchInTime());
+    }
+
+    @Test
+    void sameStationExitAtExactlyThirtyMinutesStillSettlesTheMinimumFare() {
+        var sequence = new Sequence();
+        sequence.action(FIRST, 0, TOUCH_IN);
+        sequence.action(SECOND, 1800000, SAME_STATION_EXIT);
+        assertEquals(4800, sequence.balance());
+        assertFalse(sequence.journey().active());
     }
 
     @Test
@@ -203,10 +232,10 @@ class AdversarialValidationSequenceTest {
     }
 
     @Test
-    void rejectedExitAfterMaximumJourneyTimeKeepsTheDepositAndClosesTheJourney() {
+    void rejectedExitAfterSameStationCutoffKeepsTheDepositAndClosesTheJourney() {
         var sequence = new Sequence(sameStationFareFinder(), TEN_AM, 200);
         sequence.action(ENTRY, 0, TOUCH_IN);
-        assertEquals(36, sequence.tap(EXIT, 2401000).resultCode());
+        assertEquals(36, sequence.tap(EXIT, 1800001).resultCode());
         assertEquals(-495, sequence.balance());
         assertTrue(sequence.state().journeyState().isEmpty());
         assertTrue(sequence.store.tapRecords().get(1).balanceMovements().isEmpty());
@@ -244,8 +273,8 @@ class AdversarialValidationSequenceTest {
     }
 
     @Test
-    void reentryAtTheExitGatelineUsesAFreshJourneyEvenWithASelfPair() {
-        assertFreshEntryAfterShortExit(device(ENTRY_BARRIER, EXIT.deviceId().value(), "A"));
+    void reentryAtADifferentDeviceInTheExitGatelineStartsAFreshJourney() {
+        assertFreshEntryAfterShortExit(FIRST_GATE_ALTERNATE_ENTRY);
     }
 
     @Test
@@ -285,20 +314,83 @@ class AdversarialValidationSequenceTest {
     @Test
     void sameStationOsiReentriesDoNotRenewTheSameStationExitTimer() {
         var sequence = new Sequence(sameStationFareFinder(), TEN_AM, 5000);
-        var otherEntry = device(ENTRY_BARRIER, "A-second-gateline", "A");
         sequence.action(ENTRY, 0, TOUCH_IN);
         String chain = sequence.chain();
         sequence.action(EXIT, 30000, SAME_STATION_EXIT);
-        sequence.action(otherEntry, 31000, OSI_REENTRY);
-        sequence.action(EXIT, 119000, SAME_STATION_EXIT);
-        sequence.action(otherEntry, 119500, OSI_REENTRY);
-        sequence.action(EXIT, 120000, SAME_STATION_EXIT);
+        sequence.action(SECOND_GATE_ENTRY, 31000, OSI_REENTRY);
+        sequence.action(SECOND_GATE_EXIT, 119000, SAME_STATION_EXIT);
+        sequence.action(FIRST_GATE_ALTERNATE_ENTRY, 119500, OSI_REENTRY);
+        sequence.action(FIRST_GATE_ALTERNATE_EXIT, 120000, SAME_STATION_EXIT);
         assertEquals(4800, sequence.balance());
         assertEquals(chain, sequence.chain());
         assertFalse(sequence.journey().active());
-        sequence.action(otherEntry, 121000, OSI_REENTRY);
-        assertTrue(sequence.journey().active());
+    }
+
+    @Test
+    void barrierReentryAfterMinimumFareAdjustsTheDepositInBothDirectionsWithoutAnExplicitMaximum() {
+        var sequence = new Sequence(sameStationFareFinder(), TEN_AM, 5000);
+        sequence.action(ENTRY, 0, TOUCH_IN);
+        String chain = sequence.chain();
+        sequence.action(FIRST_GATE_ALTERNATE_EXIT, 180000, SAME_STATION_EXIT);
+        assertEquals(4800, sequence.balance());
+        assertFalse(sequence.journey().active());
+        assertOsiDepositAdjustment(sequence.action(SECOND_GATE_ALTERNATE_ENTRY, 240000, OSI_REENTRY));
+
+        sequence.action(SECOND_GATE_ALTERNATE_EXIT, 250000, SAME_STATION_EXIT);
+        assertEquals(4800, sequence.balance());
+        assertOsiDepositAdjustment(sequence.action(FIRST_GATE_ALTERNATE_ENTRY, 260000, OSI_REENTRY));
+        assertEquals(4305, sequence.balance());
         assertEquals(chain, sequence.chain());
+        assertEquals(TEN_AM, sequence.journey().originalTouchInTime());
+        assertTrue(sequence.journey().active());
+    }
+
+    @Test
+    void validatorReentryAfterMinimumFareAdjustsTheDepositWithoutAnExplicitMaximum() {
+        var sequence = new Sequence(sameStationFareFinder(), TEN_AM, 5000);
+        sequence.action(FIRST, 0, TOUCH_IN);
+        String chain = sequence.chain();
+        sequence.action(FIRST, 180000, SAME_STATION_EXIT);
+        assertEquals(4800, sequence.balance());
+        assertFalse(sequence.journey().active());
+
+        assertOsiDepositAdjustment(sequence.action(SECOND, 240000, OSI_REENTRY));
+        assertEquals(4305, sequence.balance());
+        assertEquals(chain, sequence.chain());
+        assertEquals(TEN_AM, sequence.journey().originalTouchInTime());
+        assertTrue(sequence.journey().active());
+    }
+
+    @Test
+    void sameValidatorAfterACrossStationExitStartsAFreshJourney() {
+        var input = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        input.getAsJsonObject("transportNetwork").getAsJsonArray("osiLinks").add(JsonParser.parseString("""
+                {"id":"P-pair","fromStation":"P","toStation":"P","directional":false,
+                 "fromDeviceIds":["P-first"],"toDeviceIds":["P-second"],"windowSeconds":1200,"weight":1}
+                """));
+        input.getAsJsonArray("entryCharges").add(JsonParser.parseString("""
+                {"station":"P","discount":"adult","peakStatus":"OFF_PEAK","chargePence":695,"thresholdPence":200}
+                """));
+        var finder = new DefaultFareFinderCore(new JsonFareDataRepository(List.of(FareDataFixtures.snapshot(input.toString()))));
+        var sequence = new Sequence(finder, TEN_AM, 5000);
+        var validator = device(STANDALONE_VALIDATOR, "P-first", "P");
+        sequence.action(ENTRY, 0, TOUCH_IN);
+        String chain = sequence.chain();
+        sequence.action(validator, 180000, TOUCH_OUT);
+        assertEquals(4780, sequence.balance());
+
+        var reentry = sequence.action(validator, 240000, TOUCH_IN);
+        assertEquals(List.of("ENTRY_CHARGE"), reentry.balanceMovements().stream().map(m -> m.reason()).toList());
+        assertEquals(4085, sequence.balance());
+        assertNotEquals(chain, sequence.chain());
+        assertEquals(TEN_AM.plusMillis(240000), sequence.journey().originalTouchInTime());
+    }
+
+    private static void assertOsiDepositAdjustment(FirmwareTapRecord reentry) {
+        assertEquals(1, reentry.balanceMovements().size());
+        var movement = reentry.balanceMovements().get(0);
+        assertEquals("OSI_REENTRY_ADJUSTMENT", movement.reason());
+        assertEquals(Money.ofPence(200 - 695), movement.amount());
     }
 
     @Test
@@ -398,18 +490,24 @@ class AdversarialValidationSequenceTest {
                 """).getAsJsonObject();
         network.getAsJsonArray("osiLinks").add(selfPair);
         if (specifyGatelines) {
-            selfPair.addProperty("fromDeviceId", "A-exit");
-            selfPair.addProperty("toDeviceId", "A-second-gateline");
+            selfPair.add("fromDeviceIds", JsonParser.parseString("""
+                    ["A-entry","A-entry-alternate","A-exit","A-exit-alternate"]
+                    """));
+            selfPair.add("toDeviceIds", JsonParser.parseString("""
+                    ["A-other-entry","A-other-entry-alternate","A-other-exit","A-other-exit-alternate"]
+                    """));
             network.getAsJsonArray("osiLinks").add(JsonParser.parseString("""
                     {"id":"validator-pair","fromStation":"A","toStation":"A","directional":false,
-                     "fromDeviceId":"A-first","toDeviceId":"A-second",
+                     "fromDeviceIds":["A-first"],"toDeviceIds":["A-second"],
                      "windowSeconds":1200,"weight":1,"inService":true}
                     """));
         }
-        input.getAsJsonArray("maximumJourneyTimeOverrides").add(JsonParser.parseString("""
-                {"origin":"A","destination":"A","timeCategory":"WEEKDAY_DAYTIME",
-                 "durationSeconds":2400,"reason":"adversarial fixture"}
-                """));
+        if (!specifyGatelines) {
+            input.getAsJsonArray("maximumJourneyTimeOverrides").add(JsonParser.parseString("""
+                    {"origin":"A","destination":"A","timeCategory":"WEEKDAY_DAYTIME",
+                     "durationSeconds":2400,"reason":"original seed fixture"}
+                    """));
+        }
         return new DefaultFareFinderCore(new JsonFareDataRepository(List.of(FareDataFixtures.snapshot(input.toString()))));
     }
 

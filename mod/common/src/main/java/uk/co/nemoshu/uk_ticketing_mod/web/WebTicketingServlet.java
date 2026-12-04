@@ -4201,8 +4201,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 param(request, "osiId"),
                 param(request, "fromStationId"),
                 param(request, "toStationId"),
-                param(request, "fromDeviceId"),
-                param(request, "toDeviceId"),
+                param(request, "fromDeviceIds"),
+                param(request, "toDeviceIds"),
                 checkbox(request, "directional"),
                 param(request, "windowSeconds"),
                 param(request, "weight"),
@@ -5899,7 +5899,7 @@ public final class WebTicketingServlet extends HttpServlet {
     ) throws IOException {
         List<AdminFareDataDraftStation> stations = services.adminFareDataDraftService().draftStations(draft.draftId());
         String[] fields = {
-                "osiId", "fromStationId", "toStationId", "fromDeviceId", "toDeviceId", "windowSeconds", "weight", "demonstratesStationIds"
+                "osiId", "fromStationId", "toStationId", "fromDeviceIds", "toDeviceIds", "windowSeconds", "weight", "demonstratesStationIds"
         };
         AdminFieldErrorIndex errors = AdminFieldErrorIndex.forFields(messages, "osi-link", fields);
         renderHtml(response, "admin-fare-data-draft-osi-links.html", Map.ofEntries(
@@ -5909,8 +5909,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("displayName", draft.displayName()),
                 Map.entry("originalOsiId", formValues.value("originalOsiId")),
                 Map.entry("osiId", formValues.value("osiId")),
-                Map.entry("fromDeviceId", formValues.value("fromDeviceId")),
-                Map.entry("toDeviceId", formValues.value("toDeviceId")),
+                Map.entry("fromDeviceIds", formValues.value("fromDeviceIds")),
+                Map.entry("toDeviceIds", formValues.value("toDeviceIds")),
                 Map.entry("windowSeconds", formValues.value("windowSeconds")),
                 Map.entry("weight", formValues.value("weight")),
                 Map.entry("demonstratesStationIds", formValues.value("demonstratesStationIds")),
@@ -7819,8 +7819,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 .value("osiId", link.osiId())
                 .value("fromStationId", link.fromStationId())
                 .value("toStationId", link.toStationId())
-                .value("fromDeviceId", link.fromDeviceId())
-                .value("toDeviceId", link.toDeviceId())
+                .value("fromDeviceIds", String.join("\n", link.fromDeviceIds()))
+                .value("toDeviceIds", String.join("\n", link.toDeviceIds()))
                 .checked("directional", link.directional())
                 .value("windowSeconds", link.windowSecondsText())
                 .value("weight", link.weightText())
@@ -9273,10 +9273,10 @@ public final class WebTicketingServlet extends HttpServlet {
                     .append(HtmlTemplateRenderer.escape(link.fromStationId()))
                     .append(link.directional() ? " to " : " and ")
                     .append(HtmlTemplateRenderer.escape(link.toStationId()))
-                    .append(link.fromDeviceId().isBlank() ? "" : "<br>"
-                            + HtmlTemplateRenderer.escape(link.fromDeviceId())
+                    .append(link.fromDeviceIds().isEmpty() ? "" : "<br>"
+                            + HtmlTemplateRenderer.escape(String.join(", ", link.fromDeviceIds()))
                             + (link.directional() ? " to " : " and ")
-                            + HtmlTemplateRenderer.escape(link.toDeviceId()))
+                            + HtmlTemplateRenderer.escape(String.join(", ", link.toDeviceIds())))
                     .append("</td><td>")
                     .append(link.windowSeconds())
                     .append(" seconds; weight ")

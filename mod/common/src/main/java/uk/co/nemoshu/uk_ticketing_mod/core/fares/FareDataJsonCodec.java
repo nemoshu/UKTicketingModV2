@@ -28,7 +28,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 public final class FareDataJsonCodec implements JsonCodec<FareDataSnapshot> {
@@ -358,8 +357,8 @@ public final class FareDataJsonCodec implements JsonCodec<FareDataSnapshot> {
                 optionalBoolean(object, "routeDemonstrationEligible", false),
                 stationSet(object.getAsJsonArray("demonstratesStations")),
                 optionalBoolean(object, "inService", true),
-                Optional.ofNullable(optionalString(object, "fromDeviceId", null)).map(DeviceId::new),
-                Optional.ofNullable(optionalString(object, "toDeviceId", null)).map(DeviceId::new)
+                deviceSet(object.getAsJsonArray("fromDeviceIds")),
+                deviceSet(object.getAsJsonArray("toDeviceIds"))
         );
     }
 
@@ -755,6 +754,14 @@ public final class FareDataJsonCodec implements JsonCodec<FareDataSnapshot> {
             result.add(new Zone(array.get(i).getAsInt()));
         }
         return List.copyOf(result);
+    }
+
+    private static Set<DeviceId> deviceSet(JsonArray array) {
+        Set<DeviceId> result = new HashSet<>();
+        for (String value : strings(array)) {
+            result.add(new DeviceId(value));
+        }
+        return Set.copyOf(result);
     }
 
     private static Set<StationId> stationSet(JsonArray array) {

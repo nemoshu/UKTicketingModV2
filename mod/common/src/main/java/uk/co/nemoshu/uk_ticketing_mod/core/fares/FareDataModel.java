@@ -15,9 +15,9 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 record StationGroupId(String value) {
@@ -146,8 +146,8 @@ record OsiLink(
         boolean routeDemonstrationEligible,
         Set<StationId> demonstratesStations,
         boolean inService,
-        Optional<DeviceId> fromDeviceId,
-        Optional<DeviceId> toDeviceId
+        Set<DeviceId> fromDeviceIds,
+        Set<DeviceId> toDeviceIds
 ) {
     OsiLink {
         ModelValidation.requireId(id, "OSI link id");
@@ -157,11 +157,16 @@ record OsiLink(
         if (windowSeconds < 0 || weight < 0) {
             throw new SnapshotValidationException("OSI windows and weights must not be negative");
         }
-        if (fromDeviceId.isPresent() != toDeviceId.isPresent()) {
-            throw new SnapshotValidationException("OSI gateline ids must be supplied as a pair");
+        fromDeviceIds = Set.copyOf(fromDeviceIds);
+        toDeviceIds = Set.copyOf(toDeviceIds);
+        if (fromDeviceIds.isEmpty() != toDeviceIds.isEmpty()) {
+            throw new SnapshotValidationException("OSI gateline device groups must be supplied as a pair");
         }
-        if (fromDeviceId.isPresent() && (!fromStation.equals(toStation) || fromDeviceId.equals(toDeviceId))) {
-            throw new SnapshotValidationException("OSI gateline ids must identify two distinct gatelines at one station");
+        if (!fromDeviceIds.isEmpty() && !fromStation.equals(toStation)) {
+            throw new SnapshotValidationException("OSI gateline device groups are only used within one station");
+        }
+        if (!Collections.disjoint(fromDeviceIds, toDeviceIds)) {
+            throw new SnapshotValidationException("OSI gateline device groups must not share a device id");
         }
         demonstratesStations = demonstratesStations == null ? Set.of() : Set.copyOf(demonstratesStations);
     }

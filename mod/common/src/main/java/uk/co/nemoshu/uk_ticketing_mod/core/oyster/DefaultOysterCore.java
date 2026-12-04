@@ -39,6 +39,7 @@ import java.util.UUID;
 public final class DefaultOysterCore implements OysterCore {
     private static final Duration SAME_STATION_CONTINUATION_LIMIT = Duration.ofMinutes(2);
     private static final Duration SAME_STATION_REENTRY_LIMIT = Duration.ofMinutes(45);
+    private static final Duration SAME_STATION_TOUCH_OUT_LIMIT = Duration.ofMinutes(30);
 
     private final RailwayClock clock;
     private final FulInstructionApplier fulInstructionApplier;
@@ -99,12 +100,16 @@ public final class DefaultOysterCore implements OysterCore {
                         && qualifyingOsiForJourney(query, priorJourney, station, date).isPresent();
                 if (priorJourney.active() || closedOsiReentry) {
                     Duration elapsed = Duration.between(priorJourney.originalTouchInTime(), query.tapTime());
-                    boolean sameStationExitBeforeMjt = priorJourney.active()
-                        && priorJourney.origin().equals(station)
-                        && elapsed.compareTo(Duration.ofMinutes(30)) <= 0;
-                    boolean retainedSameStationDeposit = priorJourney.sameStationExit().isPresent();
-                    boolean activeRouteTrace = priorJourney.active() && recordsActiveRouteTrace(deviceClass);
-                    if (!sameStationExitBeforeMjt && !retainedSameStationDeposit) {
+                    boolean atOrigin = priorJourney.origin().equals(station);
+                    boolean activeAtOrigin = priorJourney.active() && atOrigin;
+                    boolean beforeSameStationCutoff = elapsed.compareTo(SAME_STATION_TOUCH_OUT_LIMIT) <= 0;
+                    boolean canTouchOut = deviceClass == DeviceClass.EXIT_BARRIER
+                            || deviceClass == DeviceClass.STANDALONE_VALIDATOR
+                            || deviceClass == DeviceClass.CONTINUATION_EXIT_VALIDATOR;
+                    if (activeAtOrigin && canTouchOut && !beforeSameStationCutoff) {
+                        // The same-station rule ends the old journey before selecting the device's next action.
+                        cardState = withJourney(cardState, Optional.empty());
+                    } else if (!(activeAtOrigin && beforeSameStationCutoff) && priorJourney.sameStationExit().isEmpty()) {
                         Optional<Duration> maximumJourneyTime = maximumJourneyTime(
                                 query.fareFinder(),
                                 priorJourney.origin(),
@@ -112,7 +117,9 @@ public final class DefaultOysterCore implements OysterCore {
                                 date,
                                 query.tapTime()
                         );
-                        if (maximumJourneyTime.isEmpty() && !activeRouteTrace) {
+                        boolean activeRouteTrace = priorJourney.active() && recordsActiveRouteTrace(deviceClass);
+                        boolean osiWithoutApplicableMaximum = closedOsiReentry && atOrigin;
+                        if (maximumJourneyTime.isEmpty() && !activeRouteTrace && !osiWithoutApplicableMaximum) {
                             return withFulInstructionFailures(
                                     finish(query, OutcomeCategory.UNSUPPORTED, cardState, movements, OysterFailureReason.FARE_DATA_UNSUPPORTED),
                                     fulInstructionFailures
@@ -549,7 +556,10 @@ public final class DefaultOysterCore implements OysterCore {
             return finish(query, OutcomeCategory.ACCEPTED, withJourney(cardState, Optional.of(retained)), movements, tapAction);
         }
 
-        if (journey.origin().equals(station) && elapsedFromTouchIn.compareTo(Duration.ofMinutes(30)) <= 0) {
+        if (journey.origin().equals(station)) {
+            if (elapsedFromTouchIn.compareTo(SAME_STATION_TOUCH_OUT_LIMIT) > 0) {
+                return processIncompleteExit(query, withJourney(cardState, Optional.empty()), movements, station);
+            }
             Optional<SelectedFare> selectedFare = fareCalculator.minimumSingleFareAsSelected(
                     query.fareFinder(),
                     station,

@@ -449,11 +449,11 @@ class DefaultFareFinderCoreTest {
                 """));
         links.add(JsonParser.parseString("""
                 {"id":"one-way","fromStation":"A","toStation":"A","directional":true,
-                 "fromDeviceId":"first","toDeviceId":"second","windowSeconds":900,"weight":1}
+                 "fromDeviceIds":["first","first-other"],"toDeviceIds":["second"],"windowSeconds":900,"weight":1}
                 """));
         links.add(JsonParser.parseString("""
                 {"id":"two-way","fromStation":"A","toStation":"A","directional":false,
-                 "fromDeviceId":"second","toDeviceId":"third","windowSeconds":1200,"weight":1}
+                 "fromDeviceIds":["second"],"toDeviceIds":["third","third-other"],"windowSeconds":1200,"weight":1}
                 """));
         var finder = core(FareDataFixtures.snapshot(snapshot.toString()));
         var station = station("A");
@@ -466,6 +466,9 @@ class DefaultFareFinderCoreTest {
         assertEquals(1, finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE, second, third)).candidates().size());
         assertEquals(1, finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE, third, second)).candidates().size());
         assertTrue(finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE, first, first)).candidates().isEmpty());
+        var firstOther = Optional.of(new DeviceId("first-other"));
+        assertTrue(finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE, first, firstOther)).candidates().isEmpty());
+        assertEquals(1, finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE, firstOther, second)).candidates().size());
         assertTrue(finder.queryOsiLink(new OsiLinkQuery(station, station, QUERY_DATE)).candidates().isEmpty());
     }
 

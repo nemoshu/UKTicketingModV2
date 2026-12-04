@@ -495,7 +495,7 @@ final class AdminFareDataDraftServiceTest {
     }
 
     @Test
-    void sameStationOsiDraftPersistsBothGatelineIdsAndRejectsIdenticalIds() {
+    void sameStationOsiDraftPersistsBothDeviceGroupsAndRejectsOverlap() {
         Path fareDataDirectory = directory.resolve("fare-data");
         JsonFareDataSnapshotStore store = new JsonFareDataSnapshotStore(fareDataDirectory);
         store.publishStrictAdminSubmission(adminSnapshot());
@@ -503,20 +503,21 @@ final class AdminFareDataDraftServiceTest {
         AdminFareDataDraft draft = service.createDraftFromSnapshot("2026-01-01", "Same station OSI", NOW);
 
         var create = service.upsertOsiLink(
-                draft.draftId(), "", "B-self", "B", "B", "B-exit", "B-entry", true,
+                draft.draftId(), "", "B-self", "B", "B", "B-exit-1\nB-entry-1", "B-exit-2\nB-entry-2", true,
                 "900", "1", false, "", true, NOW.plusSeconds(1)
         );
         assertTrue(create.accepted(), () -> create.messages().toString());
         AdminFareDataDraftOsiLink saved = service.draftOsiLink(draft.draftId(), "B-self").orElseThrow();
-        assertEquals("B-exit", saved.fromDeviceId());
-        assertEquals("B-entry", saved.toDeviceId());
+        assertEquals(List.of("B-entry-1", "B-exit-1"), saved.fromDeviceIds());
+        assertEquals(List.of("B-entry-2", "B-exit-2"), saved.toDeviceIds());
+        assertEquals(create.value().orElseThrow(), saved);
 
         var invalid = service.upsertOsiLink(
-                draft.draftId(), "B-self", "B-self", "B", "B", "B-exit", "B-exit", true,
+                draft.draftId(), "B-self", "B-self", "B", "B", "B-exit-1\nB-entry-1", "B-exit-2\nB-entry-1", true,
                 "900", "1", false, "", true, NOW.plusSeconds(2)
         );
         assertFalse(invalid.accepted());
-        assertEquals("B-exit", invalid.preservedFormValues().value("toDeviceId"));
+        assertEquals("B-exit-2\nB-entry-1", invalid.preservedFormValues().value("toDeviceIds"));
         assertEquals(saved, service.draftOsiLink(draft.draftId(), "B-self").orElseThrow());
     }
 
