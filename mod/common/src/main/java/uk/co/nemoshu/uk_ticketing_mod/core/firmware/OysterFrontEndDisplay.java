@@ -144,6 +144,7 @@ final class OysterFrontEndDisplay {
     }
 
     private static String pounds(Money amount) {
-        return "£" + BigDecimal.valueOf(amount.pence(), 2).toPlainString();
+        BigDecimal pounds = BigDecimal.valueOf(amount.pence(), 2);
+        return (pounds.signum() < 0 ? "-£" : "£") + pounds.abs().toPlainString();
     }
 }

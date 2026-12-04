@@ -147,6 +147,63 @@ class DefaultTicketValidationFirmwareTest {
     }
 
     @Test
+    void tramEmergencyFareShowsTheSignBeforeTheCurrencySymbol() {
+        var store = storeWithCard(CARD_1, 100);
+        var tram = FirmwareFixtures.device(DeviceClass.TRAM_READER, "tram-reader", "TRAM-P");
+        var result = firmware(store, new DefaultOysterCore()).processInteraction(interaction(
+                List.of(PresentedTicketingMedium.oyster(CARD_1)), tram, TEN_AM));
+
+        assertEquals(0, result.resultCode());
+        assertEquals(ValidationCue.EMERGENCY_FARE, result.cue());
+        assertEquals(Optional.of("Board Tram -£0.75 (£1.75)"), result.displayText());
+    }
+
+    @Test
+    void tramFareLeavingAZeroBalanceDoesNotShowASign() {
+        var store = storeWithCard(CARD_1, 175);
+        var tram = FirmwareFixtures.device(DeviceClass.TRAM_READER, "tram-reader", "TRAM-P");
+        var result = firmware(store, new DefaultOysterCore()).processInteraction(interaction(
+                List.of(PresentedTicketingMedium.oyster(CARD_1)), tram, TEN_AM));
+
+        assertEquals(0, result.resultCode());
+        assertEquals(Optional.of("Board Tram £0.00 (£1.75)"), result.displayText());
+    }
+
+    @Test
+    void railExitWithANegativeBalanceShowsTheSignBeforeTheCurrencySymbol() {
+        var store = storeWithCard(CARD_1, 200);
+        var firmware = new DefaultTicketValidationFirmware(
+                store, store, store, store, store, new DefaultOysterCore(), ExampleFareDataFixtures.fareFinder());
+        var media = List.of(PresentedTicketingMedium.oyster(CARD_1));
+        var at = Instant.parse("2027-03-01T10:00:00Z");
+        var entry = FirmwareFixtures.device(DeviceClass.ENTRY_BARRIER, "entry-NXS", "NXS");
+        var exit = FirmwareFixtures.device(DeviceClass.EXIT_BARRIER, "exit-ACB", "ACB");
+
+        assertEquals(0, firmware.processInteraction(interaction(media, entry, at)).resultCode());
+        var result = firmware.processInteraction(interaction(media, exit, at.plusSeconds(600)));
+
+        assertEquals(0, result.resultCode());
+        assertEquals(Optional.of("Exit -£1.20 (£3.20)"), result.displayText());
+    }
+
+    @Test
+    void alternateValidatorEnterDisplayShowsTheSignBeforeTheCurrencySymbol() {
+        var store = storeWithCard(CARD_1, 200);
+        var firmware = firmware(store, new DefaultOysterCore());
+        var media = List.of(PresentedTicketingMedium.oyster(CARD_1));
+        var first = FirmwareFixtures.device(DeviceClass.STANDALONE_VALIDATOR, "A-first", "A");
+        var alternate = FirmwareFixtures.device(DeviceClass.STANDALONE_VALIDATOR, "A-alternate", "A");
+
+        var entry = firmware.processInteraction(interaction(media, first, TEN_AM));
+        var repeat = firmware.processInteraction(interaction(media, alternate, TEN_AM.plusSeconds(1)));
+
+        assertEquals(Optional.of("Enter £2.00"), entry.displayText());
+        assertEquals(0, repeat.resultCode());
+        assertEquals(Optional.of("Enter -£4.95"), repeat.displayText());
+        assertEquals(1, store.tapRecords().size());
+    }
+
+    @Test
     void entryUsesOpeningBalanceAfterFulNotTheEntryDebit() {
         FirmwareFixtures.InMemoryFirmwareStore store = storeWithCard(CARD_1, 1000);
         store.addInstruction(new FulInstruction(new FulInstructionId("top-up"), CARD_1,
