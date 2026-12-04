@@ -118,8 +118,7 @@ public final class DefaultOysterCore implements OysterCore {
                                 query.tapTime()
                         );
                         boolean activeRouteTrace = priorJourney.active() && recordsActiveRouteTrace(deviceClass);
-                        boolean osiWithoutApplicableMaximum = closedOsiReentry && atOrigin;
-                        if (maximumJourneyTime.isEmpty() && !activeRouteTrace && !osiWithoutApplicableMaximum) {
+                        if (maximumJourneyTime.isEmpty() && !activeRouteTrace && !atOrigin) {
                             return withFulInstructionFailures(
                                     finish(query, OutcomeCategory.UNSUPPORTED, cardState, movements, OysterFailureReason.FARE_DATA_UNSUPPORTED),
                                     fulInstructionFailures

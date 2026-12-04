@@ -210,6 +210,18 @@ class AdversarialValidationSequenceTest {
     }
 
     @Test
+    void entryBarrierAtTheOriginStartsAFreshJourneyAfterThirtyMinutesWithoutAnExplicitMaximum() {
+        var sequence = new Sequence();
+        sequence.action(ENTRY, 0, TOUCH_IN);
+        String originalChain = sequence.chain();
+        var freshEntry = sequence.action(FIRST_GATE_ALTERNATE_ENTRY, 1860000, TOUCH_IN);
+        assertEquals(List.of("ENTRY_CHARGE"), freshEntry.balanceMovements().stream().map(m -> m.reason()).toList());
+        assertEquals(3610, sequence.balance());
+        assertNotEquals(originalChain, sequence.chain());
+        assertEquals(TEN_AM.plusSeconds(31 * 60), sequence.journey().originalTouchInTime());
+    }
+
+    @Test
     void sameStationExitAtExactlyThirtyMinutesStillSettlesTheMinimumFare() {
         var sequence = new Sequence();
         sequence.action(FIRST, 0, TOUCH_IN);
