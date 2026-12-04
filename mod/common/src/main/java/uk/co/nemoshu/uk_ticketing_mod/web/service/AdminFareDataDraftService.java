@@ -1050,6 +1050,8 @@ public final class AdminFareDataDraftService {
             String osiId,
             String fromStationId,
             String toStationId,
+            String fromDeviceId,
+            String toDeviceId,
             boolean directional,
             String windowSecondsText,
             String weightText,
@@ -1059,7 +1061,7 @@ public final class AdminFareDataDraftService {
             Instant now
     ) {
         AdminFormValues formValues = osiLinkFormValues(
-                originalOsiId, osiId, fromStationId, toStationId, directional,
+                originalOsiId, osiId, fromStationId, toStationId, fromDeviceId, toDeviceId, directional,
                 windowSecondsText, weightText, routeDemonstrationEligible,
                 demonstratesStationIdsText, inService
         );
@@ -1068,6 +1070,24 @@ public final class AdminFareDataDraftService {
         String targetId = normalised(osiId);
         String from = normalised(fromStationId);
         String to = normalised(toStationId);
+        String fromDevice = normalised(fromDeviceId);
+        String toDevice = normalised(toDeviceId);
+        if (!from.isBlank() && from.equals(to)) {
+            requireFormValue(fromDevice, "fromDeviceId", "Enter the first gateline device id.", fromDeviceId, messages);
+            requireFormValue(toDevice, "toDeviceId", "Enter the second gateline device id.", toDeviceId, messages);
+            if (!fromDevice.isBlank() && fromDevice.equals(toDevice)) {
+                messages.add(AdminValidationMessage.error("toDeviceId", "Choose a different gateline.", toDeviceId));
+            }
+        } else {
+            if (!fromDevice.isBlank()) {
+                messages.add(AdminValidationMessage.error(
+                        "fromDeviceId", "Gateline ids are only used for links within one station.", fromDeviceId));
+            }
+            if (!toDevice.isBlank()) {
+                messages.add(AdminValidationMessage.error(
+                        "toDeviceId", "Gateline ids are only used for links within one station.", toDeviceId));
+            }
+        }
         requireFormValue(targetId, "osiId", "OSI id is required.", osiId, messages);
         requireFormValue(from, "fromStationId", "From station is required.", fromStationId, messages);
         requireFormValue(to, "toStationId", "To station is required.", toStationId, messages);
@@ -1112,7 +1132,7 @@ public final class AdminFareDataDraftService {
 
         AdminFareDataDraftOsiLink value = new AdminFareDataDraftOsiLink(
                 targetId, from, to, directional, windowSeconds, weight,
-                routeDemonstrationEligible, demonstratesStations, inService
+                routeDemonstrationEligible, demonstratesStations, inService, fromDevice, toDevice
         );
         JsonObject snapshot = draft.snapshotCopy();
         JsonObject network = mutableObject(snapshot, "transportNetwork");
@@ -1158,7 +1178,7 @@ public final class AdminFareDataDraftService {
         if (removed == null) {
             return AdminSubmissionResult.rejected(
                     List.of(AdminValidationMessage.error("osiId", "OSI link is not recognised.", requiredOsiId)),
-                    osiLinkFormValues(requiredOsiId, requiredOsiId, "", "", false, "", "", false, "", true)
+                    osiLinkFormValues(requiredOsiId, requiredOsiId, "", "", "", "", false, "", "", false, "", true)
             );
         }
         network.add("osiLinks", updatedLinks);
@@ -3837,7 +3857,9 @@ public final class AdminFareDataDraftService {
                 integerField(link, "weight", 0),
                 booleanField(link, "routeDemonstrationEligible", false),
                 parseJsonStringList(link.getAsJsonArray("demonstratesStations")),
-                booleanField(link, "inService", true)
+                booleanField(link, "inService", true),
+                stringField(link, "fromDeviceId", ""),
+                stringField(link, "toDeviceId", "")
         );
     }
 
@@ -3846,6 +3868,10 @@ public final class AdminFareDataDraftService {
         object.addProperty("id", link.osiId());
         object.addProperty("fromStation", link.fromStationId());
         object.addProperty("toStation", link.toStationId());
+        if (!link.fromDeviceId().isBlank()) {
+            object.addProperty("fromDeviceId", link.fromDeviceId());
+            object.addProperty("toDeviceId", link.toDeviceId());
+        }
         object.addProperty("directional", link.directional());
         object.addProperty("windowSeconds", link.windowSeconds());
         object.addProperty("weight", link.weight());
@@ -4913,6 +4939,8 @@ public final class AdminFareDataDraftService {
             String osiId,
             String fromStationId,
             String toStationId,
+            String fromDeviceId,
+            String toDeviceId,
             boolean directional,
             String windowSeconds,
             String weight,
@@ -4925,6 +4953,8 @@ public final class AdminFareDataDraftService {
                 .value("osiId", osiId)
                 .value("fromStationId", fromStationId)
                 .value("toStationId", toStationId)
+                .value("fromDeviceId", fromDeviceId)
+                .value("toDeviceId", toDeviceId)
                 .checked("directional", directional)
                 .value("windowSeconds", windowSeconds)
                 .value("weight", weight)
@@ -4936,7 +4966,8 @@ public final class AdminFareDataDraftService {
 
     private static AdminFormValues osiLinkFormValues(AdminFareDataDraftOsiLink link) {
         return osiLinkFormValues(
-                link.osiId(), link.osiId(), link.fromStationId(), link.toStationId(), link.directional(),
+                link.osiId(), link.osiId(), link.fromStationId(), link.toStationId(),
+                link.fromDeviceId(), link.toDeviceId(), link.directional(),
                 link.windowSecondsText(), link.weightText(), link.routeDemonstrationEligible(),
                 link.demonstratesStationsText(), link.inService()
         );

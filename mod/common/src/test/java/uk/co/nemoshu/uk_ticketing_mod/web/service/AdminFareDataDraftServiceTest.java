@@ -460,7 +460,7 @@ final class AdminFareDataDraftServiceTest {
         int originalTransferEdges = originalNetwork.getAsJsonArray("transferEdges").size();
 
         AdminSubmissionResult<AdminFareDataDraftOsiLink> create = service.upsertOsiLink(
-                draft.draftId(), "", "B-Q-osi", "B", "Q", false,
+                draft.draftId(), "", "B-Q-osi", "B", "Q", "", "", false,
                 "900", "3", false, "", true, NOW.plusSeconds(1)
         );
 
@@ -468,7 +468,7 @@ final class AdminFareDataDraftServiceTest {
         assertEquals(900, create.value().orElseThrow().windowSeconds());
 
         AdminSubmissionResult<AdminFareDataDraftOsiLink> rename = service.upsertOsiLink(
-                draft.draftId(), "B-Q-osi", "B-Q-route-osi", "B", "Q", true,
+                draft.draftId(), "B-Q-osi", "B-Q-route-osi", "B", "Q", "", "", true,
                 "1200", "4", true, "Q", false, NOW.plusSeconds(2)
         );
 
@@ -495,6 +495,32 @@ final class AdminFareDataDraftServiceTest {
     }
 
     @Test
+    void sameStationOsiDraftPersistsBothGatelineIdsAndRejectsIdenticalIds() {
+        Path fareDataDirectory = directory.resolve("fare-data");
+        JsonFareDataSnapshotStore store = new JsonFareDataSnapshotStore(fareDataDirectory);
+        store.publishStrictAdminSubmission(adminSnapshot());
+        AdminFareDataDraftService service = new AdminFareDataDraftService(fareDataDirectory, new RailwayClock());
+        AdminFareDataDraft draft = service.createDraftFromSnapshot("2026-01-01", "Same station OSI", NOW);
+
+        var create = service.upsertOsiLink(
+                draft.draftId(), "", "B-self", "B", "B", "B-exit", "B-entry", true,
+                "900", "1", false, "", true, NOW.plusSeconds(1)
+        );
+        assertTrue(create.accepted(), () -> create.messages().toString());
+        AdminFareDataDraftOsiLink saved = service.draftOsiLink(draft.draftId(), "B-self").orElseThrow();
+        assertEquals("B-exit", saved.fromDeviceId());
+        assertEquals("B-entry", saved.toDeviceId());
+
+        var invalid = service.upsertOsiLink(
+                draft.draftId(), "B-self", "B-self", "B", "B", "B-exit", "B-exit", true,
+                "900", "1", false, "", true, NOW.plusSeconds(2)
+        );
+        assertFalse(invalid.accepted());
+        assertEquals("B-exit", invalid.preservedFormValues().value("toDeviceId"));
+        assertEquals(saved, service.draftOsiLink(draft.draftId(), "B-self").orElseThrow());
+    }
+
+    @Test
     void rejectsInvalidOrNonDemonstrableDraftOsiWithPreservedValues() {
         Path fareDataDirectory = directory.resolve("fare-data");
         JsonFareDataSnapshotStore store = new JsonFareDataSnapshotStore(fareDataDirectory);
@@ -503,7 +529,7 @@ final class AdminFareDataDraftServiceTest {
         AdminFareDataDraft draft = service.createDraftFromSnapshot("2026-01-01", "OSI edits", NOW);
 
         AdminSubmissionResult<AdminFareDataDraftOsiLink> invalid = service.upsertOsiLink(
-                draft.draftId(), "", "new-osi", "MISSING", "Q", false,
+                draft.draftId(), "", "new-osi", "MISSING", "Q", "", "", false,
                 "-1", "bad", true, "UNKNOWN", true, NOW.plusSeconds(1)
         );
 
@@ -515,7 +541,7 @@ final class AdminFareDataDraftServiceTest {
         assertTrue(invalid.messages().stream().anyMatch(message -> message.path().equals("weight")));
 
         AdminSubmissionResult<AdminFareDataDraftOsiLink> parallelNoTouch = service.upsertOsiLink(
-                draft.draftId(), "", "P-self-osi", "P", "P", false,
+                draft.draftId(), "", "P-self-osi", "P", "P", "P-1", "P-2", false,
                 "600", "1", true, "P", true, NOW.plusSeconds(2)
         );
 

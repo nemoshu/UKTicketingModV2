@@ -11,7 +11,9 @@ public record AdminFareDataDraftOsiLink(
         int weight,
         boolean routeDemonstrationEligible,
         List<String> demonstratesStationIds,
-        boolean inService
+        boolean inService,
+        String fromDeviceId,
+        String toDeviceId
 ) {
     public AdminFareDataDraftOsiLink {
         if (osiId == null || osiId.isBlank()

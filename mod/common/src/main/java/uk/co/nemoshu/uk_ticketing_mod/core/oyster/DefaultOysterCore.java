@@ -333,7 +333,8 @@ public final class DefaultOysterCore implements OysterCore {
                 traces,
                 journey.osiHistory(),
                 journey.sameStationExit(),
-                journey.journeyChainId()
+                journey.journeyChainId(),
+                journey.priorTouchOutDeviceId()
         );
         return finish(query, OutcomeCategory.ACCEPTED, withJourney(cardState, Optional.of(updated)), movements, OysterTapAction.ROUTE_TRACE);
     }
@@ -345,22 +346,21 @@ public final class DefaultOysterCore implements OysterCore {
             StationId station
     ) {
         LocalDate date = clock.railwayDate(query.tapTime());
-        Optional<JourneyState> existingJourney = cardState.journeyState();
-        if (existingJourney.isPresent()) {
-            JourneyState journey = existingJourney.get();
+        Money retainedDepositRefund = Money.ZERO;
+        if (cardState.journeyState().isPresent()) {
+            JourneyState journey = cardState.journeyState().get();
             Optional<OsiMatch> osiMatch = qualifyingOsiForJourney(query, journey, station, date);
             if (osiMatch.isPresent()) {
                 return processOsiReentry(query, cardState, movements, station, journey, osiMatch.get());
             }
-            // A failed fresh entry must leave a closed journey available for a later OSI.
             if (journey.active() && journey.sameStationExit().isPresent()) {
                 SameStationExit sameStationExit = journey.sameStationExit().get();
-                if (Duration.between(sameStationExit.touchOutTime(), query.tapTime()).compareTo(SAME_STATION_REENTRY_LIMIT) <= 0) {
-                    cardState = applyMovement(cardState, movements, sameStationExit.retainedDeposit(), "SAME_STATION_REFUND");
+                Duration sinceExit = Duration.between(sameStationExit.touchOutTime(), query.tapTime());
+                if (sinceExit.compareTo(SAME_STATION_REENTRY_LIMIT) <= 0) {
+                    retainedDepositRefund = sameStationExit.retainedDeposit();
+                } else {
+                    cardState = withJourney(cardState, Optional.empty());
                 }
-                cardState = withJourney(cardState, Optional.empty());
-            } else if (journey.active()) {
-                cardState = withJourney(cardState, Optional.empty());
             }
         }
 
@@ -375,7 +375,7 @@ public final class DefaultOysterCore implements OysterCore {
         if (entryThreshold.isEmpty()) {
             return finish(query, OutcomeCategory.UNSUPPORTED, cardState, movements, OysterFailureReason.FARE_DATA_UNSUPPORTED);
         }
-        if (cardState.balance().compareTo(entryThreshold.get().value()) < 0) {
+        if (cardState.balance().plus(retainedDepositRefund).compareTo(entryThreshold.get().value()) < 0) {
             return finish(query, OutcomeCategory.INSUFFICIENT_BALANCE, cardState, movements, OysterFailureReason.INSUFFICIENT_ENTRY_BALANCE);
         }
 
@@ -385,6 +385,11 @@ public final class DefaultOysterCore implements OysterCore {
         }
         Money deposit = entryCharge.get().value();
 
+        // Closing the old journey and refunding a retained deposit are part of a successful fresh entry.
+        cardState = applyMovement(cardState, movements, retainedDepositRefund, "SAME_STATION_REFUND");
+        if (cardState.journeyState().filter(JourneyState::active).isPresent()) {
+            cardState = withJourney(cardState, Optional.empty());
+        }
         OysterCardState preEntryState = cardState;
         cardState = applyMovement(cardState, movements, debit(deposit), "ENTRY_CHARGE");
         String journeyChainId = UUID.randomUUID().toString();
@@ -441,11 +446,10 @@ public final class DefaultOysterCore implements OysterCore {
         }
         return qualifyingOsi(
                 query.fareFinder(),
-                priorTouchOutStation.get(),
-                station,
+                new OsiLinkQuery(priorTouchOutStation.get(), station, date,
+                        journey.priorTouchOutDeviceId(), Optional.of(query.deviceContext().deviceId())),
                 priorTouchOutTime.get(),
-                query.tapTime(),
-                date
+                query.tapTime()
         );
     }
 
@@ -497,7 +501,8 @@ public final class DefaultOysterCore implements OysterCore {
                 journey.routingTraces(),
                 osiHistory,
                 Optional.empty(),
-                journey.journeyChainId()
+                journey.journeyChainId(),
+                journey.priorTouchOutDeviceId()
         );
         cardState = withJourney(cardState, Optional.of(reactivated));
         cardState = applyMovement(cardState, movements, adjustment, "OSI_REENTRY_ADJUSTMENT");
@@ -537,7 +542,8 @@ public final class DefaultOysterCore implements OysterCore {
                     journey.routingTraces(),
                     journey.osiHistory(),
                     Optional.of(sameStationExit),
-                    journey.journeyChainId()
+                    journey.journeyChainId(),
+                    Optional.of(query.deviceContext().deviceId())
             );
             OysterTapAction tapAction = continuationExit ? OysterTapAction.CONTINUATION_EXIT : OysterTapAction.SAME_STATION_EXIT;
             return finish(query, OutcomeCategory.ACCEPTED, withJourney(cardState, Optional.of(retained)), movements, tapAction);
@@ -555,7 +561,10 @@ public final class DefaultOysterCore implements OysterCore {
             if (selectedFare.isEmpty()) {
                 return finish(query, OutcomeCategory.UNSUPPORTED, cardState, movements, OysterFailureReason.FARE_DATA_UNSUPPORTED);
             }
-            return completeRailTouchOut(query, cardState, movements, journey, station, selectedFare.get(), false, OysterTapAction.SAME_STATION_EXIT);
+            return completeRailTouchOut(
+                    query, cardState, movements, journey, station, selectedFare.get(), continuationExit,
+                    continuationExit ? OysterTapAction.CONTINUATION_EXIT : OysterTapAction.SAME_STATION_EXIT
+            );
         }
 
         Optional<Duration> maximumJourneyTime = maximumJourneyTime(query.fareFinder(), journey.origin(), station, date, query.tapTime());
@@ -630,7 +639,8 @@ public final class DefaultOysterCore implements OysterCore {
                 journey.routingTraces(),
                 journey.osiHistory(),
                 Optional.empty(),
-                journey.journeyChainId()
+                journey.journeyChainId(),
+                Optional.of(query.deviceContext().deviceId())
         );
         OysterOutcome outcome = finish(query, OutcomeCategory.ACCEPTED,
                 withJourney(cardState, Optional.of(updated)), movements, tapAction);
@@ -936,17 +946,15 @@ public final class DefaultOysterCore implements OysterCore {
 
     private Optional<OsiMatch> qualifyingOsi(
             FareFinderCore fareFinder,
-            StationId fromStation,
-            StationId toStation,
+            OsiLinkQuery link,
             Instant priorTouchOutTime,
-            Instant tapTime,
-            LocalDate date
+            Instant tapTime
     ) {
         Duration elapsed = Duration.between(priorTouchOutTime, tapTime);
         if (elapsed.isNegative()) {
             return Optional.empty();
         }
-        return fareFinder.queryOsiLink(new OsiLinkQuery(fromStation, toStation, date))
+        return fareFinder.queryOsiLink(link)
                 .candidates()
                 .stream()
                 .filter(candidate -> elapsed.compareTo(candidate.value()) <= 0)

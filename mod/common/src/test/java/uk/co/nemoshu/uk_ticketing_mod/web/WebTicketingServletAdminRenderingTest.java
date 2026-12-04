@@ -1143,7 +1143,7 @@ final class WebTicketingServletAdminRenderingTest {
     @Test
     void osiTemplatePreservesRejectedValuesAndFragmentEscapesContent() throws Exception {
         String links = renderFareDataDraftOsiLinks("draft-one", List.of(new AdminFareDataDraftOsiLink(
-                "osi <one>", "A&1", "B<2", true, 900, 2, true, List.of("Q<3"), false
+                "osi <one>", "A&1", "B<2", true, 900, 2, true, List.of("Q<3"), false, "first<gate>", "second&gate"
         )));
         String html = new HtmlTemplateRenderer().renderWithTrustedHtml(
                 "admin-fare-data-draft-osi-links.html",
@@ -1151,6 +1151,7 @@ final class WebTicketingServletAdminRenderingTest {
                         Map.entry("csrf", "csrf-token"), Map.entry("message", ""),
                         Map.entry("draftUrlPart", "draft-one"), Map.entry("displayName", "Draft <one>"),
                         Map.entry("originalOsiId", "old <osi>"), Map.entry("osiId", "new <osi>"),
+                        Map.entry("fromDeviceId", "form<gate>"), Map.entry("toDeviceId", "other&gate"),
                         Map.entry("windowSeconds", "bad <window>"), Map.entry("weight", "-1"),
                         Map.entry("demonstratesStationIds", "Q <three>"),
                         Map.entry("directionalChecked", "checked"),
@@ -1166,6 +1167,9 @@ final class WebTicketingServletAdminRenderingTest {
         );
 
         assertTrue(html.contains("value=\"new &lt;osi&gt;\""));
+        assertTrue(html.contains("value=\"form&lt;gate&gt;\""));
+        assertTrue(html.contains("value=\"other&amp;gate\""));
+        assertTrue(html.contains("first&lt;gate&gt; to second&amp;gate"));
         assertTrue(html.contains("value=\"bad &lt;window&gt;\""));
         assertTrue(html.contains("name=\"directional\" checked"));
         assertTrue(html.contains("<p>OSI defect</p>"));

@@ -81,7 +81,7 @@ Use these editors in dependency order when building new network data:
 | **Station groups** | Group id, purpose, and the draft station ids that belong to the group. |
 | **Transport-network nodes** | Node id, selected farewise station, operational kind, and **In service**. A station may have more than one operational node. |
 | **Service, transfer and pink-reader links** | The three link forms described below. |
-| **Out-of-station interchanges** | OSI id, selected from/to stations, window seconds, graph weight, demonstrated station ids, directionality, route-demonstration eligibility, and **In service**. |
+| **Out-of-station interchanges** | OSI id, selected from/to stations, two distinct validation device ids for a link within one station, window seconds, graph weight, demonstrated station ids, directionality, route-demonstration eligibility, and **In service**. |
 
 A **service edge** joins selected nodes and records its edge id, service group,
 zones traversed, optional zone sequence, non-negative graph weight, tariff

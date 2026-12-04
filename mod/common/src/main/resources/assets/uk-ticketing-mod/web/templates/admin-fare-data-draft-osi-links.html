@@ -32,6 +32,13 @@
             <label for="osi-link-to-station-id">To station</label>
             <select id="osi-link-to-station-id" name="toStationId" required {{toStationIdAttributes}}>{{toStationOptions}}</select>
             {{toStationIdError}}
+            <p id="osi-link-gateline-help">For a link within one station, enter two distinct validation device ids.</p>
+            <label for="osi-link-from-device-id">From gateline device id</label>
+            <input id="osi-link-from-device-id" name="fromDeviceId" value="{{fromDeviceId}}" aria-describedby="osi-link-gateline-help" {{fromDeviceIdAttributes}}>
+            {{fromDeviceIdError}}
+            <label for="osi-link-to-device-id">To gateline device id</label>
+            <input id="osi-link-to-device-id" name="toDeviceId" value="{{toDeviceId}}" aria-describedby="osi-link-gateline-help" {{toDeviceIdAttributes}}>
+            {{toDeviceIdError}}
             <label for="osi-link-window-seconds">Window in seconds</label>
             <input id="osi-link-window-seconds" type="number" min="0" name="windowSeconds" value="{{windowSeconds}}" required {{windowSecondsAttributes}}>
             {{windowSecondsError}}

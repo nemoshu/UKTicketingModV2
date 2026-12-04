@@ -729,7 +729,7 @@ public final class FareDataIndex {
                 continue;
             }
             result.computeIfAbsent(link.fromStation(), unused -> new ArrayList<>()).add(link);
-            if (!link.directional()) {
+            if (!link.directional() && !link.fromStation().equals(link.toStation())) {
                 result.computeIfAbsent(link.toStation(), unused -> new ArrayList<>()).add(link);
             }
         }

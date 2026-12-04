@@ -1,6 +1,7 @@
 package uk.co.nemoshu.uk_ticketing_mod.core.fares;
 
 import uk.co.nemoshu.uk_ticketing_mod.core.common.CapIdentity;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.DeviceId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.DiscountEntitlement;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.FareScaleId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.Money;
@@ -16,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 record StationGroupId(String value) {
@@ -143,7 +145,9 @@ record OsiLink(
         int weight,
         boolean routeDemonstrationEligible,
         Set<StationId> demonstratesStations,
-        boolean inService
+        boolean inService,
+        Optional<DeviceId> fromDeviceId,
+        Optional<DeviceId> toDeviceId
 ) {
     OsiLink {
         ModelValidation.requireId(id, "OSI link id");
@@ -152,6 +156,12 @@ record OsiLink(
         }
         if (windowSeconds < 0 || weight < 0) {
             throw new SnapshotValidationException("OSI windows and weights must not be negative");
+        }
+        if (fromDeviceId.isPresent() != toDeviceId.isPresent()) {
+            throw new SnapshotValidationException("OSI gateline ids must be supplied as a pair");
+        }
+        if (fromDeviceId.isPresent() && (!fromStation.equals(toStation) || fromDeviceId.equals(toDeviceId))) {
+            throw new SnapshotValidationException("OSI gateline ids must identify two distinct gatelines at one station");
         }
         demonstratesStations = demonstratesStations == null ? Set.of() : Set.copyOf(demonstratesStations);
     }
