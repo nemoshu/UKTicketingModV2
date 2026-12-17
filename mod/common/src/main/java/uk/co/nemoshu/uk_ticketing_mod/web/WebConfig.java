@@ -19,8 +19,9 @@ public record WebConfig(
         if (port <= 0 || port > 65_535) {
             throw new IllegalArgumentException("web port must be between 1 and 65535");
         }
-        if (basePath == null || basePath.isBlank() || !basePath.startsWith("/")) {
-            throw new IllegalArgumentException("web base path must start with /");
+        // Only the root is supported: the pages link to absolute routes, so any other base path breaks them.
+        if (!"/".equals(basePath)) {
+            throw new IllegalArgumentException("web base path must be /");
         }
     }
 

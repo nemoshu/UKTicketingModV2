@@ -303,6 +303,7 @@ common:uk.co.nemoshu.uk_ticketing_mod.testing.RoundCTimeFixtureTest#supersedingS
 common:uk.co.nemoshu.uk_ticketing_mod.web.ManualPayloadFreshnessTest#packagedManualMatchesCanonicalManifest()
 common:uk.co.nemoshu.uk_ticketing_mod.web.WebConfigRepositoryTest#missingConfigUsesDefaults()
 common:uk.co.nemoshu.uk_ticketing_mod.web.WebConfigRepositoryTest#readsConfiguredDisabledServer()
+common:uk.co.nemoshu.uk_ticketing_mod.web.WebConfigRepositoryTest#refusesBasePathOtherThanRoot()
 common:uk.co.nemoshu.uk_ticketing_mod.web.WebConfigRepositoryTest#refusesFractionalOrTextPort()
 common:uk.co.nemoshu.uk_ticketing_mod.web.WebConfigRepositoryTest#refusesMissingEnabledRatherThanDisablingTheServer()
 common:uk.co.nemoshu.uk_ticketing_mod.web.WebConfigRepositoryTest#refusesMissingHostPortOrBasePath()
