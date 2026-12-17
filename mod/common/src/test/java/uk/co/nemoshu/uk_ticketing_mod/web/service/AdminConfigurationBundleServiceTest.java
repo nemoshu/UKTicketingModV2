@@ -148,6 +148,35 @@ final class AdminConfigurationBundleServiceTest {
     }
 
     @Test
+    void rejectsConfirmationAtAndAfterExpiryWithoutChangingConfiguration() {
+        Instant expiresAt = NOW.plus(Duration.ofMinutes(15));
+
+        assertConfirmationAt(expiresAt.minusNanos(1), true, List.of());
+        assertConfirmationAt(expiresAt, false, List.of("stale"));
+        assertConfirmationAt(expiresAt.plusNanos(1), false, List.of("stale"));
+    }
+
+    private void assertConfirmationAt(Instant confirmationTime, boolean accepted, List<String> expectedProducts) {
+        Fixture fixture = fixture("deadline-" + confirmationTime.getNano());
+        fixture.travelcardProductRepository().upsert(new TravelcardProductConfiguration(
+                "stale", "Stale", ZoneSet.fromNumbers(1, 2), Money.ofPence(100), 7, true
+        ));
+        UUID adminId = UUID.fromString("00000000-0000-0000-0000-000000000071");
+        String bundle = """
+                {"schemaVersion": 1, "travelcardProducts": []}
+                """;
+
+        var preview = fixture.bundleService().previewImport(bundle, adminId, NOW);
+        assertTrue(preview.accepted(), () -> messages(preview.messages()));
+        var result = fixture.bundleService().applyImport(preview.value().orElseThrow().token(), adminId, confirmationTime);
+
+        assertEquals(accepted, result.accepted(), confirmationTime.toString());
+        assertEquals(expectedProducts,
+                fixture.travelcardProductRepository().allProducts().stream().map(TravelcardProductConfiguration::id).toList(),
+                confirmationTime.toString());
+    }
+
+    @Test
     void shortNamesSurviveExportImportAndInvalidImportDoesNotReplaceTarget() {
         Fixture source = fixture("short-source");
         var admin = source.accountManagementService().createAdminAccount("root", "secretPassword123", NOW);

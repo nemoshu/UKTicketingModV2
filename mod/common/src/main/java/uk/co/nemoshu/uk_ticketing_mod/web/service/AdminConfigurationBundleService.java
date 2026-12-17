@@ -127,7 +127,8 @@ public final class AdminConfigurationBundleService {
             UUID currentAdminId,
             Instant now
     ) {
-        cleanupExpired(now);
+        Instant current = now == null ? Instant.now() : now;
+        cleanupExpired(current);
         if (token == null || token.isBlank()) {
             return AdminSubmissionResult.rejected(
                     List.of(AdminValidationMessage.error("token", "Configuration import confirmation token is missing.")),
@@ -135,7 +136,7 @@ public final class AdminConfigurationBundleService {
             );
         }
         PendingImport pending = pendingImports.remove(token.trim());
-        if (pending == null || pending.expiresAt().isBefore(now == null ? Instant.now() : now)) {
+        if (pending == null || pending.hasExpiredAt(current)) {
             return AdminSubmissionResult.rejected(
                     List.of(AdminValidationMessage.error("token", "Configuration import confirmation has expired. Preview the bundle again.")),
                     null
@@ -329,7 +330,7 @@ public final class AdminConfigurationBundleService {
 
     private void cleanupExpired(Instant now) {
         Instant current = now == null ? Instant.now() : now;
-        pendingImports.entrySet().removeIf(entry -> entry.getValue().expiresAt().isBefore(current));
+        pendingImports.entrySet().removeIf(entry -> entry.getValue().hasExpiredAt(current));
     }
 
     private record PendingImport(
@@ -340,6 +341,10 @@ public final class AdminConfigurationBundleService {
     ) {
         private PendingImport {
             changes = List.copyOf(changes);
+        }
+
+        private boolean hasExpiredAt(Instant current) {
+            return !current.isBefore(expiresAt);
         }
     }
 }
