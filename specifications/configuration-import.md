@@ -10,7 +10,7 @@ This specification covers the Admin Back-office import workflow. The Admin Back-
 
 (1) This edition applies to the administrator’s entry, validation, preview, confirmation, application and recovery workflows for configuration import.
 
-(2) The permitted choices under section 3(2) of the Technical Specifications Act are the rendering library, the use of client-side enhancement and the internal service structure. Section 3(2) of this edition also permits the pending-preview store to discard previews on restart.
+(2) The permitted choices under section 3(2) of the Technical Specifications Act are the rendering library, the use of client-side enhancement, the internal service structure and the choices identified in sections 2(4) and 3(2) of this edition.
 
 ## Section 2 - Entry and validation
 
@@ -28,7 +28,7 @@ This specification covers the Admin Back-office import workflow. The Admin Back-
 
   (b) The embedded server must set the form content limit to 8 MiB. This limit applies to every form served by the embedded server.
 
-> **Consumer:** The configuration import servlet checks the encoded form and document field against the 4 MiB application limit. `WebTicketingServer.start()` sets the embedded server’s form limit using `MAX_FORM_CONTENT_SIZE_BYTES` (8 MiB).
+> **Consumer:** The configuration import servlet checks the encoded form and document field against the 4 MiB application limit. `WebTicketingServer.configureFormHandling()` sets the embedded server’s form limit using `MAX_FORM_CONTENT_SIZE_BYTES` (8 MiB).
 
 > **Permitted choice:** The embedded server’s response to form content over 8 MiB.
 
@@ -38,7 +38,7 @@ This specification covers the Admin Back-office import workflow. The Admin Back-
 
 (1) Preview must leave effective and stored configuration unchanged. For each included section it must show that the section will replace the current section, list the additions, replacements and removals, and give the resulting count.
 
-(2) The server must bind each pending preview to the administrator account that created it. The preview must expire 15 minutes after creation and must apply its document at most once. Rejection of an unusable token must leave configuration unchanged and direct the administrator to a fresh preview.
+(2) The server must bind each pending preview to the administrator account that created it. The preview must expire 15 minutes after creation and must apply its document at most once. Rejection of an unusable token must leave configuration unchanged.
 
 > **Consumer:** The configuration bundle service assigns and checks the 15-minute preview lifetime.
 
