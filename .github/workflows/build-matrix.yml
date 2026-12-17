@@ -104,10 +104,13 @@ jobs:
         run: python3 ci/check_targets.py .
       - id: targets
         name: List implemented targets
+        # Each value is assigned before it is written: a failed read then fails the step (bash -e), where an
+        # `echo "x=$(...)"` would write an empty value and succeed.
         run: |
-          echo "targets=$(python3 -c 'import json; print(json.dumps([t["project"] for t in json.load(open("ci/targets.json"))["implemented"]]))')" >> "$GITHUB_OUTPUT"
-          echo "host_java=$(python3 -c 'import json; print(json.load(open("ci/targets.json"))["gradle_host_java"])')" >> "$GITHUB_OUTPUT"
-          echo "runtime_probe_boot=$(python3 -c 'import json; print(json.load(open("ci/targets.json"))["runtime_probe_boot"])')" >> "$GITHUB_OUTPUT"
+          targets="$(python3 -c 'import json; print(json.dumps([t["project"] for t in json.load(open("ci/targets.json"))["implemented"]]))')"
+          host_java="$(python3 -c 'import json; print(json.load(open("ci/targets.json"))["gradle_host_java"])')"
+          runtime_probe_boot="$(python3 -c 'import json; print(json.load(open("ci/targets.json"))["runtime_probe_boot"])')"
+          printf 'targets=%s\nhost_java=%s\nruntime_probe_boot=%s\n' "$targets" "$host_java" "$runtime_probe_boot" >> "$GITHUB_OUTPUT"
 
   common:
     # A push whose tree already passed the full matrix at its pull request head runs only the contract job.
@@ -152,10 +155,11 @@ jobs:
         name: Read target Java version and installed-runtime gate
         run: |
           read_target() { python3 -c 'import json,sys; print(next(t[sys.argv[2]] for t in json.load(open("ci/targets.json"))["implemented"] if t["project"] == sys.argv[1]))' '${{ matrix.project }}' "$1"; }
-          echo "java=$(read_target java)" >> "$GITHUB_OUTPUT"
-          echo "installed_runtime=$(read_target installed_runtime)" >> "$GITHUB_OUTPUT"
-          echo "package_task=$(read_target package_task)" >> "$GITHUB_OUTPUT"
-          echo "distribution=$(read_target distribution)" >> "$GITHUB_OUTPUT"
+          java="$(read_target java)"
+          installed_runtime="$(read_target installed_runtime)"
+          package_task="$(read_target package_task)"
+          distribution="$(read_target distribution)"
+          printf 'java=%s\ninstalled_runtime=%s\npackage_task=%s\ndistribution=%s\n' "$java" "$installed_runtime" "$package_task" "$distribution" >> "$GITHUB_OUTPUT"
       - id: java17
         name: Shared module toolchain Java 17
         uses: actions/setup-java@v4
