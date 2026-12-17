@@ -2,7 +2,7 @@
 
 ## Explanatory Note
 
-**Area:** area 1 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: version targets, build and CI checks, manual build and synchronisation, and the release workflow. **Edition:** first edition. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `8bc7d2e9859217aa7a06cf2e56a7f624323f3a11`, and the corresponding `implementation` branch.
+**Area:** area 1 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: version targets, build and CI checks, manual build and synchronisation, and the release workflow. **Edition:** first edition. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `bf83896c1454d246ccdecb20c722d044612dccf4`, and the corresponding `implementation` branch.
 
 This specification states how the mod is built, checked and released, and the contracts between the files that do so. It does not specify the behaviour of the mod, which the Act and Orders specify. The contents of the distributed files are area 9. The content of the user manual is area 7.
 
@@ -75,7 +75,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
   (b) `runtime_probe_boot`, being `enabled` or `disabled-pending-review`. Consumer: the gate of the cell under section 4(9)(c)(v).
 
-(4) A target newly listed under `implemented` must be listed with `installed_runtime` set to `disabled-pending-review`. The value may be changed to `enabled` only after the Architecture Secretary has reviewed that target's installed runtime.
+(4) A target newly listed under `implemented` must be listed with `installed_runtime` set to `disabled-pending-review`. The value may be changed to `enabled` only after that target's installed runtime has been reviewed and accepted.
 
 (5) A target listed under `planned` must not have a cell.
 
@@ -159,8 +159,6 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
 (10) A step that reads a value from the targets file must fail where the value cannot be read.
 
-  [Explanatory Note: a permitted departure from this subsection is allowed by Appendix 1.]
-
 (11) Each Java installation used by the build matrix must be the exact build shown —
 
 | Java | Distribution | Version |
@@ -181,7 +179,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
   (c) run `javaToolchains` before its other tasks.
 
-(13) A Gradle invocation in the build matrix must be repeated where, and only where, its log shows each of —
+(13) A Gradle invocation in the build matrix must be repeated where, and only where, it fails and its log shows each of —
 
   (a) a failure to resolve or download a dependency;
 
@@ -353,7 +351,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
   (d) a ticket machine with history.
 
-  [Explanatory Note: these are the release acceptance cases of Plan 019 §3, as the Architecture Secretary amended it on #335 in comment 6975471791. How native sessions are allocated and handed over is secretariat procedure.]
+  [Explanatory Note: these are the release acceptance cases in the alpha exit checklist of Plan 019, section 3. How native sessions are allocated and handed over is secretariat procedure.]
 
 (6) Before the build starts, the release workflow must fail where —
 
@@ -376,6 +374,8 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
   (c) that jar's SHA-256 differs from its accepted candidate; or
 
   (d) `release/<version>/example-bundle-source.json` exists and the file it names differs from its stated size or SHA-256.
+
+  [Explanatory Note: paragraph (c) gives effect to the release condition the Architecture Secretary set on #335 in comment 6975471791: a shipped jar must be the exact jar accepted on an installed client.]
 
 (9) Assembly must write to the release —
 
@@ -403,22 +403,14 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
 ## Appendix 1 - Conformity of existing work
 
-(1) Existing work must conform to each requirement of this specification when the requirement takes effect, except as allowed by subsection (2).
-
-(2) Existing work may depart from section 4(10) until 8 January 2027, as follows —
-
-  (a) **Affected provision and revision:** section 4(10), in `.github/workflows/build-matrix.yml` at `8bc7d2e`, and the same steps on `implementation`. The steps that list the targets and read a target's values write `echo "name=$(python3 …)"`. A failed read leaves an empty value and the step succeeds.
-
-  (b) **Remedy:** the Infrastructure Secretary must assign each value before writing it, so that a failed read fails the step.
-
-  (c) **Evidence of remedy:** a run of each changed step against a targets file from which the value has been removed, showing that the step fails.
+(1) Existing work must conform to each requirement of this specification when the requirement takes effect. No departure is allowed.
 
 ## Appendix 2 - Assessment status
 
-| Provisions | Evidence at `8bc7d2e` |
+| Provisions | Evidence at `bf83896` |
 |---|---|
-| Sections 2, 3, 4(1)–(9), 4(11)–(17), 5, 6 and 7 | **Inspection** of the cited files. **Result of performing the checks:** build matrix run 49653633962 on the head `aaca716` of #16, every job successful. The tree merged as `8bc7d2e` is the same |
-| Section 4(10) | **Departure found**, allowed by Appendix 1 |
+| Sections 2, 3, 4(1)–(9), 4(11)–(17), 5, 6 and 7 | **Inspection** of the cited files. **Result of performing the checks:** build matrix run 50102385015 on the head `cd03070` of #18, every job successful. The tree merged as `bf83896` is the same |
+| Section 4(10) | **Inspection** of `.github/workflows/build-matrix.yml`. **Result of performing the check:** the steps that read the targets file, run as GitHub runs them against a targets file lacking each value in turn, failed in every case (#18). Run 50102385015 shows the intact case |
 | Section 8 | **Inspection** of the cited files. **Result of performing the check:** manual synchronisation run 47325900726 on `3a5ca59`. No file it checks has changed since |
 | Section 9, except the second sentence of subsection (10) | **Inspection** of the cited files. **Result of performing the workflow:** release run 46690098114 for `v0.1.0-alpha.1` at `d97a749`. The release workflow has changed since only by adding the pre-release flag |
 | Section 9(10), second sentence | **Inspection only.** No release has been built since the flag was added. The release for `v0.1.0-alpha.1` was marked as a pre-release after the workflow created it |
@@ -426,15 +418,15 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
 ## Appendix 3 - Source map
 
-Links are pinned to `8bc7d2e9859217aa7a06cf2e56a7f624323f3a11`.
+Links are pinned to `bf83896c1454d246ccdecb20c722d044612dccf4`.
 
 | Provision | Source |
 |---|---|
-| Sections 2 and 3 | [`ci/targets.json`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/ci/targets.json), [`ci/check_targets.py`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/ci/check_targets.py), [`mod/build.gradle`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/mod/build.gradle), [`mod/settings.gradle`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/mod/settings.gradle) |
-| Section 4 | [`.github/workflows/build-matrix.yml`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/.github/workflows/build-matrix.yml), [`ci/already_verified.py`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/ci/already_verified.py), [`ci/gradle_retry.sh`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/ci/gradle_retry.sh), [`ci/test_identities.py`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/ci/test_identities.py) |
-| Section 5 | [`ci/inspect_distribution.py`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/ci/inspect_distribution.py) |
-| Section 6 | [`ci/smoke_server.py`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/ci/smoke_server.py) |
-| Section 7 | [`ci/runtime_probe.py`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/ci/runtime_probe.py) |
-| Section 8 | [`user-manual/build_manual.py`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/user-manual/build_manual.py), [`.github/workflows/manual-synchronization.yml`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/.github/workflows/manual-synchronization.yml), [`ci/check_manual.py`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/ci/check_manual.py) |
-| Section 9 | [`.github/workflows/release.yml`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/.github/workflows/release.yml), [`ci/release_prepare.py`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/ci/release_prepare.py) |
-| Section 10 | [`ci/README.md`](https://github.com/nemoshu/UKTicketingModV2/blob/8bc7d2e9859217aa7a06cf2e56a7f624323f3a11/ci/README.md); the developer's ruling on #341 |
+| Sections 2 and 3 | [`ci/targets.json`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/targets.json), [`ci/check_targets.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/check_targets.py), [`mod/build.gradle`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/mod/build.gradle), [`mod/settings.gradle`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/mod/settings.gradle) |
+| Section 4 | [`.github/workflows/build-matrix.yml`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/.github/workflows/build-matrix.yml), [`ci/already_verified.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/already_verified.py), [`ci/gradle_retry.sh`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/gradle_retry.sh), [`ci/test_identities.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/test_identities.py) |
+| Section 5 | [`ci/inspect_distribution.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/inspect_distribution.py) |
+| Section 6 | [`ci/smoke_server.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/smoke_server.py) |
+| Section 7 | [`ci/runtime_probe.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/runtime_probe.py) |
+| Section 8 | [`user-manual/build_manual.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/user-manual/build_manual.py), [`.github/workflows/manual-synchronization.yml`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/.github/workflows/manual-synchronization.yml), [`ci/check_manual.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/check_manual.py) |
+| Section 9 | [`.github/workflows/release.yml`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/.github/workflows/release.yml), [`ci/release_prepare.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/release_prepare.py) |
+| Section 10 | [`ci/README.md`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/README.md); the developer's ruling on #341 |
