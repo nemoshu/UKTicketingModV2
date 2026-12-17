@@ -120,6 +120,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 public final class WebTicketingServlet extends HttpServlet {
+    private static final System.Logger LOGGER = System.getLogger(WebTicketingServlet.class.getName());
     private static final String STATIC_ROOT = "/assets/uk-ticketing-mod/web/static/";
     private static final String MANUAL_ROOT = "/assets/uk-ticketing-mod/web/manual/";
     private static final String BLANK_FARE_DATA_BASE = ":blank-baseline";
@@ -1342,11 +1343,23 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         if ("confirm".equals(param(request, "action"))) {
-            AdminSubmissionResult<AdminConfigurationBundleApplyResult> result = services.adminConfigurationBundleService().applyImport(
-                    param(request, "token"),
-                    context.get().account().adminId(),
-                    Instant.now()
-            );
+            AdminSubmissionResult<AdminConfigurationBundleApplyResult> result;
+            try {
+                result = services.adminConfigurationBundleService().applyImport(
+                        param(request, "token"),
+                        context.get().account().adminId(),
+                        Instant.now()
+                );
+            } catch (IllegalStateException | SnapshotValidationException failure) {
+                if (!(failure.getCause() instanceof IOException)) {
+                    throw failure;
+                }
+                LOGGER.log(System.Logger.Level.WARNING, "Storage failure during configuration import", failure);
+                response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+                render(response, "admin-configuration-import-interrupted.html",
+                        Map.of("contextPath", request.getContextPath()));
+                return;
+            }
             if (!result.accepted()) {
                 response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 adminConfigurationImport(request, response, "", result.messages(), result.preservedFormValues());
