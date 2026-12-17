@@ -9,7 +9,7 @@ import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceMod
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.BusRouteConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ValidationDeviceConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.WorldTicketingDirectory;
-import uk.co.nemoshu.uk_ticketing_mod.testing.FareDataFixtures;
+import uk.co.nemoshu.uk_ticketing_mod.testing.ExampleFareDataFixtures;
 import uk.co.nemoshu.uk_ticketing_mod.testing.FirmwareFixtures;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraft;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.PrincipalType;
@@ -17,6 +17,7 @@ import uk.co.nemoshu.uk_ticketing_mod.web.auth.WebAdminAccount;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.WebSession;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.WebSessionService;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.WebTicketingServices;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import jakarta.servlet.http.Cookie;
@@ -268,14 +269,13 @@ final class WebTicketingServletConsequentialConfirmationTest {
     @Test
     void interruptedImportExplainsPartialApplicationAndRequiresFreshPreview() throws Exception {
         var world = new WorldTicketingDirectory(directory);
-        var snapshot = world.fareDataDirectory().resolve("snapshots/2026-01-01.json");
+        var snapshot = world.fareDataDirectory().resolve("snapshots/v1-migrated-example.json");
         var travelcards = world.travelcardProductsFile();
         var previousTravelcards = travelcards.resolveSibling("travelcard-products-before.json");
-        String bundle = """
-                {"schemaVersion":1,"fareDataSnapshots":[%s],"travelcardProducts":[]}
-                """.formatted(FareDataFixtures.BASE_SNAPSHOT);
+        JsonObject bundle = JsonParser.parseString(ExampleFareDataFixtures.bundleJson()).getAsJsonObject();
+        bundle.add("travelcardProducts", new JsonArray());
         String path = "/admin/configuration/import";
-        var confirmation = previewConfigurationImport(path, bundle);
+        var confirmation = previewConfigurationImport(path, bundle.toString());
         assertFalse(Files.exists(snapshot));
         Files.move(travelcards, previousTravelcards);
         Files.createDirectory(travelcards);
@@ -297,7 +297,7 @@ final class WebTicketingServletConsequentialConfirmationTest {
         CapturedResponse replayed = post(path, confirmation);
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, replayed.status);
         assertTrue(replayed.body().contains("Preview the bundle again."));
-        CapturedResponse recovered = post(path, previewConfigurationImport(path, bundle));
+        CapturedResponse recovered = post(path, previewConfigurationImport(path, bundle.toString()));
         assertEquals(HttpServletResponse.SC_OK, recovered.status);
         assertTrue(recovered.body().contains("Configuration import applied."));
         assertTrue(Files.isRegularFile(travelcards));
