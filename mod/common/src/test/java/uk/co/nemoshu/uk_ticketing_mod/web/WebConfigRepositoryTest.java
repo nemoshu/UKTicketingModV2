@@ -33,7 +33,7 @@ final class WebConfigRepositoryTest {
                   "enabled": false,
                   "host": "127.0.0.1",
                   "port": 8766,
-                  "basePath": "/tickets"
+                  "basePath": "/"
                 }
                 """);
 
@@ -41,7 +41,7 @@ final class WebConfigRepositoryTest {
 
         assertFalse(config.enabled());
         assertEquals(8766, config.port());
-        assertEquals("/tickets", config.basePath());
+        assertEquals("/", config.basePath());
     }
 
     @Test
@@ -79,6 +79,16 @@ final class WebConfigRepositoryTest {
         assertRefused("""
                 {"schemaVersion": 1, "enabled": true, "host": "127.0.0.1", "port": "8765", "basePath": "/"}
                 """, "web config field port must be a whole number");
+    }
+
+    @Test
+    void refusesBasePathOtherThanRoot() throws Exception {
+        assertRefused("""
+                {"schemaVersion": 1, "enabled": true, "host": "127.0.0.1", "port": 8765, "basePath": "/tickets"}
+                """, "web config field basePath must be /");
+        assertRefused("""
+                {"schemaVersion": 1, "enabled": true, "host": "127.0.0.1", "port": 8765, "basePath": "/tickets/"}
+                """, "web config field basePath must be /");
     }
 
     @Test

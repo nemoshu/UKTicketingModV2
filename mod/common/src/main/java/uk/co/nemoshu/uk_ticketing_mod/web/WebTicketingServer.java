@@ -29,7 +29,7 @@ public final class WebTicketingServer {
         }
         server = new Server(new InetSocketAddress(config.host(), config.port()));
         ServletContextHandler context = new ServletContextHandler(ServletContextHandler.NO_SESSIONS);
-        context.setContextPath(normalisedBasePath(config.basePath()));
+        context.setContextPath("/");
         configureFormHandling(context);
         context.addServlet(new ServletHolder(new WebTicketingServlet(services)), "/*");
         server.setHandler(context);
@@ -52,13 +52,6 @@ public final class WebTicketingServer {
 
     static void configureFormHandling(ServletContextHandler context) {
         context.setMaxFormContentSize(MAX_FORM_CONTENT_SIZE_BYTES);
-    }
-
-    private static String normalisedBasePath(String basePath) {
-        if (basePath == null || basePath.isBlank() || "/".equals(basePath)) {
-            return "/";
-        }
-        return basePath.endsWith("/") ? basePath.substring(0, basePath.length() - 1) : basePath;
     }
 
     public record StartResult(boolean started, WebConfig config) {

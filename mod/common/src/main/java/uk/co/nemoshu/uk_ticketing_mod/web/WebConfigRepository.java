@@ -42,6 +42,9 @@ public final class WebConfigRepository {
             requireString(root, "host");
             requireInteger(root, "port");
             requireString(root, "basePath");
+            if (!"/".equals(root.get("basePath").getAsString())) {
+                throw new IllegalStateException("web config field basePath must be /");
+            }
             return gson.fromJson(root, WebConfig.class);
         } catch (IOException exception) {
             throw new IllegalStateException("failed to read web config", exception);
