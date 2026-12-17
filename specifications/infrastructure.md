@@ -169,7 +169,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
   Consumer: the `env` block of `.github/workflows/build-matrix.yml`.
 
-  [Explanatory Note: the accepted candidates for the alpha were compiled with these builds. A floating version changes the compiled classes, and so the hash of the jar, which the release workflow must match under section 9(8)(f).]
+  [Explanatory Note: the accepted candidates for the alpha were compiled with these builds. A floating version changes the compiled classes, and so the hash of the jar, which the release workflow must match under section 9(8)(c).]
 
 (12) Each Gradle invocation in the build matrix must —
 
