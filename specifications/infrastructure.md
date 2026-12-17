@@ -235,7 +235,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
   (a) the mod loads and the nested `common` jar resolves;
 
-  (b) the web server listens on `127.0.0.1:8765`, and every listener of the server is a loopback address;
+  (b) with no web configuration file in the world, the web server listens on `127.0.0.1:8765`, and every listener of the server is a loopback address;
 
   (c) `/` and `/admin/login` return 200;
 
@@ -244,6 +244,8 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
   (e) every expected block, item and block-entity type is registered, and each game rule reports its default; and
 
   (f) a configured validator, a machine block and a web administrator can be created, and the server saves, stops and exits with status 0.
+
+  [Explanatory Note: paragraph (b) is the check of the default web configuration on a fresh install, from the alpha exit checklist of Plan 019, section 3. The Architecture Secretary accepted the smoke's first boot as that check on #335 in comment 6896527436.]
 
 (4) On a second boot of the same world the smoke must verify that —
 
