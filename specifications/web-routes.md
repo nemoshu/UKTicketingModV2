@@ -1,0 +1,237 @@
+# Web Routes Specification (UK Ticketing Mod)
+
+## Explanatory Note
+
+**Area:** area 2 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: local server configuration, address and route map. **Edition:** first edition. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `00820785dbe66f9e966181a92e9c99e99b8fbf3e`.
+
+This specification states where the web server listens, how its configuration file is read, and which routes it serves with which methods. It does not specify what a page shows or does: the Fare Finder, Back-office, Admin Back-office and Audience and Interaction Standards Orders specify that, with the configuration import specification (area 3) for the import workflow. Access to a route (sign-in, session and request checks) is governed by those Orders and is not specified here. The location of the world's ticketing directory and the stored formats are area 4. The content of the user manual is area 7.
+
+Text in square brackets marked "Explanatory Note" explains and does not bind. A line beginning "Consumer:" names the code or check that uses or enforces the value before it, as section 3(4) of the Technical Specifications Act requires.
+
+## Section 1 - Interpretation and application
+
+(1) In this specification —
+
+  "**route**" means the path of a request, from the leading `/`;
+
+  "**segment**", written `{name}` in a route, means one non-empty part of the path between two `/` characters, or after the last, that still contains no `/` and is not blank after percent-decoding. The decoded value is the identifier named;
+
+  "**web configuration file**" means `web/config.json` in the world's ticketing directory. Consumer: `WorldTicketingDirectory.webConfigFile()`.
+
+(2) This specification applies to every target listed under `implemented` in `ci/targets.json`. The web server is in the shared module `common`; the start and stop of the server are in each target's `MinecraftWebServerLifecycle`.
+
+## Section 2 - Web server configuration
+
+(1) The web configuration file must be a JSON object with these fields —
+
+| Field | JSON type | Permitted values |
+|---|---|---|
+| `schemaVersion` | number, whole | `1` |
+| `enabled` | `true` or `false` | either |
+| `host` | string | not blank |
+| `port` | number, whole | 1 to 65535 |
+| `basePath` | string | `/` |
+
+  Consumers: `WebConfigRepository.load()`; the `WebConfig` constructor.
+
+(2) Any other field in the file must be ignored.
+
+(3) Where the web configuration file does not exist, the configuration must be `schemaVersion` 1, `enabled` true, `host` `127.0.0.1`, `port` 8765 and `basePath` `/`. Consumers: `WebConfig.defaults()`; the installed server smoke under section 6(3)(b) of the Infrastructure Specification.
+
+  [Explanatory Note: the default binds the server to loopback only, so the pages are reachable only from the machine running the game server. Exposing them on another address is a choice for the server's operator, made in the web configuration file. The release notes state the default address.]
+
+(4) Where the web configuration file exists but does not meet subsection (1), including where a field is missing or of another JSON type, it must be refused. The refusal must name the field. Consumer: `WebConfigRepository.load()`.
+
+(5) The configuration must be read when the game server has started. A change to the file takes effect at the next start. Consumer: the `SERVER_STARTED` handler of `MinecraftWebServerLifecycle`.
+
+(6) Where the configuration is refused, or the web server cannot listen on `host` and `port`, the web server must not start, the game server must continue, and the log must record that the web server did not start, with the reason. Consumer: `MinecraftWebServerLifecycle`.
+
+(7) Where `enabled` is false, the web server must not start, and the log must record that it is disabled by configuration.
+
+(8) Where `enabled` is true, the web server must listen on `host` and `port`, and on no other address or port, and serve the routes of section 3 from the root path. Consumer: `WebTicketingServer.start()`.
+
+  [Explanatory Note: `basePath` is kept in the file so that a later edition can allow serving the pages below another path. The pages link to absolute routes, so no other value works at present.]
+
+(9) The web server must stop when the game server stops. Consumer: the `SERVER_STOPPING` handler of `MinecraftWebServerLifecycle`.
+
+(10) Data stored by `v0.1.0-alpha.1` (section 3(5) of the Technical Specifications Act): the mod does not write the web configuration file. A file that meets subsection (1) can be used unchanged. A file that `v0.1.0-alpha.1` read but that does not meet subsection (1) is refused under subsection (4) and must be corrected by the server's operator. No migration is provided.
+
+  [Explanatory Note: `v0.1.0-alpha.1` read a missing or non-boolean `enabled` as false and silently left the server off, read a quoted `port` as a number, and truncated a fractional `port`; #22 replaced those readings with refusal. It also accepted any `basePath` beginning with `/`, but with any value other than `/` every page after the first linked outside it, so no such file gave a working site; #23 refuses it.]
+
+## Section 3 - Route map
+
+(1) The web server must serve each route in subsections (2) to (11) for the methods shown, and no other route. A route in the tables is exact unless it contains a segment.
+
+(2) Public routes —
+
+| Route | GET | POST |
+|---|---|---|
+| `/` | yes | |
+| `/fare-finder` | yes | |
+| `/fare-finder/single` | yes | |
+| `/fare-finder/caps` | yes | |
+| `/fare-finder/travelcards` | yes | |
+
+(3) Manual and static resources —
+
+| Route | GET | POST |
+|---|---|---|
+| `/manual` | redirect to `/manual/` | |
+| `/manual/` | yes | |
+| `/manual/style.css` | yes | |
+| `/manual/manual.js` | yes | |
+| `/static/{name}` | yes | |
+
+  (a) `/manual/`, `/manual/style.css` and `/manual/manual.js` must return `index.html`, `style.css` and `manual.js` from the packaged resource root `/assets/uk-ticketing-mod/web/manual/`. No other file under that root may be served. Consumer: `MANUAL_ROOT` in `WebTicketingServlet`.
+
+  (b) `/static/{name}` must return the file `{name}` from the packaged resource root `/assets/uk-ticketing-mod/web/static/`, where `{name}` consists only of letters, digits, `_`, `.` and `-`. A name ending `.css` must be served as `text/css; charset=UTF-8`, one ending `.js` as `application/javascript; charset=UTF-8`, and any other as `application/octet-stream`. Consumer: `STATIC_ROOT` and `staticResource` in `WebTicketingServlet`.
+
+(4) Customer routes —
+
+| Route | GET | POST |
+|---|---|---|
+| `/customer` | yes | |
+| `/customer/login` | yes | yes |
+| `/customer/register` | yes | yes |
+| `/customer/logout` | | yes |
+| `/customer/cards` | yes | |
+| `/customer/cards/associate` | | yes |
+| `/customer/cards/{card}` | yes | |
+| `/customer/cards/{card}/history` | yes | |
+| `/customer/cards/{card}/top-up` | yes | yes |
+| `/customer/cards/{card}/travelcards` | yes | yes |
+
+(5) Administrator sign-in, home and accounts —
+
+| Route | GET | POST |
+|---|---|---|
+| `/admin` | yes | |
+| `/admin/login` | yes | yes |
+| `/admin/logout` | | yes |
+| `/admin/accounts` | yes | yes |
+| `/admin/accounts/new` | yes | |
+| `/admin/accounts/{account}` | yes | |
+| `/admin/accounts/{account}/credentials` | | yes |
+| `/admin/accounts/{account}/disable` | yes | yes |
+| `/admin/accounts/{account}/enable` | yes | yes |
+
+(6) Administrator catalogues. For each `{catalogue}` of `travelcards`, `concessions`, `bus-routes`, `tram-stops` and `devices` —
+
+| Route | GET | POST |
+|---|---|---|
+| `/admin/{catalogue}` | yes | yes |
+| `/admin/{catalogue}/{item}/delete` | yes | yes |
+
+(7) Administrator cards and customers —
+
+| Route | GET | POST |
+|---|---|---|
+| `/admin/cards` | yes | |
+| `/admin/cards/{card}` | yes | |
+| `/admin/cards/{card}/history` | yes | |
+| `/admin/cards/{card}/disable` | yes | yes |
+| `/admin/cards/{card}/refund` | | yes |
+| `/admin/cards/{card}/concession` | | yes |
+| `/admin/customers` | yes | |
+
+(8) Administrator configuration and gateline linkages —
+
+| Route | GET | POST |
+|---|---|---|
+| `/admin/configuration/export` | yes | yes |
+| `/admin/configuration/export.json` | redirect to `/admin/configuration/export` | |
+| `/admin/configuration/import` | yes | yes |
+| `/admin/gateline-linkages` | yes | yes |
+| `/admin/gateline-linkages/settings` | | yes |
+| `/admin/gateline-linkages/{linkage}` | | yes |
+| `/admin/gateline-linkages/{linkage}/edit` | yes | |
+| `/admin/gateline-linkages/{linkage}/delete` | yes | yes |
+
+  [Explanatory Note: the configuration import specification (area 3) gives the meaning of each request to `/admin/configuration/import`.]
+
+(9) Fare data —
+
+| Route | GET | POST |
+|---|---|---|
+| `/admin/fare-data` | yes | |
+| `/admin/fare-data/drafts` | | yes |
+| `/admin/fare-data/drafts/{draft}` | yes | |
+| `/admin/fare-data/drafts/{draft}/publish` | | yes |
+| `/admin/fare-data/drafts/{draft}/preview` | yes | |
+| `/admin/fare-data/drafts/{draft}/mjt-policy` | yes | yes |
+| `/admin/fare-data/drafts/{draft}/route-generation-policy` | yes | yes |
+| `/admin/fare-data/drafts/{draft}/surface-fares/policy` | | yes |
+| `/admin/fare-data/snapshots/{snapshot}/withdraw` | yes | yes |
+| `/admin/fare-data/{snapshot}/route-catalogue.json` | yes | |
+
+(10) Fare data draft collections. For each `{collection}` in the table, the routes `/admin/fare-data/drafts/{draft}/{collection}` (the collection), `…/{collection}/{item}` (an item) and `…/{collection}/{item}/delete` (deletion) must be served for the methods marked —
+
+| `{collection}` | Collection GET | Collection POST | Item GET | Deletion GET | Deletion POST |
+|---|---|---|---|---|---|
+| `stations` | yes | yes | yes | yes | yes |
+| `station-groups` | yes | yes | yes | yes | yes |
+| `network-nodes` | yes | yes | yes | yes | yes |
+| `network-links` | yes | yes | | | |
+| `osi-links` | yes | yes | yes | yes | yes |
+| `fare-scales` | yes | yes | yes | yes | yes |
+| `fare-scale-rules` | | yes | yes | yes | yes |
+| `fare-table` | yes | yes | yes | yes | yes |
+| `station-pair-fares` | yes | yes | yes | yes | yes |
+| `route-descriptions` | yes | yes | yes | yes | yes |
+| `route-candidates` | yes | yes | yes | yes | yes |
+| `route-pricing` | yes | yes | yes | yes | yes |
+| `cap-identities` | yes | yes | | | |
+| `cap-levels` | yes | yes | yes | yes | yes |
+| `public-holidays` | yes | yes | | yes | yes |
+| `entry-charges` | yes | yes | yes | yes | yes |
+| `no-entry-exit-charges` | yes | yes | yes | yes | yes |
+| `surface-fares` | yes | yes | yes | yes | yes |
+| `mjt-overrides` | yes | yes | | yes | yes |
+| `mjt-extra-chunks` | yes | yes | | yes | yes |
+
+(11) The route evidence of a route candidate. Where `{g}` and `{r}` are segments that Java's `Integer.parseInt` reads as a whole number of 0 or more, the base `/admin/fare-data/drafts/{draft}/route-candidates/{candidate}/evidence` must be served as follows —
+
+| Route below the base | GET | POST |
+|---|---|---|
+| (the base itself) | yes | |
+| `/groups` | | yes |
+| `/requirements` | | yes |
+| `/groups/{g}` | yes | |
+| `/groups/{g}/delete` | yes | yes |
+| `/groups/{g}/requirements/{r}` | yes | |
+| `/groups/{g}/requirements/{r}/delete` | yes | yes |
+
+(12) A GET or POST request for a route not served under subsections (2) to (11), or for a route whose segment does not meet section 1(1), must change no stored data and must receive 404 Not Found, except as subsection (12A) permits.
+
+(12A) Where such a route begins `/admin/` or `/customer/` and the request has no valid session, whether it receives 404 Not Found or a redirect to `/admin/login` or `/customer/login` respectively is left to the implementer (section 3(2) of the Technical Specifications Act). Either response must change no stored data.
+
+  [Explanatory Note: some families check the session before reading the rest of the route, so an unknown route there is sent to sign in first.]
+
+(13) A redirect must be a 303 See Other whose `Location` is the target route. Consumer: `redirect` in `WebTicketingServlet`.
+
+(14) The response to a method other than GET, HEAD and POST is left to the implementer, provided that it changes no stored data.
+
+  [Explanatory Note: a HEAD request is answered as a GET without a body by the servlet container.]
+
+## Appendix 1 - Conformity of existing work
+
+(1) Existing work must conform to each requirement of this specification when the requirement takes effect. No departure is allowed.
+
+## Appendix 2 - Assessment status
+
+| Provisions | Evidence at `00820785dbe66f9e966181a92e9c99e99b8fbf3e` |
+|---|---|
+| Section 2(1)–(4) and (10) | **Inspection** of `WebConfig` and `WebConfigRepository`. **Result of performing the check:** `WebConfigRepositoryTest`, eight cases, in build matrix run 50110807450 on #23, the tree merged as `0082078`. Each refused and accepted case of the table on #22 was also run directly against Gson 2.10.1 |
+| Section 2(3) | **Result of performing the check:** the installed server smoke, first boot, in the same run, for each target |
+| Section 2(5)–(9) | **Inspection** of `WebTicketingServer` and `MinecraftWebServerLifecycle` in each of the four targets, which are the same in the provisions concerned. The started case is also shown by the smoke's log line `UK Ticketing web server listening at http://127.0.0.1:8765/` |
+| Section 3 | **Inspection** of `doGet`, `doPost` and the path parsers of `WebTicketingServlet`. The tables were compiled from the parsers' literal segments by a script and checked against each dispatch branch. **Result of performing the check:** for `/`, `/admin/login` and the manual routes, the smoke's first boot |
+
+## Appendix 3 - Source map
+
+Links are pinned to `00820785dbe66f9e966181a92e9c99e99b8fbf3e`.
+
+| Provision | Source |
+|---|---|
+| Section 1 | [`WorldTicketingDirectory.java`](https://github.com/nemoshu/UKTicketingModV2/blob/00820785dbe66f9e966181a92e9c99e99b8fbf3e/mod/common/src/main/java/uk/co/nemoshu/uk_ticketing_mod/minecraft/persistence/WorldTicketingDirectory.java) |
+| Section 2 | [`WebConfig.java`](https://github.com/nemoshu/UKTicketingModV2/blob/00820785dbe66f9e966181a92e9c99e99b8fbf3e/mod/common/src/main/java/uk/co/nemoshu/uk_ticketing_mod/web/WebConfig.java), [`WebConfigRepository.java`](https://github.com/nemoshu/UKTicketingModV2/blob/00820785dbe66f9e966181a92e9c99e99b8fbf3e/mod/common/src/main/java/uk/co/nemoshu/uk_ticketing_mod/web/WebConfigRepository.java), [`WebTicketingServer.java`](https://github.com/nemoshu/UKTicketingModV2/blob/00820785dbe66f9e966181a92e9c99e99b8fbf3e/mod/common/src/main/java/uk/co/nemoshu/uk_ticketing_mod/web/WebTicketingServer.java), [`MinecraftWebServerLifecycle.java` (mc-1.20.1)](https://github.com/nemoshu/UKTicketingModV2/blob/00820785dbe66f9e966181a92e9c99e99b8fbf3e/mod/mc-1.20.1/src/main/java/uk/co/nemoshu/uk_ticketing_mod/minecraft/web/MinecraftWebServerLifecycle.java); each other target has the same file under its own `mod/mc-<version>/` |
+| Section 3 | [`WebTicketingServlet.java`](https://github.com/nemoshu/UKTicketingModV2/blob/00820785dbe66f9e966181a92e9c99e99b8fbf3e/mod/common/src/main/java/uk/co/nemoshu/uk_ticketing_mod/web/WebTicketingServlet.java) |
