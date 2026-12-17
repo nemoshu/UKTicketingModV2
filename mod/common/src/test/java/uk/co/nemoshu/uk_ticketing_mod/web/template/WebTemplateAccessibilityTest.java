@@ -28,7 +28,7 @@ final class WebTemplateAccessibilityTest {
             templates = paths.filter(path -> path.toString().endsWith(".html")).toList();
         }
 
-        assertEquals(59, templates.size(), "template inventory changed; review the new page as part of the baseline");
+        assertEquals(60, templates.size(), "template inventory changed; review the new page as part of the baseline");
         for (Path template : templates) {
             String html = Files.readString(template);
             assertTrue(

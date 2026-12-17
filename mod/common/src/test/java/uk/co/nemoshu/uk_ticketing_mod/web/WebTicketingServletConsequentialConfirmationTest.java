@@ -9,6 +9,7 @@ import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceMod
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.BusRouteConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ValidationDeviceConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.WorldTicketingDirectory;
+import uk.co.nemoshu.uk_ticketing_mod.testing.FareDataFixtures;
 import uk.co.nemoshu.uk_ticketing_mod.testing.FirmwareFixtures;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraft;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.PrincipalType;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.Proxy;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashMap;
@@ -261,6 +263,54 @@ final class WebTicketingServletConsequentialConfirmationTest {
         assertTrue(used.body().contains("confirmation has expired"));
         assertFalse(used.body().contains("bus-7"));
         assertFalse(used.body().contains(hash));
+    }
+
+    @Test
+    void interruptedImportExplainsPartialApplicationAndRequiresFreshPreview() throws Exception {
+        var world = new WorldTicketingDirectory(directory);
+        var snapshot = world.fareDataDirectory().resolve("snapshots/2026-01-01.json");
+        var travelcards = world.travelcardProductsFile();
+        var previousTravelcards = travelcards.resolveSibling("travelcard-products-before.json");
+        String bundle = """
+                {"schemaVersion":1,"fareDataSnapshots":[%s],"travelcardProducts":[]}
+                """.formatted(FareDataFixtures.BASE_SNAPSHOT);
+        String path = "/admin/configuration/import";
+        var confirmation = previewConfigurationImport(path, bundle);
+        assertFalse(Files.exists(snapshot));
+        Files.move(travelcards, previousTravelcards);
+        Files.createDirectory(travelcards);
+
+        CapturedResponse interrupted = post(path, confirmation);
+        assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, interrupted.status);
+        assertTrue(interrupted.body().contains("Configuration import interrupted"));
+        assertTrue(interrupted.body().contains("Some sections may already have changed."));
+        assertTrue(interrupted.body().contains("Inspect the affected configuration"));
+        assertTrue(interrupted.body().contains("href=\"/admin/configuration/import\">Start a fresh preview"));
+        assertFalse(interrupted.body().contains("Configuration import applied."));
+        assertFalse(interrupted.body().contains("failed to save Travelcard products"));
+        assertFalse(interrupted.body().contains(confirmation.get("token")));
+        assertTrue(Files.isRegularFile(snapshot));
+        assertTrue(Files.isDirectory(travelcards));
+
+        Files.delete(travelcards);
+        Files.move(previousTravelcards, travelcards);
+        CapturedResponse replayed = post(path, confirmation);
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, replayed.status);
+        assertTrue(replayed.body().contains("Preview the bundle again."));
+        CapturedResponse recovered = post(path, previewConfigurationImport(path, bundle));
+        assertEquals(HttpServletResponse.SC_OK, recovered.status);
+        assertTrue(recovered.body().contains("Configuration import applied."));
+        assertTrue(Files.isRegularFile(travelcards));
+    }
+
+    private Map<String, String> previewConfigurationImport(String path, String bundle) throws Exception {
+        CapturedResponse preview = post(path, Map.of(
+                "_csrf", adminSession.csrfToken(), "action", "preview", "bundleJson", bundle
+        ));
+        assertEquals(HttpServletResponse.SC_OK, preview.status);
+        var token = Pattern.compile("name=\"token\" value=\"([^\"]+)\"").matcher(preview.body());
+        assertTrue(token.find());
+        return Map.of("_csrf", adminSession.csrfToken(), "action", "confirm", "token", token.group(1));
     }
 
     @Test
