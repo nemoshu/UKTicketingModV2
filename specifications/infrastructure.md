@@ -2,7 +2,7 @@
 
 ## Explanatory Note
 
-**Area:** area 1 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: version targets, build and CI checks, manual build and synchronisation, and the release workflow. **Edition:** second edition. It changes section 9(5) and inserts section 9(5A), and takes effect when area 9 transfers. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `bf83896c1454d246ccdecb20c722d044612dccf4`, and the corresponding `implementation` branch.
+**Area:** area 1 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: version targets, build and CI checks, manual build and synchronisation, and the release workflow. **Edition:** second edition. It changes section 9(5) and inserts sections 1(3) and 9(5A). Section 1(3) states when the other two changes take effect. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `bf83896c1454d246ccdecb20c722d044612dccf4`, and the corresponding `implementation` branch.
 
 This specification states how the mod is built, checked and released, and the contracts between the files that do so. It does not specify the behaviour of the mod, which the Act and Orders specify. The contents of the distributed files are area 9. The content of the user manual is area 7.
 
@@ -23,6 +23,8 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
   "**targets file**" means `ci/targets.json`.
 
 (2) This specification applies to every repository of the project. A path in this specification is relative to the root of the repository concerned.
+
+(3) Section 9(5A), and the opening words of section 9(5) so far as they refer to it, take effect when area 9 of the specification programme transfers.
 
 ## Section 2 - Version targets
 
