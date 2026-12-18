@@ -2,7 +2,7 @@
 
 ## Explanatory Note
 
-**Area:** area 1 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: version targets, build and CI checks, manual build and synchronisation, and the release workflow. **Edition:** first edition. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `bf83896c1454d246ccdecb20c722d044612dccf4`, and the corresponding `implementation` branch.
+**Area:** area 1 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: version targets, build and CI checks, manual build and synchronisation, and the release workflow. **Edition:** second edition. It changes section 9(5) and inserts section 9(5A), and takes effect when area 9 transfers. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `bf83896c1454d246ccdecb20c722d044612dccf4`, and the corresponding `implementation` branch.
 
 This specification states how the mod is built, checked and released, and the contracts between the files that do so. It does not specify the behaviour of the mod, which the Act and Orders specify. The contents of the distributed files are area 9. The content of the user manual is area 7.
 
@@ -343,7 +343,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
 (4) `release/<version>/accepted-candidates.json` must map each shipped target to the SHA-256 of its accepted candidate.
 
-(5) A jar is accepted for a target only if it has passed, on an installed client, each of these cases —
+(5) Subject to subsection (5A), a jar is accepted for a target only if it has passed, on an installed client, each of these cases —
 
   (a) tooltip and component synchronisation;
 
@@ -354,6 +354,8 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
   (d) a ticket machine with history.
 
   [Explanatory Note: these are the release acceptance cases in the alpha exit checklist of Plan 019, section 3. How native sessions are allocated and handed over is secretariat procedure.]
+
+(5A) Where it has been decided under section 8(2) of the Packaging and Release Contents Specification that a case need not be run again on a jar, that case counts as passed for the jar.
 
 (6) Before the build starts, the release workflow must fail where —
 
@@ -416,6 +418,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | Section 8 | **Inspection** of the cited files. **Result of performing the check:** manual synchronisation run 47325900726 on `3a5ca59`. No file it checks has changed since |
 | Section 9, except the second sentence of subsection (10) | **Inspection** of the cited files. **Result of performing the workflow:** release run 46690098114 for `v0.1.0-alpha.1` at `d97a749`. The release workflow has changed since only by adding the pre-release flag |
 | Section 9(10), second sentence | **Inspection only.** No release has been built since the flag was added. The release for `v0.1.0-alpha.1` was marked as a pre-release after the workflow created it |
+| Section 9(5A) | No decision has been made under it |
 | Section 10 | **Inspection** of the workflows. No check exists for section 10(1). Review of the pull request enforces it |
 
 ## Appendix 3 - Source map
