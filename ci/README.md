@@ -68,6 +68,8 @@ Each implemented target has `installed_runtime`. The installed smoke and runtime
 
 The inspector checks the final remapped jar:
 
+- the minimum Fabric Loader and Fabric API versions in `fabric.mod.json` are those of the installed checks, read from `launcher_url` and `fabric_api_url` in `targets.json`;
+- the third-party notices, `META-INF/UKTM-THIRD-PARTY.txt` in the outer jar and `META-INF/uktm-third-party/` in the common jar, are exactly the source files, once each and byte for byte;
 - `fabric.mod.json` id, version, `minecraft` and `java` dependencies, and that both entry-point classes are present;
 - the expected nested jars, the common jar included, each exactly once;
 - no class duplicated across the outer and nested jars (`module-info.class` excepted);

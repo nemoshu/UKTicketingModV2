@@ -5,8 +5,9 @@ Usage: inspect_distribution.py REPO_ROOT PROJECT
 
 Checks the exact fabric.mod.json metadata and entry points, that each expected library and the common jar
 are nested exactly once, that no class is duplicated across the outer and nested jars, that common carries
-no game/loader references, that no test-clock, testing, fixture or evidence content is packaged, and that
-the packaged manual matches user-manual/site byte for byte.
+no game/loader references, that no test-clock, testing, fixture or evidence content is packaged, that the
+third-party notices are complete and match their sources, that the minimum loader and Fabric API versions are the
+ones the installed checks use, and that the packaged manual matches user-manual/site byte for byte.
 """
 import hashlib
 import io
@@ -21,6 +22,10 @@ MODULE_INFO = re.compile(r'(^|/)module-info\.class$')
 FORBIDDEN_PATHS = re.compile(r'(round_c_clock|RoundCClock|/testing/|testFixtures|^working/|^evidence/)')
 GAME_REFERENCES = (b'net/minecraft/', b'net/fabricmc/', b'com/mojang/')
 MANUAL_FILES = ('index.html', 'style.css', 'manual.js')
+OUTER_NOTICE = 'META-INF/UKTM-THIRD-PARTY.txt'
+COMMON_NOTICES = 'META-INF/uktm-third-party/'
+LOADER_URL = re.compile(r'/versions/loader/[^/]+/([^/]+)/')
+FABRIC_API_URL = re.compile(r'/fabric-api-([0-9.]+)%2B[^/]*\.jar$')
 
 
 def main(root, project):
@@ -58,11 +63,33 @@ def main(root, project):
         errors.append(f"minecraft dependency is {meta.get('depends', {}).get('minecraft')!r}")
     if meta.get('depends', {}).get('java') != '>=' + target['java']:
         errors.append(f"java dependency is {meta.get('depends', {}).get('java')!r}")
+    for dependency, pattern, url in (('fabricloader', LOADER_URL, target['server']['launcher_url']),
+                                     ('fabric-api', FABRIC_API_URL, target['server']['fabric_api_url'])):
+        tested = pattern.search(url)
+        declared_minimum = meta.get('depends', {}).get(dependency)
+        if tested is None:
+            errors.append(f'no {dependency} version can be read from {url}')
+        elif declared_minimum != '>=' + tested.group(1):
+            errors.append(f"{dependency} dependency is {declared_minimum!r}, expected '>={tested.group(1)}'")
     for side in ('main', 'client'):
         for entry in meta.get('entrypoints', {}).get(side, []):
             if entry.replace('.', '/') + '.class' not in names:
                 errors.append(f'{side} entry point {entry} is not in the outer jar')
     report['entrypoints'] = meta.get('entrypoints')
+
+    def check_third_party(archive, label, folder, expected):
+        """The packaged files under folder must be exactly the expected ones, once each, byte for byte."""
+        packaged = [n for n in archive.namelist() if n.startswith(folder) and not n.endswith('/')]
+        for name in sorted(set(packaged) - set(expected)):
+            errors.append(f'{label}: unexpected third-party notice {name}')
+        for name, source in sorted(expected.items()):
+            if packaged.count(name) != 1:
+                errors.append(f'{label}: third-party notice {name} must occur exactly once')
+            elif archive.read(name) != source.read_bytes():
+                errors.append(f'{label}: third-party notice {name} differs from source')
+
+    check_third_party(outer, 'outer', OUTER_NOTICE,
+                      {OUTER_NOTICE: root / 'mod' / project / 'src/main/resources' / OUTER_NOTICE})
 
     declared = [j['file'].rsplit('/', 1)[-1] for j in meta.get('jars', [])]
     present = [n.rsplit('/', 1)[-1] for n in names if n.startswith('META-INF/jars/') and n.endswith('.jar')]
@@ -94,6 +121,12 @@ def main(root, project):
     else:
         common = nested[common_name]
         check_own_notices(common, 'common')
+        notices = root / 'mod/common/src/main/resources' / COMMON_NOTICES
+        sources = {COMMON_NOTICES + f.relative_to(notices).as_posix(): f for f in notices.rglob('*') if f.is_file()}
+        if not sources:
+            errors.append('common: no third-party notice sources found')
+        check_third_party(common, 'common', COMMON_NOTICES, sources)
+        report['third_party_notices'] = len(sources)
         classes = [n for n in common.namelist() if n.endswith('.class')]
         report['common_classes'] = len(classes)
         for name in common.namelist():
