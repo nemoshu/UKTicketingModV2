@@ -2,6 +2,7 @@
 
 Run after generate_device_textures.py. Minecraft model elements are also the
 source of the server's outline/collision shapes (DeviceModelGeometry).
+Writes every implemented adapter in ci/targets.json.
 """
 
 import json
@@ -9,8 +10,7 @@ import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / "mod/src/main/resources/assets/uk-ticketing-mod"
-MODELS = ASSETS / "models/block"
+ASSETS = MODELS = None  # set for each adapter by main()
 PREFIX = "uk-ticketing-mod:block/"
 
 
@@ -180,6 +180,16 @@ def readers():
     bus.write_text(json.dumps(value, indent=2)+"\n", encoding="ascii")
 
 
+def main():
+    global ASSETS, MODELS
+    targets = json.loads((ROOT / "ci/targets.json").read_text())["implemented"]
+    for target in targets:
+        ASSETS = ROOT / "mod" / target["project"] / "src/main/resources/assets/uk-ticketing-mod"
+        MODELS = ASSETS / "models/block"
+        gates()
+        readers()
+    print(f"Generated device models for {len(targets)} adapters")
+
+
 if __name__ == "__main__":
-    gates()
-    readers()
+    main()
