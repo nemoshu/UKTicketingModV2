@@ -46,15 +46,15 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
 (4) The common jar must be byte-identical in the jars of every target in a release.
 
-(5) The web pages, their styles and the user manual must be in the common jar and not in the outer jar. Consumer: `DistributableWebDependenciesTest`.
+(5) The web pages, their styles and the user manual must be in the common jar and not in the outer jar. Consumers: the distribution inspection, as to the manual, and `DistributableWebDependenciesTest`, as to the home page, the stylesheet and the manual's index page.
 
 (6) Two builds of the same commit with the same tools must give byte-identical jars.
 
 ## Section 3 - Descriptor
 
-(1) `fabric.mod.json` must state as the minimum `fabricloader` version the loader version in the target's `launcher_url` in `ci/targets.json`. Consumer: the distribution inspection.
+(1) `fabric.mod.json` must state as the minimum `fabricloader` version the loader version in the target's `server.launcher_url` in `ci/targets.json`. Consumer: the distribution inspection.
 
-(2) `fabric.mod.json` must state as the minimum `fabric-api` version the version in the target's `fabric_api_url` in `ci/targets.json`, without its Minecraft suffix. Consumer: the distribution inspection.
+(2) `fabric.mod.json` must state as the minimum `fabric-api` version the version in the target's `server.fabric_api_url` in `ci/targets.json`, without its Minecraft suffix. Consumer: the distribution inspection.
 
 (3) A change to either version in `ci/targets.json` must make the matching change to `fabric.mod.json` in the same pull request.
 
@@ -94,25 +94,39 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
 (4) A recording made by someone else may be shipped only where `mod/SOUND_SOURCES.md` states its author, title, source, licence and any edits.
 
-(5) Where a recording of the real device is available on terms that allow it to be shipped, it must be used in preference to a synthetic sound.
+(5) A recording must be used in preference to a synthetic sound where —
+
+  (a) it has been confirmed as suitable for the device and the result that the sound represents; and
+
+  (b) its terms allow it to be shipped.
 
   [Explanatory Note: the developer's direction on #326, to use authentic sounds as far as possible. The barrier sounds and the emergency fare sounds are still synthetic.]
 
-(6) `tools/generate_device_sounds.py` must require an output directory, and must refuse to overwrite a file whose content differs from its own output. Consumer: `tools/test_generate_device_sounds.py`.
+(6) `tools/generate_device_sounds.py` must require an output directory.
+
+(7) That tool must refuse to overwrite a sound file whose content differs from its own output. Consumer: `tools/test_generate_device_sounds.py`.
+
+(8) After a change to that tool, `tools/test_generate_device_sounds.py` must pass before the change is merged.
+
+  [Explanatory Note: no workflow runs this test.]
 
 ## Section 6 - Models and textures
 
-(1) The textures must be the output of `tools/generate_device_textures.py`.
+(1) The textures must have the same pixels as the output of `tools/generate_device_textures.py`.
+
+  [Explanatory Note: the bytes of a PNG file depend on the version of Pillow. Version 11.1.0 reproduces the files on `main` byte for byte.]
 
 (2) Every block model other than `barrier_upper_target` and `ticket_machine` must be the output of `tools/generate_device_models.py`.
 
-(3) Each of those tools must write its output for every target.
+(3) Running `tools/generate_device_models.py` must not change the blockstates `exit_barrier` and `bus_reader`, which that tool also writes.
 
-(4) The textures must not reproduce an operator's logo, the contactless symbol, a Minecraft texture or an external font.
+(4) Each of those tools must write its output for every target.
 
-(5) Where the form of a device changes, the new form must be compared with photographs of the real device before it is accepted.
+(5) The textures must not reproduce an operator's logo, the contactless symbol, a Minecraft texture or an external font.
 
-  [Explanatory Note: the developer's direction on #311. Drawings in a standard do not show the physical form.]
+(6) Where the form of a device changes, the new form must be compared with photographs of the real device before it is accepted.
+
+  [Explanatory Note: the developer's advice on #311. Drawings in a standard do not show the physical form.]
 
 ## Section 7 - Example configuration
 
@@ -122,13 +136,15 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
 (3) The release notes and the manual must not describe the example fares as current official fares.
 
+(4) A release must not be published until its example configuration has been imported successfully into a new world, with the version being released.
+
 ## Section 8 - Release notes and acceptance
 
 (1) `RELEASE-NOTES.md` for a release must state —
 
   (a) for each shipped target, the Minecraft, Java, Fabric Loader and Fabric API versions and the name of the jar;
 
-  (b) that payments are simulated;
+  (b) where payments are simulated, that they are;
 
   (c) which sounds are synthetic;
 
@@ -138,9 +154,25 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
   (f) the other limits known at release.
 
-(2) Where a jar's SHA-256 differs from that of its accepted candidate, the Architecture Secretary must decide, before the new value is recorded, whether the cases in section 9(5) of the Infrastructure Specification must be run again.
+(2) Where a jar differs from the jar last accepted for its target, the Architecture Secretary may decide that a case in section 9(5) of the Infrastructure Specification need not be run again on it.
 
-(3) Where a class or resource in the jar has changed, the decision under subsection (2) must state why any case not run again is unaffected.
+(3) A decision under subsection (2) must be based on a comparison of every entry of the two jars, including every entry of each nested jar.
+
+(4) The decision must state, for each case that is not to be run again, why the differences do not affect it. It must be recorded before the SHA-256 of the later jar is entered in `accepted-candidates.json`.
+
+(5) A case in section 9(5) of the Infrastructure Specification is passed on an installed client only where —
+
+  (a) the client used a new profile;
+
+  (b) the exact jar was in the `mods` directory of that profile;
+
+  (c) the client did not run from the output of a development build; and
+
+  (d) the client joined a server for the same target that used the same jar.
+
+(6) A release must not be published until the Architecture Secretary has checked the files of the draft release against `SHA256SUMS`, `accepted-candidates.json` and the release notes, and has recorded the result.
+
+  [Explanatory Note: publishing remains the developer's decision.]
 
 ## Appendix 1 - Conformity of existing work
 
@@ -157,15 +189,16 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | Section 2(1) to (5) | **Result of performing the check:** on 18 December 2026, the four jars of `v0.1.0-alpha.1` and the files on `main` were compared with these provisions. All agreed |
 | Section 2(6) | **Result of performing the check:** each jar of `v0.1.0-alpha.1`, built by the release workflow, is byte-identical to its accepted candidate, which was built separately |
 | Section 3(1) and (2) and section 4(4) | **Result of performing the check:** on 18 December 2026, the distribution inspection was run on the four jars of `v0.1.0-alpha.1` and on eight altered copies. It reported each wrong minimum and each missing, altered or added notice, and no other new error. The inspection of newly built jars of all four targets passed in [run 50293693344](https://github.com/nemoshu/UKTicketingModV2/actions/runs/50293693344) |
-| Section 4(1) to (3) and (5) | **Inspection** of the notices in the four jars. The notices under section 4(2) were not compared again with the libraries' own sources |
+| Section 4(1) to (3) and (5) | **Inspection** of the notices in the four jars. **Result of performing the check:** the Jetty and Servlet licence and notice files are byte-identical to those inside the nested libraries, and the Gson licence is byte-identical to the one published with Gson 2.10.1 and 2.13.2, neither of which has a notice file. The terms and attributions for other material were not compared again with their sources |
 | Section 3(3) and section 4(6) | These requirements apply on each change |
 | Section 3(4) | **Inspection** of the four descriptors |
 | Section 5(1) and (2) | **Result of performing the check:** on 18 December 2026, the six sounds in each of the four jars matched `mod/sound-provenance.json` |
-| Section 5(3) to (6) | **Inspection** of `mod/SOUND_SOURCES.md` and `mod/sound-provenance.json`. The search recorded there on 13 November 2026 found no barrier recording ready to ship. **Result of performing the check** for (6): the two cases of `tools/test_generate_device_sounds.py` |
-| Section 6(1) to (3) | **Result of performing the check:** on 18 December 2026, with Pillow 11.1.0, the textures and block models of every target were deleted and regenerated. All 56 textures and the 44 block models in subsection (2) were byte-identical |
-| Section 6(4) | **Inspection** of `tools/generate_device_textures.py`, which takes no image or font as input |
-| Section 6(5), section 8(2) and (3) | These requirements apply on each change |
-| Section 7 and section 8(1) | **Inspection** of the four jars, the release notes and the manual for `v0.1.0-alpha.1` |
+| Section 5(3) to (8) | **Inspection** of `mod/SOUND_SOURCES.md` and `mod/sound-provenance.json`. The search recorded there on 13 November 2026 found no barrier recording ready to ship. **Result of performing the check** for (7): the two cases of `tools/test_generate_device_sounds.py` |
+| Section 6(1) to (4) | **Result of performing the check:** on 18 December 2026, with Pillow 11.1.0, the textures and block models of every target were deleted and regenerated. All 56 textures and the 44 block models in subsection (2) were byte-identical, and the two blockstates were unchanged |
+| Section 6(5) | **Inspection** of `tools/generate_device_textures.py`, which takes no image or font as input |
+| Section 6(6) and section 8(2) to (4) | These requirements apply on each change |
+| Section 7(4) and section 8(5) and (6) | These requirements apply to each release after this specification takes effect |
+| Section 7(1) to (3) and section 8(1) | **Inspection** of the four jars, the release notes and the manual for `v0.1.0-alpha.1` |
 
 ## Appendix 3 - Source map
 
