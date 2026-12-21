@@ -94,6 +94,9 @@ final class WebTicketingServletFareCostsRoutesTest {
             assertTrue(surface.body().contains("£1.75"));
             assertTrue(surface.body().contains("£1.95"));
             assertTrue(surface.body().contains("£5.25"));
+            assertFalse(surface.body().contains("unoffered-passenger"));
+            assertFalse(surface.body().contains("£2.44"));
+            assertFalse(surface.body().contains("£6.77"));
             assertTrue(surface.body().contains("62 minutes"));
             assertTrue(surface.body().contains("Rail fares are charged separately"));
             assertEquals(400, get(client, base, "/fare-finder/caps-and-travelcards?lowZone=3&highZone=2&discount=adult").statusCode());
@@ -120,6 +123,12 @@ final class WebTicketingServletFareCostsRoutesTest {
         snapshot.addProperty("snapshotId", effective.toString());
         snapshot.addProperty("validFrom", effective.toString());
         snapshot.getAsJsonArray("busTramFares").get(1).getAsJsonObject().addProperty("amountPence", 195);
+        snapshot.getAsJsonArray("busTramFares").add(JsonParser.parseString("""
+                {"mode":"BUS","discount":"unoffered-passenger","amountPence":244}
+                """));
+        snapshot.getAsJsonArray("capLevels").add(JsonParser.parseString("""
+                {"capIdentity":"bus_tram_daily","zones":[],"discount":"unoffered-passenger","amountPence":677}
+                """));
         snapshot.getAsJsonArray("capLevels").add(JsonParser.parseString("""
                 {"capIdentity":"all_day","zones":[1,2,3],"discount":"adult","amountPence":%d}
                 """.formatted(price)));

@@ -9917,14 +9917,16 @@ public final class WebTicketingServlet extends HttpServlet {
     ) {
         Map<String, String> names = new LinkedHashMap<>();
         passengers.forEach(option -> names.put(option.value(), option.label()));
-        prices.fares().forEach(fare -> names.putIfAbsent(fare.passenger().value(), fare.passenger().value()));
-        prices.caps().forEach(cap -> names.putIfAbsent(cap.passenger().value(), cap.passenger().value()));
         Map<String, Money> bus = new LinkedHashMap<>();
         Map<String, Money> tram = new LinkedHashMap<>();
         Map<String, Money> caps = new LinkedHashMap<>();
-        prices.fares().forEach(fare -> (fare.mode() == TransportMode.BUS ? bus : tram)
-                .put(fare.passenger().value(), fare.price()));
-        prices.caps().forEach(cap -> caps.put(cap.passenger().value(), cap.price()));
+        prices.fares().stream()
+                .filter(fare -> names.containsKey(fare.passenger().value()))
+                .forEach(fare -> (fare.mode() == TransportMode.BUS ? bus : tram)
+                        .put(fare.passenger().value(), fare.price()));
+        prices.caps().stream()
+                .filter(cap -> names.containsKey(cap.passenger().value()))
+                .forEach(cap -> caps.put(cap.passenger().value(), cap.price()));
         if (bus.isEmpty() && tram.isEmpty() && caps.isEmpty()) {
             return "<p>No bus or tram fares or caps are currently published.</p>";
         }
