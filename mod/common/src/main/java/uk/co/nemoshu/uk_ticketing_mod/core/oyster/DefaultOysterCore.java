@@ -8,7 +8,6 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.PeakStatus;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.RailwayClock;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.TransportMode;
-import uk.co.nemoshu.uk_ticketing_mod.core.common.TravelcardEntitlement;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.BusTramFare;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.BusTramFareQuery;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.Candidate;
@@ -376,7 +375,7 @@ public final class DefaultOysterCore implements OysterCore {
                 station,
                 date,
                 discount(cardState, date),
-                travelcardContext(cardState, date)
+                travelcardContext(cardState, query.tapTime())
         ));
         Optional<Candidate<Money>> entryThreshold = selectStationThresholdByPeak(entryValues, peakStatus);
         if (entryThreshold.isEmpty()) {
@@ -469,7 +468,7 @@ public final class DefaultOysterCore implements OysterCore {
                         station,
                         date,
                         discount(cardState, date),
-                        travelcardContext(cardState, date)
+                        travelcardContext(cardState, journey.originalTouchInTime())
                 )),
                 peakStatus(query.tapTime())
         );
@@ -560,7 +559,7 @@ public final class DefaultOysterCore implements OysterCore {
                     station,
                     date,
                     discount(cardState, date),
-                    travelcardContext(cardState, date),
+                    travelcardContext(cardState, journey.originalTouchInTime()),
                     peakStatus(journey.originalTouchInTime())
             );
             if (selectedFare.isEmpty()) {
@@ -586,7 +585,7 @@ public final class DefaultOysterCore implements OysterCore {
                 station,
                 date,
                 discount(cardState, date),
-                travelcardContext(cardState, date),
+                travelcardContext(cardState, journey.originalTouchInTime()),
                 peakStatus(journey.originalTouchInTime())
         );
         if (selectedFare.isEmpty()) {
@@ -670,7 +669,7 @@ public final class DefaultOysterCore implements OysterCore {
                 station,
                 date,
                 discount(cardState, date),
-                travelcardContext(cardState, date)
+                travelcardContext(cardState, query.tapTime())
         ));
         Optional<Candidate<Money>> charge = selectStationChargeByPeak(
                 noEntryExitValues,
@@ -715,7 +714,7 @@ public final class DefaultOysterCore implements OysterCore {
                 date,
                 discount(cardState, date),
                 mode,
-                travelcardContext(cardState, date)
+                travelcardContext(cardState, query.tapTime())
         ));
         Optional<Candidate<BusTramFare>> candidate = fareResult.candidates().stream()
                 .min(Comparator.comparingLong(candidateValue -> candidateValue.value().fare().pence()));
@@ -1014,11 +1013,8 @@ public final class DefaultOysterCore implements OysterCore {
                 .orElse(cardState.concessionEntitlement().discountEntitlement());
     }
 
-    private TravelcardContext travelcardContext(OysterCardState cardState, LocalDate date) {
-        List<TravelcardEntitlement> active = cardState.travelcards().stream()
-                .filter(travelcard -> !travelcard.validFrom().isAfter(date) && !travelcard.validUntil().isBefore(date))
-                .toList();
-        return active.isEmpty() ? TravelcardContext.NONE : new TravelcardContext(active);
+    private TravelcardContext travelcardContext(OysterCardState cardState, Instant journeyStartTime) {
+        return new TravelcardContext(cardState.travelcards(), Optional.of(journeyStartTime));
     }
 
     private static List<StationId> demonstratedStations(Candidate<Duration> candidate) {

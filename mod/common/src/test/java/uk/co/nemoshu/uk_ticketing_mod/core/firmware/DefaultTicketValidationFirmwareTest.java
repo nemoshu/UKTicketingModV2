@@ -301,6 +301,26 @@ class DefaultTicketValidationFirmwareTest {
     }
 
     @Test
+    void exitAfterTravelcardCutoffStillOmitsAmountsForCoveredJourney() {
+        FirmwareFixtures.InMemoryFirmwareStore store = new FirmwareFixtures.InMemoryFirmwareStore();
+        LocalDate date = LocalDate.of(2026, 6, 17);
+        var travelcard = new TravelcardEntitlement(ZoneSet.fromNumbers(1, 2), date, date);
+        store.putCard(FirmwareFixtures.card(CARD_1, 1000, List.of(travelcard)));
+        DefaultTicketValidationFirmware firmware = firmware(store, new DefaultOysterCore());
+        var medium = List.of(PresentedTicketingMedium.oyster(CARD_1));
+        ValidationResult entry = firmware.processInteraction(interaction(medium,
+                FirmwareFixtures.device(DeviceClass.ENTRY_BARRIER, "entry-A", "A"),
+                Instant.parse("2026-06-18T03:29:00Z")));
+        ValidationResult exit = firmware.processInteraction(interaction(medium,
+                FirmwareFixtures.device(DeviceClass.EXIT_BARRIER, "exit-P", "P"),
+                Instant.parse("2026-06-18T03:50:00Z")));
+
+        assertEquals(Optional.of("Enter"), entry.displayText());
+        assertEquals(Optional.of("Exit"), exit.displayText());
+        assertEquals(Money.ofPence(1000), store.find(CARD_1).orElseThrow().balance());
+    }
+
+    @Test
     void travelcardLoadedByFulAtTheTapAlsoSuppressesTheEntryAmount() {
         FirmwareFixtures.InMemoryFirmwareStore store = storeWithCard(CARD_1, 1000);
         store.addInstruction(new FulInstruction(new FulInstructionId("travelcard"), CARD_1,

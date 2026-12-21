@@ -84,11 +84,8 @@ public final class TravelcardFareCalculator {
 
     ZoneSet activeCoverage(TravelcardContext context, LocalDate date) {
         ZoneSet result = ZoneSet.empty();
-        for (TravelcardEntitlement travelcard : context.travelcards()) {
-            if ((date.isEqual(travelcard.validFrom()) || date.isAfter(travelcard.validFrom()))
-                    && (date.isEqual(travelcard.validUntil()) || date.isBefore(travelcard.validUntil()))) {
-                result = result.union(travelcard.zoneCoverage());
-            }
+        for (TravelcardEntitlement travelcard : context.activeOn(date)) {
+            result = result.union(travelcard.zoneCoverage());
         }
         return result;
     }
