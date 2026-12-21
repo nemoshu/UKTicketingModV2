@@ -2,7 +2,7 @@
 
 ## Explanatory Note
 
-**Area:** area 2 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: local server configuration, address and route map. **Edition:** first edition. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `00820785dbe66f9e966181a92e9c99e99b8fbf3e`.
+**Area:** area 2 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: local server configuration, address and route map. **Edition:** second edition. It changes section 3(2) and Appendices 1 and 2, and inserts section 3(2A). **Takes effect:** when laid. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `00820785dbe66f9e966181a92e9c99e99b8fbf3e`.
 
 This specification states where the web server listens, how its configuration file is read, and which routes it serves with which methods. It does not specify what a page shows or does: the Fare Finder, Back-office, Admin Back-office and Audience and Interaction Standards Orders specify that, with the configuration import specification (area 3) for the import workflow. Access to a route (sign-in, session and request checks) is governed by those Orders and is not specified here. The location of the world's ticketing directory and the stored formats are area 4. The content of the user manual is area 7.
 
@@ -69,8 +69,14 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | `/` | yes | |
 | `/fare-finder` | yes | |
 | `/fare-finder/single` | yes | |
-| `/fare-finder/caps` | yes | |
-| `/fare-finder/travelcards` | yes | |
+| `/fare-finder/caps-and-travelcards` | yes | |
+| `/fare-finder/bus-and-tram` | yes | |
+| `/fare-finder/caps` | redirect to `/fare-finder/caps-and-travelcards` | |
+| `/fare-finder/travelcards` | redirect to `/fare-finder/caps-and-travelcards` | |
+
+(2A) `/fare-finder/caps-and-travelcards` must serve the page of cap and Travelcard prices, and `/fare-finder/bus-and-tram` the page of bus and tram fares. A redirect from `/fare-finder/caps` or `/fare-finder/travelcards` must leave out the query of the request.
+
+  [Explanatory Note: the first edition served cap prices and Travelcard prices as separate pages, at `/fare-finder/caps` and `/fare-finder/travelcards`. The redirects keep links to those pages working. A query is left out because the combined page asks for different choices. The Orders named in the introduction govern what the pages show.]
 
 (3) Manual and static resources —
 
@@ -215,7 +221,22 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
 ## Appendix 1 - Conformity of existing work
 
-(1) Existing work must conform to each requirement of this specification when the requirement takes effect. No departure is allowed.
+(1) Existing work must conform to section 3(2) and (2A) by the end of 8 January 2027. It must conform to every other requirement of this specification when the requirement takes effect.
+
+(2) This departure is allowed for each of the four routes until a change that serves that route as section 3(2) requires is merged, and in any case no later than the end of 8 January 2027 (section 9(3) of the Technical Specifications Act) —
+
+| Matter | Allowance |
+|---|---|
+| Provisions affected | Section 3(2) and (2A) |
+| Revision | `main` at `05221a9eff278382b2ba68e993f9597dd7113d70`, and later revisions so far as they serve the same routes |
+| Departure | `/fare-finder/caps` and `/fare-finder/travelcards` may each serve its own page instead of a redirect, and `/fare-finder/caps-and-travelcards` and `/fare-finder/bus-and-tram` may receive 404 Not Found |
+| Who must remedy it | The Implementation Secretary |
+| Work required | Serve the two new pages and the two redirects, and point the links of the Fare Finder at the new pages. The combined page and the redirects must be merged in the same change |
+| Evidence required | A test that requests each of the four routes from a running web server and checks its status, and its `Location` where it is a redirect; and the assessment under section 7(4) of the Technical Specifications Act on the pull request |
+
+(3) No other departure is allowed.
+
+  [Explanatory Note: `v0.1.0-alpha.1` was released before this edition, so section 9(1) of the Technical Specifications Act applies to it.]
 
 ## Appendix 2 - Assessment status
 
@@ -224,7 +245,8 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | Section 2(1)–(4) and (10) | **Inspection** of `WebConfig` and `WebConfigRepository`. **Result of performing the check:** `WebConfigRepositoryTest`, eight cases, in build matrix run 50110807450 on #23, the tree merged as `0082078`. Each refused and accepted case of the table on #22 was also run directly against Gson 2.10.1 |
 | Section 2(3) | **Result of performing the check:** the installed server smoke, first boot, in the same run, for each target |
 | Section 2(5)–(9) | **Inspection** of `WebTicketingServer` and `MinecraftWebServerLifecycle` in each of the four targets, which are the same in the provisions concerned. The started case is also shown by the smoke's log line `UK Ticketing web server listening at http://127.0.0.1:8765/` |
-| Section 3 | **Inspection** of `doGet`, `doPost` and the path parsers of `WebTicketingServlet`. The tables were compiled from the parsers' literal segments by a script and checked against each dispatch branch. **Result of performing the check:** for `/`, `/admin/login` and the manual routes, the smoke's first boot |
+| Section 3(2) and (2A) | **Not yet implemented.** Appendix 1 allows the departure. The rows for `/`, `/fare-finder` and `/fare-finder/single` are unchanged and were assessed with the rest of section 3 |
+| Section 3, except as above | **Inspection** of `doGet`, `doPost` and the path parsers of `WebTicketingServlet`. The tables were compiled from the parsers' literal segments by a script and checked against each dispatch branch. **Result of performing the check:** for `/`, `/admin/login` and the manual routes, the smoke's first boot |
 
 ## Appendix 3 - Source map
 
