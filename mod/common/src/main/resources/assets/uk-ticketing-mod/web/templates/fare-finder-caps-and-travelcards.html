@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Caps and Travelcard prices</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/fare-finder">Check travel costs</a></p>
+    <h1>Caps and Travelcard prices</h1>
+    <p class="message" role="status" aria-live="polite">{{message}}</p>
+    <p><a href="/manual/#concept-caps">Guide to caps</a> · <a href="/manual/#concept-travelcards">Guide to Travelcards</a> · <a href="#all-travelcards">All Travelcards on sale</a></p>
+
+    <section class="panel">
+        <form class="form fare-finder-form" method="get" action="/fare-finder/caps-and-travelcards">
+            <fieldset class="choice-group">
+                <legend>Rail zones</legend>
+                <label>Lowest zone
+                    <select name="lowZone" required>{{lowZoneOptions}}</select>
+                </label>
+                <label>Highest zone
+                    <select name="highZone" required>{{highZoneOptions}}</select>
+                </label>
+            </fieldset>
+            <label>Passenger type
+                <select name="discount" required>{{discountOptions}}</select>
+            </label>
+            <button type="submit">Compare prices</button>
+        </form>
+    </section>
+
+    <div class="panel">
+        {{capResults}}
+        {{travelcardResults}}
+        <h2 id="all-travelcards">All Travelcards on sale</h2>
+        {{allProducts}}
+    </div>
+</main>
+</body>
+</html>

@@ -34,8 +34,8 @@ final class WebTicketingServletCustomerGuidanceTest {
     void publicEntryPointsExplainTheirAudienceAndCapInput() {
         assertTrue(templates.raw("home.html").contains("My Nautilus account"));
         assertTrue(templates.raw("home.html").contains("Configure fares, products, devices"));
-        assertTrue(templates.raw("fare-finder-caps.html").contains("Bus and tram cap"));
-        assertTrue(templates.raw("fare-finder-caps.html").contains("Rail zones"));
+        assertTrue(templates.raw("fare-finder-bus-and-tram.html").contains("Bus and tram fares"));
+        assertTrue(templates.raw("fare-finder-caps-and-travelcards.html").contains("Rail zones"));
         assertTrue(templates.raw("customer-cards.html").contains("hover over an issued Nautilus Card"));
     }
 

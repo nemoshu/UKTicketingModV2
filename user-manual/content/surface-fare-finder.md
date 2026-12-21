@@ -5,13 +5,13 @@ part: using
 order: 10
 ---
 
-The public fare pages show single fares, cap prices, and available Travelcard
-products without requiring an account or sign-in. Open **Find Fares** at
+The public fare pages show rail singles, bus and tram fares, caps, and available
+Travelcards without requiring an account or sign-in. Open **Check travel costs** at
 `/fare-finder` and choose the tool you need.
 
 ## Find a single fare
 
-1. From **Find Fares**, select **Single Fare Finder**.
+1. From **Check travel costs**, select **Single Fare Finder**.
 2. Under **From**, select the origin station. Each choice shows its station name
    and zone or boundary zones.
 3. Under **To**, select the destination station in the same way.
@@ -40,33 +40,30 @@ with a request to select an origin or destination. A submitted station or
 passenger-type identifier that is no longer in the current choices is rejected
 as not recognised rather than being reported as a fareless journey.
 
-## Find cap prices
+## Compare caps and Travelcards
 
-1. Return to **Find Fares** and select **Cap Prices**.
-2. Under **Cap type**, select **Rail cap** for zonal daily or weekly caps, or
-   **Bus and tram cap** for the non-zonal bus and tram cap.
-3. For a rail cap, select the **Lowest zone** and **Highest zone** from zones 1
-   to 15. The page hides these choices when **Bus and tram cap** is selected.
-4. Select the **Passenger type**; Adult is the default.
-5. Select **Show Cap Prices**.
+1. From **Check travel costs**, select **Caps and Travelcard prices**.
+2. Select the **Lowest zone** and **Highest zone** from zones 1 to 15.
+3. Select your **Passenger type** and choose **Compare prices**.
 
-Every configured result appears in the **Pay as you go caps** table with its cap
-name, price, and applicability window. A zonal query can return all-day,
-off-peak, and weekly rows where those cap levels are configured. A bus-and-tram
-query can return the bus and tram cap. See [how caps work](#concept-caps).
+The **Pay as you go caps** table shows the applicable all-day, off-peak and
+weekly caps, with each cap's zones, price and eligible journeys. If an exact cap
+is unavailable, the table shows the cheapest published cap of that kind that
+covers all the selected zones, when one exists. Published future caps show
+their start dates. See [how caps work](#concept-caps).
 
-A rail query whose highest zone is below its lowest zone is rejected. If the
-selected zone span and passenger type have no applicable configured cap
-candidate, the page says
-**No cap price was found for this zone configuration**.
+**Travelcards for these zones** lists the products on sale that match the
+selected zones. If none match exactly, it shows the cheapest covering Travelcard
+for each offered validity period. **All Travelcards on sale** lists the
+configured available products without searching. See
+[how Travelcards work](#concept-travelcards).
 
-## View Travelcard prices
+## Check bus and tram prices
 
-Return to **Find Fares** and select **Travelcard Prices**. No further input is
-required. The **Available Travelcards** table lists each available configured
-product with its name, price, covered zones, and validity in days. Products that
-the operator has marked unavailable do not appear. If none are available, the
-page says so. See [how Travelcards work](#concept-travelcards).
+From **Check travel costs**, select **Bus and tram fares**. The page lists
+published bus singles, tram singles and the daily bus and tram cap for each
+passenger type. It also shows the published Hopper time allowance and explains
+which journeys count.
 
 ## What these pages do not use
 

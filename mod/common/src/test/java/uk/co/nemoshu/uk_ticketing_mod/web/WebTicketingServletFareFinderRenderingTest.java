@@ -5,6 +5,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.PeakStatus;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.Candidate;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.PublicFarePrices;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.QueryResult;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.SingleFareValue;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.TravelcardProductConfiguration;
@@ -89,20 +90,20 @@ final class WebTicketingServletFareFinderRenderingTest {
     }
 
     @Test
-    void capFormUsesExplicitModesAndNeverEmitsLegacyZones() throws Exception {
+    void comparisonFormWorksWithoutScriptsAndLinksToEveryTravelcard() throws Exception {
         String template;
         try (var stream = getClass().getResourceAsStream(
-                "/assets/uk-ticketing-mod/web/templates/fare-finder-caps.html"
+                "/assets/uk-ticketing-mod/web/templates/fare-finder-caps-and-travelcards.html"
         )) {
             template = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         }
 
-        assertTrue(template.contains("name=\"capType\" value=\"RAIL\""));
-        assertTrue(template.contains("name=\"capType\" value=\"BUS_TRAM\""));
+        assertTrue(template.contains("action=\"/fare-finder/caps-and-travelcards\""));
         assertTrue(template.contains("name=\"lowZone\""));
         assertTrue(template.contains("name=\"highZone\""));
-        assertTrue(template.contains("control.disabled = busTram"));
-        assertFalse(template.contains("name=\"zones\""));
+        assertTrue(template.contains("name=\"discount\""));
+        assertTrue(template.contains("href=\"#all-travelcards\""));
+        assertFalse(template.contains("<script"));
     }
 
     @Test
@@ -248,9 +249,10 @@ final class WebTicketingServletFareFinderRenderingTest {
 
     @SuppressWarnings("unchecked")
     private static String renderCapPrices(List<Candidate<Money>> candidates) throws Exception {
-        Method method = WebTicketingServlet.class.getDeclaredMethod("capPriceCandidatesFragment", List.class);
+        ZoneSet zones = ZoneSet.fromNumbers(1, 2);
+        Method method = WebTicketingServlet.class.getDeclaredMethod("railCapPricesFragment", List.class, ZoneSet.class);
         method.setAccessible(true);
-        return (String) method.invoke(null, candidates);
+        return (String) method.invoke(null, candidates.stream().map(price -> new PublicFarePrices.RailCap(zones, price)).toList(), zones);
     }
 
     @SuppressWarnings("unchecked")
