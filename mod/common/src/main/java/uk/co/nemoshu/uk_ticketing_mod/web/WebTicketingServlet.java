@@ -10018,9 +10018,10 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static String peakStatusValidity(PeakStatus peakStatus) {
         if (peakStatus == PeakStatus.PEAK) {
-            return "Usually Monday to Friday 06:30-09:30 and 16:00-19:00, subject to journey direction and configured public holidays.";
+            return "Monday to Friday, 06:30 to 09:30 and 16:00 to 19:00, except public holidays. "
+                    + "Evening journeys from outside Zone 1 into Zone 1 are off-peak.";
         }
-        return "At other times, including weekends and configured public holidays.";
+        return "At other times, including weekends and public holidays.";
     }
 
     private static String qualificationText(Map<String, String> metadata, Map<StationId, String> stationDisplayNames) {

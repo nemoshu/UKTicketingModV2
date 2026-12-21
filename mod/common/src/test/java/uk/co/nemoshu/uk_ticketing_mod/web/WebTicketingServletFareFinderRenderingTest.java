@@ -42,8 +42,9 @@ final class WebTicketingServletFareFinderRenderingTest {
         assertTrue(html.contains("Alternative routing"));
         assertTrue(html.contains("Via &lt;Central&gt;"));
         assertTrue(html.contains("Peak"));
-        assertTrue(html.contains("06:30-09:30"));
-        assertTrue(html.contains("16:00-19:00"));
+        assertTrue(html.contains("06:30 to 09:30"));
+        assertTrue(html.contains("16:00 to 19:00, except public holidays."));
+        assertTrue(html.contains("Evening journeys from outside Zone 1 into Zone 1 are off-peak."));
         assertTrue(html.contains("\u00a34.20"));
         assertTrue(html.contains("Off peak"));
         assertTrue(html.contains("\u00a33.10"));
