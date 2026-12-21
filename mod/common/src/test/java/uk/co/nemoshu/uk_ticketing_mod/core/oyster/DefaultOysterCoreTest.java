@@ -26,11 +26,13 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -48,6 +50,71 @@ class DefaultOysterCoreTest {
     private static final CardNumber CARD_NUMBER = new CardNumber("card-1");
 
     private final DefaultOysterCore oysterCore = new DefaultOysterCore();
+
+    @ParameterizedTest
+    @CsvSource({
+            "2026-06-17T00:00, false",
+            "2026-06-17T00:01, true",
+            "2026-06-17T02:00, true",
+            "2026-06-18T04:29, true",
+            "2026-06-18T04:30, false"
+    })
+    void travelcardBoundariesApplyToNewJourneysAndExitsWithoutAnEntry(String localTime, boolean covered) {
+        OysterCardState card = card(1000, List.of(), List.of(oneDayTravelcard()));
+        FareFinderCore finder = fareFinder();
+        Instant at = londonTime(localTime);
+        DeviceContext[] devices = {
+                device(DeviceClass.ENTRY_BARRIER, "A"),
+                device(DeviceClass.EXIT_BARRIER, "A"),
+                bus(),
+                tram()
+        };
+        long[] payAsYouGoBalances = {305, 405, 825, 825};
+        for (int i = 0; i < devices.length; i++) {
+            OysterOutcome result = oysterCore.process(query(card, devices[i], at, finder));
+            assertEquals(OutcomeCategory.ACCEPTED, result.category());
+            assertEquals(Money.ofPence(covered ? 1000 : payAsYouGoBalances[i]),
+                    result.cardState().balance(), devices[i].deviceClass().name());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "2026-06-16T23:50, 2026-06-17T00:20, 780",
+            "2026-06-18T04:29, 2026-06-18T04:50, 1000"
+    })
+    void railTouchOutUsesOriginalTouchInAcrossValidityBoundaries(String from, String to, long expectedBalance) {
+        FareFinderCore finder = fareFinder();
+        OysterOutcome entry = oysterCore.process(query(card(1000, List.of(), List.of(oneDayTravelcard())),
+                device(DeviceClass.ENTRY_BARRIER, "A"), londonTime(from), finder));
+        OysterOutcome exit = oysterCore.process(query(entry.cardState(),
+                device(DeviceClass.EXIT_BARRIER, "P"), londonTime(to), finder));
+
+        assertEquals(OutcomeCategory.ACCEPTED, entry.category());
+        assertEquals(OysterTapAction.TOUCH_OUT, exit.tapAction());
+        assertEquals(Money.ofPence(expectedBalance), exit.cardState().balance());
+    }
+
+    @Test
+    void outOfStationInterchangeKeepsOriginalTravelcardValidityAfterCutoff() {
+        FareFinderCore finder = fareFinder(FareDataFixtures.snapshot(withQEntryCharges()));
+        OysterOutcome entry = oysterCore.process(query(card(1000, List.of(), List.of(oneDayTravelcard())),
+                device(DeviceClass.ENTRY_BARRIER, "A"), londonTime("2026-06-18T04:20"), finder));
+        OysterOutcome firstExit = oysterCore.process(query(entry.cardState(),
+                device(DeviceClass.EXIT_BARRIER, "P"), londonTime("2026-06-18T04:28"), finder));
+        OysterOutcome reentry = oysterCore.process(query(firstExit.cardState(),
+                device(DeviceClass.ENTRY_BARRIER, "Q"), londonTime("2026-06-18T04:35"), finder));
+        OysterOutcome finalExit = oysterCore.process(query(reentry.cardState(),
+                device(DeviceClass.EXIT_BARRIER, "B"), londonTime("2026-06-18T04:50"), finder));
+
+        assertEquals(Money.ofPence(1000), firstExit.cardState().balance());
+        assertEquals(OysterTapAction.OSI_REENTRY, reentry.tapAction());
+        assertEquals(entry.cardState().journeyState().orElseThrow().originalTouchInTime(),
+                reentry.cardState().journeyState().orElseThrow().originalTouchInTime());
+        assertEquals(Money.ofPence(1000), reentry.cardState().balance());
+        assertEquals(OysterTapAction.TOUCH_OUT, finalExit.tapAction());
+        assertEquals(Money.ofPence(1000), finalExit.cardState().balance());
+    }
 
     @Test
     void ordinaryRailTouchInAndTouchOutUseDepositInvariant() {
@@ -1693,6 +1760,15 @@ class DefaultOysterCoreTest {
 
     private static StationId station(String value) {
         return new StationId(value);
+    }
+
+    private static Instant londonTime(String text) {
+        return LocalDateTime.parse(text).atZone(RailwayClock.LONDON).toInstant();
+    }
+
+    private static TravelcardEntitlement oneDayTravelcard() {
+        LocalDate date = LocalDate.of(2026, 6, 17);
+        return new TravelcardEntitlement(ZoneSet.fromNumbers(1, 2, 3, 4), date, date);
     }
 
     private static TravelcardEntitlement travelcard(int... zones) {

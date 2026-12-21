@@ -13,6 +13,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.fares.TravelcardContext;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.BalanceMovement;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineProcessingSettings;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.JourneyFareAssessment;
+import uk.co.nemoshu.uk_ticketing_mod.core.oyster.JourneyState;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterCardState;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterOutcome;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterTapAction;
@@ -49,7 +50,9 @@ final class OysterFrontEndDisplay {
             FareFinderCore fareFinder,
             GatelineProcessingSettings settings
     ) {
-        if (covered(device, card, at, fareFinder, settings) || device.deviceClass() == DeviceClass.PINK_READER) {
+        Instant journeyStart = card.journeyState().filter(JourneyState::active)
+                .map(JourneyState::originalTouchInTime).orElse(at);
+        if (covered(device, card, at, journeyStart, fareFinder, settings) || device.deviceClass() == DeviceClass.PINK_READER) {
             return "Enter";
         }
         return "Enter " + pounds(card.balance());
@@ -63,12 +66,17 @@ final class OysterFrontEndDisplay {
             FareFinderCore fareFinder,
             GatelineProcessingSettings settings
     ) {
-        boolean covered = covered(device, outcome.cardState(), at, fareFinder, settings);
+        OysterTapAction action = outcome.tapAction();
+        Instant journeyStart = switch (action) {
+            case TOUCH_IN, OSI_REENTRY, ROUTE_TRACE, TOUCH_OUT, CONTINUATION_EXIT, SAME_STATION_EXIT ->
+                    outcome.cardState().journeyState().map(JourneyState::originalTouchInTime).orElse(at);
+            default -> at;
+        };
+        boolean covered = covered(device, outcome.cardState(), at, journeyStart, fareFinder, settings);
         if (device.deviceClass() == DeviceClass.TRAM_READER) {
             return covered ? "Board Tram" : "Board Tram " + pounds(outcome.cardState().balance())
                     + " (" + pounds(journeyCharge(before, outcome, TransportMode.TRAM)) + ")";
         }
-        OysterTapAction action = outcome.tapAction();
         if (action == OysterTapAction.ROUTE_TRACE && device.deviceClass() == DeviceClass.PINK_READER) {
             return "Enter Interchange";
         }
@@ -116,14 +124,13 @@ final class OysterFrontEndDisplay {
             DeviceConfiguration device,
             OysterCardState card,
             Instant at,
+            Instant journeyStart,
             FareFinderCore fareFinder,
             GatelineProcessingSettings settings
     ) {
         LocalDate date = clock.railwayDate(at);
-        List<TravelcardEntitlement> active = card.travelcards().stream()
-                .filter(travelcard -> !travelcard.validFrom().isAfter(date)
-                        && !travelcard.validUntil().isBefore(date))
-                .toList();
+        TravelcardContext travelcards = new TravelcardContext(card.travelcards(), Optional.of(journeyStart));
+        List<TravelcardEntitlement> active = travelcards.activeOn(date);
         if (active.isEmpty()) {
             return false;
         }
@@ -139,7 +146,7 @@ final class OysterFrontEndDisplay {
             return false;
         }
         return fareFinder.queryBusTramFlatFare(new BusTramFareQuery(date, DiscountEntitlement.ADULT,
-                TransportMode.TRAM, new TravelcardContext(active))).candidates().stream()
+                TransportMode.TRAM, travelcards)).candidates().stream()
                 .anyMatch(candidate -> candidate.value().travelcardCovered());
     }
 
