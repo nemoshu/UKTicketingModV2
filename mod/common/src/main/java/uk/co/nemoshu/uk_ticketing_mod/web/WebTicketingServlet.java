@@ -1,7 +1,6 @@
 package uk.co.nemoshu.uk_ticketing_mod.web;
 
 import uk.co.nemoshu.uk_ticketing_mod.core.common.CardNumber;
-import uk.co.nemoshu.uk_ticketing_mod.core.common.CapIdentity;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.ConcessionEntitlement;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.DiscountEntitlement;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.Money;
@@ -9,12 +8,13 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.PeakStatus;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.RailwayClock;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.TravelcardEntitlement;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.TransportMode;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.Candidate;
-import uk.co.nemoshu.uk_ticketing_mod.core.fares.CapLevelQuery;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataRouteCatalogueSummary;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataSnapshotCatalogueEntry;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.PublicFarePrices;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.QueryResult;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.SnapshotValidationException;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.SingleFareValue;
@@ -24,7 +24,6 @@ import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstructionFailureReason;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstructionType;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineLinkage;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineProcessingSettings;
-import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterCapCalculator;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.BusRouteConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ConcessionClassConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.TramStopConfiguration;
@@ -108,10 +107,12 @@ import java.io.InputStream;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -123,6 +124,7 @@ public final class WebTicketingServlet extends HttpServlet {
     private static final System.Logger LOGGER = System.getLogger(WebTicketingServlet.class.getName());
     private static final String STATIC_ROOT = "/assets/uk-ticketing-mod/web/static/";
     private static final String MANUAL_ROOT = "/assets/uk-ticketing-mod/web/manual/";
+    private static final String CAPS_AND_TRAVELCARDS = "/fare-finder/caps-and-travelcards";
     private static final String BLANK_FARE_DATA_BASE = ":blank-baseline";
     private static final Map<String, String> DEVICE_FIELD_IDS = Map.ofEntries(
             Map.entry("configurationNumber", "device-configuration-number"),
@@ -191,8 +193,9 @@ public final class WebTicketingServlet extends HttpServlet {
             case "/manual/" -> manualResource("index.html", response);
             case "/fare-finder" -> fareFinderHome(response, "");
             case "/fare-finder/single" -> singleFareFinder(request, response, "");
-            case "/fare-finder/caps" -> capPrices(request, response, "");
-            case "/fare-finder/travelcards" -> travelcardPrices(response, "");
+            case CAPS_AND_TRAVELCARDS -> capsAndTravelcards(request, response);
+            case "/fare-finder/bus-and-tram" -> busAndTramFares(response);
+            case "/fare-finder/caps", "/fare-finder/travelcards" -> redirect(request, response, CAPS_AND_TRAVELCARDS);
             case "/customer/login" -> render(response, "customer-login.html", Map.of("message", ""));
             case "/customer/register" -> customerRegistration(response, "", List.of());
             case "/customer" -> customerHome(request, response);
@@ -417,62 +420,52 @@ public final class WebTicketingServlet extends HttpServlet {
         ));
     }
 
-    private void capPrices(HttpServletRequest request, HttpServletResponse response, String message) throws IOException {
-        LocalDate queryDate = LocalDate.now(RailwayClock.LONDON);
-        PublicFareFinderInputService.Inputs inputs = services.publicFareFinderInputService().inputs(queryDate);
-        String result = "";
-        PublicCapQueryInput parsedInput = null;
+    private void capsAndTravelcards(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        LocalDate date = LocalDate.now(RailwayClock.LONDON);
+        var inputs = services.publicFareFinderInputService().inputs(date);
+        List<TravelcardProductConfiguration> products = services.customerBackOfficeService().availableTravelcardProducts();
+        String message = "";
+        String caps = "";
+        String matchingProducts = "";
+        String lowZone = defaultValue(param(request, "lowZone"), "1");
+        String highZone = defaultValue(param(request, "highZone"), "2");
         if (request.getQueryString() != null) {
             try {
-                parsedInput = PublicCapQueryInput.parse(
-                        request.getParameter("capType"),
-                        request.getParameter("lowZone"),
-                        request.getParameter("highZone"),
-                        request.getParameter("zones")
-                );
-                DiscountEntitlement discount = inputs.requireDiscount(param(request, "discount"));
-                List<Candidate<Money>> candidates = new ArrayList<>();
-                for (CapIdentity capIdentity : OysterCapCalculator.PUBLIC_CAP_IDENTITIES) {
-                    candidates.addAll(services.fareFinderCore().queryCapLevel(new CapLevelQuery(
-                            capIdentity,
-                            parsedInput.zoneConfiguration(),
-                            queryDate,
-                            discount
-                    )).candidates());
-                }
-                result = capPriceCandidatesFragment(candidates);
+                var selection = PublicCapQueryInput.parse("RAIL", request.getParameter("lowZone"),
+                        request.getParameter("highZone"), null);
+                DiscountEntitlement passenger = inputs.requireDiscount(param(request, "discount"));
+                ZoneSet zones = selection.zoneConfiguration().orElseThrow().zones();
+                caps = datedRailCapsFragment(services.publicFarePrices().railCaps(date, passenger, zones), date, zones);
+                matchingProducts = matchingTravelcardProductsFragment(products, zones);
             } catch (IllegalArgumentException exception) {
                 response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
                 message = exception.getMessage();
             }
         }
-        String selectedCapType = parsedInput == null
-                ? (request.getQueryString() == null ? PublicCapQueryInput.CapType.RAIL.name() : param(request, "capType"))
-                : parsedInput.capType().name();
-        String lowZone = parsedInput == null ? defaultValue(param(request, "lowZone"), "1") : parsedInput.lowZoneValue();
-        String highZone = parsedInput == null ? defaultValue(param(request, "highZone"), "2") : parsedInput.highZoneValue();
-        renderHtml(response, "fare-finder-caps.html", Map.of(
-                "message", message,
-                "date", UkDateDisplay.date(queryDate),
-                "railChecked", "RAIL".equals(selectedCapType) ? "checked" : "",
-                "busTramChecked", "BUS_TRAM".equals(selectedCapType) ? "checked" : ""
-        ), Map.of(
+        renderHtml(response, "fare-finder-caps-and-travelcards.html", Map.of("message", message), Map.of(
                 "lowZoneOptions", publicZoneOptionsFragment(lowZone),
                 "highZoneOptions", publicZoneOptionsFragment(highZone),
                 "discountOptions", publicFareFinderOptionsFragment(
-                        inputs.discountOptions(), discountText(request), null,
-                        "No passenger types are currently available"
-                ),
-                "results", result
+                        inputs.discountOptions(), discountText(request), null, "No passenger types are currently available"),
+                "capResults", caps,
+                "travelcardResults", matchingProducts,
+                "allProducts", publicTravelcardProductsFragment(products)
         ));
     }
 
-    private void travelcardPrices(HttpServletResponse response, String message) throws IOException {
-        renderHtml(response, "fare-finder-travelcards.html", Map.of(
-                "message", message
-        ), Map.of(
-                "products", publicTravelcardProductsFragment(services.customerBackOfficeService().availableTravelcardProducts())
-        ));
+    private void busAndTramFares(HttpServletResponse response) throws IOException {
+        LocalDate date = LocalDate.now(RailwayClock.LONDON);
+        var passengers = services.publicFareFinderInputService().inputs(date).discountOptions();
+        PublicFarePrices.SurfacePrices prices = services.publicFarePrices().surfacePrices(date);
+        String hopper = prices.hopperWindow()
+                .map(window -> window.isZero() ? "There is no Hopper time allowance for these fares."
+                        : "Further bus and tram journeys are free within " + hopperDuration(window)
+                        + " of the last charged bus or tram journey.")
+                .orElse("No Hopper allowance is currently published.");
+        renderHtml(response, "fare-finder-bus-and-tram.html", Map.of(
+                "date", UkDateDisplay.date(date),
+                "hopper", hopper
+        ), Map.of("prices", surfacePricesFragment(prices, passengers)));
     }
 
     private void logout(
@@ -9848,16 +9841,38 @@ public final class WebTicketingServlet extends HttpServlet {
         return "From " + UkDateDisplay.date(transition.transitionDate());
     }
 
-    private static String capPriceCandidatesFragment(List<Candidate<Money>> candidates) {
-        if (candidates.isEmpty()) {
-            return "<p class=\"message\">No cap price was found for this zone configuration.</p>";
+    private static String datedRailCapsFragment(
+            List<PublicFarePrices.DatedCaps> editions, LocalDate date, ZoneSet requested
+    ) {
+        StringBuilder html = new StringBuilder("<h2>Pay as you go caps</h2>");
+        if (editions.stream().noneMatch(edition -> edition.date().equals(date))) {
+            html.append("<p>No current cap prices were found for this passenger type and these zones.</p>");
         }
-        StringBuilder html = new StringBuilder("<table><thead><tr><th>Cap</th><th>Price</th><th>Journeys counted</th></tr></thead><tbody>");
-        for (Candidate<Money> candidate : candidates) {
+        for (var edition : editions) {
+            String label = edition.date().equals(date) ? "Current prices on " : "Prices from ";
+            html.append("<h3>").append(label).append(UkDateDisplay.date(edition.date())).append("</h3>");
+            if (edition.rows().isEmpty()) {
+                html.append("<p>No cap prices were found for this passenger type and these zones.</p>");
+            } else {
+                html.append(railCapPricesFragment(edition.rows(), requested));
+            }
+        }
+        return html.toString();
+    }
+
+    private static String railCapPricesFragment(List<PublicFarePrices.RailCap> rows, ZoneSet requested) {
+        StringBuilder html = new StringBuilder("<table><thead><tr><th scope=\"col\">Cap</th>"
+                + "<th scope=\"col\">Price</th><th scope=\"col\">Journeys counted</th></tr></thead><tbody>");
+        for (var row : rows) {
+            Candidate<Money> candidate = row.price();
             Map<String, String> metadata = candidate.qualificationMetadata();
-            html.append("<tr><td>")
+            html.append("<tr><th scope=\"row\">")
                     .append(HtmlTemplateRenderer.escape(capLabel(metadata.get("capIdentity"))))
-                    .append("</td><td>")
+                    .append("<br>").append(HtmlTemplateRenderer.escape(PassengerZoneRangeFormatter.format(row.zones())));
+            if (!row.zones().equals(requested)) {
+                html.append("<br><span class=\"muted\">No exact match. Cheapest covering cap.</span>");
+            }
+            html.append("</th><td>")
                     .append(HtmlTemplateRenderer.escape(PomMoneyFormatter.pounds(candidate.value())))
                     .append("</td><td>");
             List<String> summaries = CapApplicabilityDisplay.summaries(metadata.get("applicabilityDetails"));
@@ -9873,6 +9888,71 @@ public final class WebTicketingServlet extends HttpServlet {
             html.append("</td></tr>");
         }
         return html.append("</tbody></table>").toString();
+    }
+
+    private static String matchingTravelcardProductsFragment(
+            List<TravelcardProductConfiguration> products, ZoneSet zones
+    ) {
+        String heading = "<h2>Travelcards for these zones</h2>";
+        List<TravelcardProductConfiguration> exact = products.stream()
+                .filter(product -> product.zoneCoverage().equals(zones)).toList();
+        if (!exact.isEmpty()) {
+            return heading + publicTravelcardProductsFragment(exact);
+        }
+        Map<Integer, TravelcardProductConfiguration> cheapestByValidity = new LinkedHashMap<>();
+        products.stream().filter(product -> product.zoneCoverage().containsAll(zones))
+                .sorted(Comparator.comparingInt(TravelcardProductConfiguration::validityDays)
+                        .thenComparing(TravelcardProductConfiguration::fare)
+                        .thenComparing(TravelcardProductConfiguration::id))
+                .forEach(product -> cheapestByValidity.putIfAbsent(product.validityDays(), product));
+        if (cheapestByValidity.isEmpty()) {
+            return heading + "<p>No Travelcard covers all the selected zones.</p>";
+        }
+        return heading + "<p>No exact match. These are the cheapest covering Travelcards for each validity period.</p>"
+                + publicTravelcardProductsFragment(List.copyOf(cheapestByValidity.values()));
+    }
+
+    private static String surfacePricesFragment(
+            PublicFarePrices.SurfacePrices prices, List<PublicFareFinderInputService.Option> passengers
+    ) {
+        Map<String, String> names = new LinkedHashMap<>();
+        passengers.forEach(option -> names.put(option.value(), option.label()));
+        prices.fares().forEach(fare -> names.putIfAbsent(fare.passenger().value(), fare.passenger().value()));
+        prices.caps().forEach(cap -> names.putIfAbsent(cap.passenger().value(), cap.passenger().value()));
+        Map<String, Money> bus = new LinkedHashMap<>();
+        Map<String, Money> tram = new LinkedHashMap<>();
+        Map<String, Money> caps = new LinkedHashMap<>();
+        prices.fares().forEach(fare -> (fare.mode() == TransportMode.BUS ? bus : tram)
+                .put(fare.passenger().value(), fare.price()));
+        prices.caps().forEach(cap -> caps.put(cap.passenger().value(), cap.price()));
+        if (bus.isEmpty() && tram.isEmpty() && caps.isEmpty()) {
+            return "<p>No bus or tram fares or caps are currently published.</p>";
+        }
+        StringBuilder html = new StringBuilder("<table><thead><tr><th scope=\"col\">Passenger type</th>"
+                + "<th scope=\"col\">Bus single</th><th scope=\"col\">Tram single</th>"
+                + "<th scope=\"col\">Daily cap</th></tr></thead><tbody>");
+        names.forEach((id, name) -> html.append("<tr><th scope=\"row\">").append(HtmlTemplateRenderer.escape(name))
+                .append("</th><td>").append(surfacePrice(bus.get(id)))
+                .append("</td><td>").append(surfacePrice(tram.get(id)))
+                .append("</td><td>").append(surfacePrice(caps.get(id))).append("</td></tr>"));
+        return html.append("</tbody></table>").toString();
+    }
+
+    private static String surfacePrice(Money amount) {
+        return amount == null ? "Not published" : HtmlTemplateRenderer.escape(PomMoneyFormatter.pounds(amount));
+    }
+
+    private static String hopperDuration(Duration window) {
+        if (window.toSeconds() % 3600 == 0) {
+            long hours = window.toHours();
+            return hours + (hours == 1 ? " hour" : " hours");
+        }
+        if (window.toSeconds() % 60 == 0) {
+            long minutes = window.toMinutes();
+            return minutes + (minutes == 1 ? " minute" : " minutes");
+        }
+        long seconds = window.toSeconds();
+        return seconds + (seconds == 1 ? " second" : " seconds");
     }
 
     private static String publicFareFinderOptionsFragment(

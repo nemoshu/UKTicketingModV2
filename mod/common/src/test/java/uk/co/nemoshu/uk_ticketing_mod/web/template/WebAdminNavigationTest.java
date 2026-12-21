@@ -25,8 +25,8 @@ final class WebAdminNavigationTest {
     void linksThePrimaryProductSurfacesToStableManualSections() {
         assertTrue(templates.raw("home.html").contains("href=\"/manual/\""));
         assertTrue(templates.raw("fare-finder.html").contains("href=\"/manual/#surface-fare-finder\""));
-        assertTrue(templates.raw("fare-finder-caps.html").contains("href=\"/manual/#concept-caps\""));
-        assertTrue(templates.raw("fare-finder-travelcards.html").contains(
+        assertTrue(templates.raw("fare-finder-caps-and-travelcards.html").contains("href=\"/manual/#concept-caps\""));
+        assertTrue(templates.raw("fare-finder-caps-and-travelcards.html").contains(
                 "href=\"/manual/#concept-travelcards\""
         ));
         assertTrue(templates.raw("customer-home.html").contains(

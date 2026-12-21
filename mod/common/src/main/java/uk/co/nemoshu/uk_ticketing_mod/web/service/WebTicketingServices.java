@@ -2,6 +2,7 @@ package uk.co.nemoshu.uk_ticketing_mod.web.service;
 
 import uk.co.nemoshu.uk_ticketing_mod.core.common.RailwayClock;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.DefaultFareFinderCore;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.PublicFarePrices;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareFinderCore;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonConcessionClassRepository;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonFulInstructionRepository;
@@ -49,6 +50,7 @@ public final class WebTicketingServices {
     private final PublicFareFinderInputService publicFareFinderInputService;
     private final AdminPublishedFareDataReferences adminPublishedFareDataReferences;
     private final PublicSingleFareFinderService publicSingleFareFinderService;
+    private final PublicFarePrices publicFarePrices;
     private final FareFinderCore fareFinderCore;
 
     public WebTicketingServices(WorldTicketingDirectory directory) {
@@ -95,6 +97,7 @@ public final class WebTicketingServices {
         );
         publicSingleFareFinderService = new PublicSingleFareFinderService(directory.fareDataDirectory(),
                 gatelineProcessingSettingsRepository, surfaceTransportCatalogueRepository);
+        publicFarePrices = new PublicFarePrices(directory.fareDataDirectory());
         fareFinderCore = new DefaultFareFinderCore(directory.fareDataDirectory());
         adminBackOfficeService = new AdminBackOfficeService(
                 customerAccountRepository,
@@ -201,6 +204,10 @@ public final class WebTicketingServices {
 
     public SurfaceTransportAdminService surfaceTransportAdminService() {
         return surfaceTransportAdminService;
+    }
+
+    public PublicFarePrices publicFarePrices() {
+        return publicFarePrices;
     }
 
     public PublicSingleFareFinderService publicSingleFareFinderService() {

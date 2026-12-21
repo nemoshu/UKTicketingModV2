@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bus and tram fares</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell wide">
+    <p><a href="/fare-finder">Check travel costs</a></p>
+    <h1>Bus and tram fares</h1>
+
+    <section class="panel">
+        <h2>Pay as you go prices on {{date}}</h2>
+        {{prices}}
+    </section>
+
+    <section class="panel">
+        <h2>Hopper fare</h2>
+        <p>{{hopper}}</p>
+        <p>Rail fares are charged separately. A journey with no charge does not start a new Hopper window.
+            Reversing a charged tram touch-in ends the window it started. If an earlier bus or tram fare
+            left your balance negative, top up before using Hopper again.
+            You can still travel where a valid Travelcard covers the journey.</p>
+    </section>
+</main>
+</body>
+</html>
