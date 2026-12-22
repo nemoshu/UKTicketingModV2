@@ -1,30 +1,76 @@
 package uk.co.nemoshu.uk_ticketing_mod.web;
 
+import uk.co.nemoshu.uk_ticketing_mod.core.common.DiscountEntitlement;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.Money;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.PeakStatus;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.Candidate;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.JsonFareDataSnapshotStore;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.PublicFarePrices;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.QueryResult;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.SingleFareValue;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.TravelcardProductConfiguration;
+import uk.co.nemoshu.uk_ticketing_mod.web.service.AdminConfigurationBundleCodec;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.PublicFareFinderInputService;
+import uk.co.nemoshu.uk_ticketing_mod.web.service.PublicSingleFareFinderService;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.PublicSingleFareResult;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.PublicSingleFareTransition;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.PublicSingleFareTransitionKind;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class WebTicketingServletFareFinderRenderingTest {
+    @Test
+    void datedExampleShowsUnavailableForOmittedRailBZoneFiveRailcardFare(@TempDir Path directory) throws Exception {
+        String bundle;
+        try (var input = getClass().getResourceAsStream("/example-2026-11-02.json")) {
+            bundle = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        var decoded = new AdminConfigurationBundleCodec().decode(bundle);
+        assertTrue(decoded.accepted(), () -> decoded.messages().toString());
+        var snapshot = decoded.value().orElseThrow().fareDataSnapshots().orElseThrow().get(0);
+        assertEquals("2026-11-02", snapshot.get("validFrom").getAsString());
+        assertEquals(429, snapshot.getAsJsonArray("fareTable").size());
+        assertEquals(49, snapshot.getAsJsonArray("capLevels").size());
+        assertEquals(2, snapshot.getAsJsonArray("busTramFares").size());
+
+        // Exercise the missing combination on a test-only copy of the Zone 5 link.
+        // Its normal Rail A attribute plus a Metro attribute selects Rail B.
+        var edges = snapshot.getAsJsonObject("transportNetwork").getAsJsonArray("serviceEdges");
+        for (var element : edges) {
+            var edge = element.getAsJsonObject();
+            if ("mtr-nr-national-rail-AIF-ARS".equals(edge.get("id").getAsString())) {
+                edge.getAsJsonArray("tariffAttributes").add("v1_fare_scale_0");
+            }
+        }
+        new JsonFareDataSnapshotStore(directory).publish(snapshot.toString());
+        var finder = new PublicSingleFareFinderService(directory);
+        var from = new StationId("ARS");
+        var to = new StationId("AIF");
+        var date = LocalDate.of(2026, 11, 2);
+        var adult = finder.querySingleFare(from, to, date, DiscountEntitlement.ADULT)
+                .resolvedResult().candidates().get(0);
+        assertEquals("nr_t", adult.qualificationMetadata().get("resolvedFareScale"));
+        assertEquals(Money.ofPence(270), adult.value().fare(PeakStatus.OFF_PEAK).orElseThrow());
+
+        var railcard = finder.querySingleFare(from, to, date,
+                new DiscountEntitlement("national_rail_railcard_and_gold_card"));
+        assertTrue(railcard.resolvedResult().candidates().isEmpty());
+        assertTrue(renderSingleFare(railcard).contains("No single fare was found for this journey."));
+    }
+
     @Test
     void rendersSingleFareCandidatesAsPassengerRouteBlocksWithEscapedMetadata() throws Exception {
         String html = renderSingleFare(new QueryResult<>(List.of(new Candidate<>(

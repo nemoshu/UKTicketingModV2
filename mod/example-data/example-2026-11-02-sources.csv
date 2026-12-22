@@ -1,0 +1,481 @@
+Table,"Scale, cap or mode",Zones,Passenger,Period,Pence,Source detail,Source URL
+fareTable,Metro,1,Adult,Off-peak,300,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,1–2,Adult,Off-peak,310,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,2,Adult,Off-peak,220,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,1–3,Adult,Off-peak,330,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,2–3,Adult,Off-peak,230,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,1–4,Adult,Off-peak,360,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,3,Adult,Off-peak,220,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,2–4,Adult,Off-peak,240,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,1–5,Adult,Off-peak,380,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,3–4,Adult,Off-peak,230,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,2–5,Adult,Off-peak,250,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,1–6,Adult,Off-peak,400,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,4,Adult,Off-peak,220,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,3–5,Adult,Off-peak,240,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,2–6,Adult,Off-peak,260,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,1–7,Adult,Off-peak,520,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,4–5,Adult,Off-peak,230,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,3–6,Adult,Off-peak,250,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,2–7,Adult,Off-peak,370,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,1–8,Adult,Off-peak,520,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,5,Adult,Off-peak,220,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,4–6,Adult,Off-peak,240,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,2–8,Adult,Off-peak,380,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,1–9,Adult,Off-peak,530,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,3–7,Adult,Off-peak,250,"MD3464 Annex A4 | MD3517 Schedule A, section 2",https://www.london.gov.uk/media/111831/download#page=5 | https://www.london.gov.uk/media/113374/download#page=2
+fareTable,Metro,5–6,Adult,Off-peak,230,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,2–9,Adult,Off-peak,380,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,3–8,Adult,Off-peak,250,"MD3464 Annex A4 | MD3517 Schedule A, section 2",https://www.london.gov.uk/media/111831/download#page=5 | https://www.london.gov.uk/media/113374/download#page=2
+fareTable,Metro,4–7,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,6,Adult,Off-peak,220,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro,3–9,Adult,Off-peak,250,"MD3464 Annex A4 | MD3517 Schedule A, section 2",https://www.london.gov.uk/media/111831/download#page=5 | https://www.london.gov.uk/media/113374/download#page=2
+fareTable,Metro,4–8,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,5–7,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,4–9,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,5–8,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,6–7,Adult,Off-peak,210,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,5–9,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,6–8,Adult,Off-peak,230,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,7,Adult,Off-peak,200,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,7–8,Adult,Off-peak,210,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,6–9,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,8,Adult,Off-peak,200,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,7–9,Adult,Off-peak,220,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,8–9,Adult,Off-peak,210,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,9,Adult,Off-peak,200,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,1,Adult,Peak,310,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,1–2,Adult,Peak,360,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,2,Adult,Peak,230,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,1–3,Adult,Peak,390,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,2–3,Adult,Peak,250,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,1–4,Adult,Peak,480,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,3,Adult,Peak,230,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,2–4,Adult,Peak,320,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,1–5,Adult,Peak,530,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,3–4,Adult,Peak,250,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,2–5,Adult,Peak,340,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,1–6,Adult,Peak,590,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,4,Adult,Peak,230,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,3–5,Adult,Peak,320,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,2–6,Adult,Peak,380,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,1–7,Adult,Peak,710,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,4–5,Adult,Peak,250,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,3–6,Adult,Peak,340,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,2–7,Adult,Peak,520,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,1–8,Adult,Peak,870,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,5,Adult,Peak,230,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,4–6,Adult,Peak,320,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,3–7,Adult,Peak,420,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,2–8,Adult,Peak,590,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,1–9,Adult,Peak,880,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,5–6,Adult,Peak,250,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,4–7,Adult,Peak,340,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,3–8,Adult,Peak,510,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,2–9,Adult,Peak,590,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,5–7,Adult,Peak,310,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,4–8,Adult,Peak,420,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,6,Adult,Peak,230,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro,3–9,Adult,Peak,530,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,6–7,Adult,Peak,230,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,5–8,Adult,Peak,340,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,4–9,Adult,Peak,430,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,7,Adult,Peak,210,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,6–8,Adult,Peak,310,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,5–9,Adult,Peak,370,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,7–8,Adult,Peak,230,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,6–9,Adult,Peak,320,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,8,Adult,Peak,210,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,7–9,Adult,Peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,8–9,Adult,Peak,230,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,9,Adult,Peak,210,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro,1,Railcard / Gold Card,Off-peak,195,"Charing Cross to Baker Street, Railcard Oyster off-peak",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUCHX&PassengerType=Railcard&ToId=940GZZLUBST
+fareTable,Metro,1–2,Railcard / Gold Card,Off-peak,205,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUFYR
+fareTable,Metro,2,Railcard / Gold Card,Off-peak,145,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUSWC&PassengerType=Railcard&ToId=940GZZLUFYR
+fareTable,Metro,1–3,Railcard / Gold Card,Off-peak,215,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUDOH
+fareTable,Metro,2–3,Railcard / Gold Card,Off-peak,150,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=940GZZLUDOH
+fareTable,Metro,1–4,Railcard / Gold Card,Off-peak,235,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUWYP
+fareTable,Metro,3,Railcard / Gold Card,Off-peak,145,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=940GZZLUNDN
+fareTable,Metro,1–5,Railcard / Gold Card,Off-peak,250,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUNHA
+fareTable,Metro,2–4,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=940GZZLUWYP
+fareTable,Metro,1–6,Railcard / Gold Card,Off-peak,265,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUNWH
+fareTable,Metro,2–5,Railcard / Gold Card,Off-peak,165,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=940GZZLUNHA
+fareTable,Metro,3–4,Railcard / Gold Card,Off-peak,150,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=940GZZLUWYP
+fareTable,Metro,1–7,Railcard / Gold Card,Off-peak,345,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro,2–6,Railcard / Gold Card,Off-peak,170,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=940GZZLUNWH
+fareTable,Metro,3–5,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=940GZZLUNHA
+fareTable,Metro,4,Railcard / Gold Card,Off-peak,145,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUPRD&PassengerType=Railcard&ToId=940GZZLUNKP
+fareTable,Metro,1–8,Railcard / Gold Card,Off-peak,345,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro,2–7,Railcard / Gold Card,Off-peak,245,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro,3–6,Railcard / Gold Card,Off-peak,165,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=940GZZLUNWH
+fareTable,Metro,4–5,Railcard / Gold Card,Off-peak,150,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUWYP&PassengerType=Railcard&ToId=940GZZLUNHA
+fareTable,Metro,1–9,Railcard / Gold Card,Off-peak,350,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro,2–8,Railcard / Gold Card,Off-peak,250,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro,3–7,Railcard / Gold Card,Off-peak,165,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro,4–6,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUWYP&PassengerType=Railcard&ToId=940GZZLUNWH
+fareTable,Metro,5,Railcard / Gold Card,Off-peak,145,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNHA&PassengerType=Railcard&ToId=940GZZLUPNR
+fareTable,Metro,2–9,Railcard / Gold Card,Off-peak,250,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro,3–8,Railcard / Gold Card,Off-peak,165,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro,4–7,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUWYP&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro,5–6,Railcard / Gold Card,Off-peak,150,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNHA&PassengerType=Railcard&ToId=940GZZLUNWH
+fareTable,Metro,3–9,Railcard / Gold Card,Off-peak,165,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro,4–8,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUWYP&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro,5–7,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNHA&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro,6,Railcard / Gold Card,Off-peak,145,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNWH&PassengerType=Railcard&ToId=940GZZLUNOW
+fareTable,Metro,4–9,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUWYP&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro,5–8,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNHA&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro,6–7,Railcard / Gold Card,Off-peak,135,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNWH&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro,5–9,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNHA&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro,6–8,Railcard / Gold Card,Off-peak,150,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNWH&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro,7,Railcard / Gold Card,Off-peak,130,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUCXY&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro,6–9,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNWH&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro,7–8,Railcard / Gold Card,Off-peak,135,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLURKW&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro,7–9,Railcard / Gold Card,Off-peak,145,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLURKW&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro,8,Railcard / Gold Card,Off-peak,130,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GBUSHYDC&PassengerType=Railcard&ToId=910GWATFDHS
+fareTable,Metro,8–9,Railcard / Gold Card,Off-peak,135,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GCHLFNAL&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro-Rail,1,Adult,Off-peak,300,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,1–2,Adult,Off-peak,310,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,2,Adult,Off-peak,220,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,1–3,Adult,Off-peak,330,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,2–3,Adult,Off-peak,230,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,1–4,Adult,Off-peak,360,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,3,Adult,Off-peak,220,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,2–4,Adult,Off-peak,240,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,1–5,Adult,Off-peak,380,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,3–4,Adult,Off-peak,230,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,2–5,Adult,Off-peak,250,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,1–6,Adult,Off-peak,400,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,4,Adult,Off-peak,220,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,3–5,Adult,Off-peak,240,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,2–6,Adult,Off-peak,260,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,1–7,Adult,Off-peak,520,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,4–5,Adult,Off-peak,230,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,3–6,Adult,Off-peak,250,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,2–7,Adult,Off-peak,370,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,1–8,Adult,Off-peak,520,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,5,Adult,Off-peak,220,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,4–6,Adult,Off-peak,240,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,2–8,Adult,Off-peak,380,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,1–9,Adult,Off-peak,530,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,3–7,Adult,Off-peak,250,"MD3464 Annex A4 | MD3517 Schedule A, section 2",https://www.london.gov.uk/media/111831/download#page=5 | https://www.london.gov.uk/media/113374/download#page=2
+fareTable,Metro-Rail,5–6,Adult,Off-peak,230,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,2–9,Adult,Off-peak,380,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,3–8,Adult,Off-peak,250,"MD3464 Annex A4 | MD3517 Schedule A, section 2",https://www.london.gov.uk/media/111831/download#page=5 | https://www.london.gov.uk/media/113374/download#page=2
+fareTable,Metro-Rail,4–7,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,6,Adult,Off-peak,220,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Metro-Rail,3–9,Adult,Off-peak,250,"MD3464 Annex A4 | MD3517 Schedule A, section 2",https://www.london.gov.uk/media/111831/download#page=5 | https://www.london.gov.uk/media/113374/download#page=2
+fareTable,Metro-Rail,4–8,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,5–7,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,4–9,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,5–8,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,6–7,Adult,Off-peak,210,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,5–9,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,6–8,Adult,Off-peak,230,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,7,Adult,Off-peak,200,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,7–8,Adult,Off-peak,210,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,6–9,Adult,Off-peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,8,Adult,Off-peak,200,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,7–9,Adult,Off-peak,220,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,8–9,Adult,Off-peak,210,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,9,Adult,Off-peak,200,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,1,Adult,Peak,310,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,1–2,Adult,Peak,360,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,2,Adult,Peak,230,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,1–3,Adult,Peak,390,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,2–3,Adult,Peak,250,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,1–4,Adult,Peak,480,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,3,Adult,Peak,230,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,2–4,Adult,Peak,320,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,1–5,Adult,Peak,530,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,3–4,Adult,Peak,250,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,2–5,Adult,Peak,340,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,1–6,Adult,Peak,590,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,4,Adult,Peak,230,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,3–5,Adult,Peak,320,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,2–6,Adult,Peak,380,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,1–7,Adult,Peak,710,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,4–5,Adult,Peak,250,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,3–6,Adult,Peak,340,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,2–7,Adult,Peak,520,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,1–8,Adult,Peak,870,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,5,Adult,Peak,230,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,4–6,Adult,Peak,320,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,3–7,Adult,Peak,420,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,2–8,Adult,Peak,590,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,1–9,Adult,Peak,880,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,5–6,Adult,Peak,250,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,4–7,Adult,Peak,340,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,3–8,Adult,Peak,510,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,2–9,Adult,Peak,590,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,5–7,Adult,Peak,310,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,4–8,Adult,Peak,420,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,6,Adult,Peak,230,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Metro-Rail,3–9,Adult,Peak,530,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,6–7,Adult,Peak,230,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,5–8,Adult,Peak,340,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,4–9,Adult,Peak,430,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,7,Adult,Peak,210,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,6–8,Adult,Peak,310,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,5–9,Adult,Peak,370,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,7–8,Adult,Peak,230,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,6–9,Adult,Peak,320,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,8,Adult,Peak,210,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,7–9,Adult,Peak,240,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,8–9,Adult,Peak,230,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,9,Adult,Peak,210,MD3464 Annex A4,https://www.london.gov.uk/media/111831/download#page=5
+fareTable,Metro-Rail,1,Railcard / Gold Card,Off-peak,195,"Charing Cross to Baker Street, Railcard Oyster off-peak",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUCHX&PassengerType=Railcard&ToId=940GZZLUBST
+fareTable,Metro-Rail,1–2,Railcard / Gold Card,Off-peak,205,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUFYR
+fareTable,Metro-Rail,2,Railcard / Gold Card,Off-peak,145,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUSWC&PassengerType=Railcard&ToId=940GZZLUFYR
+fareTable,Metro-Rail,1–3,Railcard / Gold Card,Off-peak,215,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUDOH
+fareTable,Metro-Rail,2–3,Railcard / Gold Card,Off-peak,150,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=940GZZLUDOH
+fareTable,Metro-Rail,1–4,Railcard / Gold Card,Off-peak,235,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUWYP
+fareTable,Metro-Rail,3,Railcard / Gold Card,Off-peak,145,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=940GZZLUNDN
+fareTable,Metro-Rail,1–5,Railcard / Gold Card,Off-peak,250,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUNHA
+fareTable,Metro-Rail,2–4,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=940GZZLUWYP
+fareTable,Metro-Rail,1–6,Railcard / Gold Card,Off-peak,265,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUNWH
+fareTable,Metro-Rail,2–5,Railcard / Gold Card,Off-peak,165,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=940GZZLUNHA
+fareTable,Metro-Rail,3–4,Railcard / Gold Card,Off-peak,150,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=940GZZLUWYP
+fareTable,Metro-Rail,1–7,Railcard / Gold Card,Off-peak,345,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro-Rail,2–6,Railcard / Gold Card,Off-peak,170,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=940GZZLUNWH
+fareTable,Metro-Rail,3–5,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=940GZZLUNHA
+fareTable,Metro-Rail,4,Railcard / Gold Card,Off-peak,145,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUPRD&PassengerType=Railcard&ToId=940GZZLUNKP
+fareTable,Metro-Rail,1–8,Railcard / Gold Card,Off-peak,345,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro-Rail,2–7,Railcard / Gold Card,Off-peak,245,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro-Rail,3–6,Railcard / Gold Card,Off-peak,165,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=940GZZLUNWH
+fareTable,Metro-Rail,4–5,Railcard / Gold Card,Off-peak,150,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUWYP&PassengerType=Railcard&ToId=940GZZLUNHA
+fareTable,Metro-Rail,1–9,Railcard / Gold Card,Off-peak,350,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro-Rail,2–8,Railcard / Gold Card,Off-peak,250,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro-Rail,3–7,Railcard / Gold Card,Off-peak,165,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro-Rail,4–6,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUWYP&PassengerType=Railcard&ToId=940GZZLUNWH
+fareTable,Metro-Rail,5,Railcard / Gold Card,Off-peak,145,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNHA&PassengerType=Railcard&ToId=940GZZLUPNR
+fareTable,Metro-Rail,2–9,Railcard / Gold Card,Off-peak,250,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUFYR&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro-Rail,3–8,Railcard / Gold Card,Off-peak,165,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro-Rail,4–7,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUWYP&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro-Rail,5–6,Railcard / Gold Card,Off-peak,150,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNHA&PassengerType=Railcard&ToId=940GZZLUNWH
+fareTable,Metro-Rail,3–9,Railcard / Gold Card,Off-peak,165,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUDOH&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro-Rail,4–8,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUWYP&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro-Rail,5–7,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNHA&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro-Rail,6,Railcard / Gold Card,Off-peak,145,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNWH&PassengerType=Railcard&ToId=940GZZLUNOW
+fareTable,Metro-Rail,4–9,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUWYP&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro-Rail,5–8,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNHA&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro-Rail,6–7,Railcard / Gold Card,Off-peak,135,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNWH&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro-Rail,5–9,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNHA&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro-Rail,6–8,Railcard / Gold Card,Off-peak,150,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNWH&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro-Rail,7,Railcard / Gold Card,Off-peak,130,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUCXY&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Metro-Rail,6–9,Railcard / Gold Card,Off-peak,155,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUNWH&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro-Rail,7–8,Railcard / Gold Card,Off-peak,135,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLURKW&PassengerType=Railcard&ToId=910GCHLFNAL
+fareTable,Metro-Rail,7–9,Railcard / Gold Card,Off-peak,145,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLURKW&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Metro-Rail,8,Railcard / Gold Card,Off-peak,130,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GBUSHYDC&PassengerType=Railcard&ToId=910GWATFDHS
+fareTable,Metro-Rail,8–9,Railcard / Gold Card,Off-peak,135,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GCHLFNAL&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Rail A,1,Adult,Off-peak,300,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,1–2,Adult,Off-peak,320,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,2,Adult,Off-peak,270,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,1–3,Adult,Off-peak,370,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,2–3,Adult,Off-peak,300,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,1–4,Adult,Off-peak,400,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,3,Adult,Off-peak,270,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,1–5,Adult,Off-peak,440,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,2–4,Adult,Off-peak,320,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,1–6,Adult,Off-peak,520,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,3–4,Adult,Off-peak,300,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,2–5,Adult,Off-peak,370,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,4,Adult,Off-peak,270,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,3–5,Adult,Off-peak,320,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,2–6,Adult,Off-peak,390,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,1–7,Adult,Off-peak,570,"Via West Hampstead Thameslink/West Hampstead and Willesden Junction, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GSTJOHNS&PassengerType=Adult&ToId=910GCRPNDPK
+fareTable,Rail A,4–5,Adult,Off-peak,300,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,3–6,Adult,Off-peak,370,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,1–8,Adult,Off-peak,570,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GLNDNBDC&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail A,2–7,Adult,Off-peak,420,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GWDWTOWN&PassengerType=Adult&ToId=910GCRPNDPK
+fareTable,Rail A,5,Adult,Off-peak,270,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,4–6,Adult,Off-peak,320,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,2–8,Adult,Off-peak,420,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GSTJOHNS&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail A,5–6,Adult,Off-peak,300,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,3–8,Adult,Off-peak,370,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GHTHRGRN&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail A,6,Adult,Off-peak,270,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail A,4–8,Adult,Off-peak,370,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GGRVPK&PassengerType=Adult&ToId=910GSWLY
+fareTable,Rail A,5–8,Adult,Off-peak,370,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GPETSWD&PassengerType=Adult&ToId=910GSWLY
+fareTable,Rail A,6–8,Adult,Off-peak,320,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GSLADEGN&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail A,1,Adult,Peak,370,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,1–2,Adult,Peak,390,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,2,Adult,Peak,300,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,1–3,Adult,Peak,460,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,2–3,Adult,Peak,360,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,1–4,Adult,Peak,530,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,3,Adult,Peak,300,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,1–5,Adult,Peak,660,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,2–4,Adult,Peak,400,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,1–6,Adult,Peak,850,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,3–4,Adult,Peak,360,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,2–5,Adult,Peak,480,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,1–7,Adult,Peak,850,"Via West Hampstead Thameslink/West Hampstead and Willesden Junction, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GSTJOHNS&PassengerType=Adult&ToId=910GCRPNDPK
+fareTable,Rail A,3–5,Adult,Peak,400,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,4,Adult,Peak,300,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,2–6,Adult,Peak,550,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,1–8,Adult,Peak,960,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GLNDNBDC&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail A,4–5,Adult,Peak,360,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,3–6,Adult,Peak,480,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,2–7,Adult,Peak,580,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GWDWTOWN&PassengerType=Adult&ToId=910GCRPNDPK
+fareTable,Rail A,4–6,Adult,Peak,400,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,5,Adult,Peak,300,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,2–8,Adult,Peak,650,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GSTJOHNS&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail A,5–6,Adult,Peak,360,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,3–8,Adult,Peak,580,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GHTHRGRN&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail A,6,Adult,Peak,300,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail A,4–8,Adult,Peak,480,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GGRVPK&PassengerType=Adult&ToId=910GSWLY
+fareTable,Rail A,5–8,Adult,Peak,480,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GPETSWD&PassengerType=Adult&ToId=910GSWLY
+fareTable,Rail A,6–8,Adult,Peak,400,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GSLADEGN&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail A,1,Railcard / Gold Card,Off-peak,195,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GLNDNBDC&PassengerType=Railcard&ToId=910GCHRX
+fareTable,Rail A,1–2,Railcard / Gold Card,Off-peak,210,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GLNDNBDC&PassengerType=Railcard&ToId=910GSTJOHNS
+fareTable,Rail A,2,Railcard / Gold Card,Off-peak,175,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GNWCRELL&PassengerType=Railcard&ToId=910GSTJOHNS
+fareTable,Rail A,1–3,Railcard / Gold Card,Off-peak,245,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GLNDNBDC&PassengerType=Railcard&ToId=910GHTHRGRN
+fareTable,Rail A,2–3,Railcard / Gold Card,Off-peak,195,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GSTJOHNS&PassengerType=Railcard&ToId=910GHTHRGRN
+fareTable,Rail A,1–4,Railcard / Gold Card,Off-peak,265,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GLNDNBDC&PassengerType=Railcard&ToId=910GGRVPK
+fareTable,Rail A,3,Railcard / Gold Card,Off-peak,175,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GLDYW&PassengerType=Railcard&ToId=910GCATFBDG
+fareTable,Rail A,1–5,Railcard / Gold Card,Off-peak,290,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GLNDNBDC&PassengerType=Railcard&ToId=910GCHSLHRS
+fareTable,Rail A,2–4,Railcard / Gold Card,Off-peak,210,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GSTJOHNS&PassengerType=Railcard&ToId=910GGRVPK
+fareTable,Rail A,1–6,Railcard / Gold Card,Off-peak,345,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GLNDNBDC&PassengerType=Railcard&ToId=910GORPNGTN
+fareTable,Rail A,3–4,Railcard / Gold Card,Off-peak,195,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GHTHRGRN&PassengerType=Railcard&ToId=910GGRVPK
+fareTable,Rail A,2–5,Railcard / Gold Card,Off-peak,245,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GSTJOHNS&PassengerType=Railcard&ToId=910GCHSLHRS
+fareTable,Rail A,1–7,Railcard / Gold Card,Off-peak,375,"Via West Hampstead Thameslink/West Hampstead and Willesden Junction, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GSTJOHNS&PassengerType=Railcard&ToId=910GCRPNDPK
+fareTable,Rail A,3–5,Railcard / Gold Card,Off-peak,210,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GHTHRGRN&PassengerType=Railcard&ToId=910GCHSLHRS
+fareTable,Rail A,4,Railcard / Gold Card,Off-peak,175,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GGRVPK&PassengerType=Railcard&ToId=910GELMW
+fareTable,Rail A,2–6,Railcard / Gold Card,Off-peak,255,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GSTJOHNS&PassengerType=Railcard&ToId=910GORPNGTN
+fareTable,Rail A,1–8,Railcard / Gold Card,Off-peak,375,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GLNDNBDC&PassengerType=Railcard&ToId=910GDARTFD
+fareTable,Rail A,4–5,Railcard / Gold Card,Off-peak,195,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GGRVPK&PassengerType=Railcard&ToId=910GCHSLHRS
+fareTable,Rail A,3–6,Railcard / Gold Card,Off-peak,245,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GHTHRGRN&PassengerType=Railcard&ToId=910GORPNGTN
+fareTable,Rail A,2–7,Railcard / Gold Card,Off-peak,275,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GWDWTOWN&PassengerType=Railcard&ToId=910GCRPNDPK
+fareTable,Rail A,4–6,Railcard / Gold Card,Off-peak,210,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GGRVPK&PassengerType=Railcard&ToId=910GORPNGTN
+fareTable,Rail A,5,Railcard / Gold Card,Off-peak,175,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GCHSLHRS&PassengerType=Railcard&ToId=910GPETSWD
+fareTable,Rail A,2–8,Railcard / Gold Card,Off-peak,275,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GSTJOHNS&PassengerType=Railcard&ToId=910GDARTFD
+fareTable,Rail A,5–6,Railcard / Gold Card,Off-peak,195,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GCHSLHRS&PassengerType=Railcard&ToId=910GORPNGTN
+fareTable,Rail A,3–8,Railcard / Gold Card,Off-peak,245,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GHTHRGRN&PassengerType=Railcard&ToId=910GDARTFD
+fareTable,Rail A,6,Railcard / Gold Card,Off-peak,175,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GERITH&PassengerType=Railcard&ToId=910GSLADEGN
+fareTable,Rail A,4–8,Railcard / Gold Card,Off-peak,245,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GGRVPK&PassengerType=Railcard&ToId=910GSWLY
+fareTable,Rail A,5–8,Railcard / Gold Card,Off-peak,245,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GPETSWD&PassengerType=Railcard&ToId=910GSWLY
+fareTable,Rail A,6–8,Railcard / Gold Card,Off-peak,210,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GSLADEGN&PassengerType=Railcard&ToId=910GDARTFD
+fareTable,Rail B,1,Adult,Peak,550,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,1–2,Adult,Peak,590,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,1–3,Adult,Peak,660,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,2,Adult,Peak,300,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,1–4,Adult,Peak,730,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,2–3,Adult,Peak,360,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,1–5,Adult,Peak,880,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,2–4,Adult,Peak,400,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,3,Adult,Peak,300,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,1–6,Adult,Peak,1040,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,2–5,Adult,Peak,480,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,3–4,Adult,Peak,360,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,1–7,Adult,Peak,1040,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GHTHRGRN&PassengerType=Adult&ToId=940GZZLUWAF
+fareTable,Rail B,2–6,Adult,Peak,550,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,3–5,Adult,Peak,400,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,4,Adult,Peak,300,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,1–8,Adult,Peak,1040,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail B,3–6,Adult,Peak,480,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,4–5,Adult,Peak,360,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,1–9,Adult,Peak,1040,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GHTHRGRN&PassengerType=Adult&ToId=940GZZLUAMS
+fareTable,Rail B,2–8,Adult,Peak,650,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZDLISL&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail B,4–6,Adult,Peak,400,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,5,Adult,Peak,300,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,3–8,Adult,Peak,580,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZDLWSV&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail B,5–6,Adult,Peak,360,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,6,Adult,Peak,300,MD3464 Annex A1 PEAK,https://www.london.gov.uk/media/111831/download#page=1
+fareTable,Rail B,1,Adult,Off-peak,480,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,1–2,Adult,Off-peak,510,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,1–3,Adult,Off-peak,540,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,2,Adult,Off-peak,270,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,1–4,Adult,Off-peak,590,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,2–3,Adult,Off-peak,300,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,1–5,Adult,Off-peak,630,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,2–4,Adult,Off-peak,320,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,3,Adult,Off-peak,270,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,1–6,Adult,Off-peak,700,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,2–5,Adult,Off-peak,370,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,3–4,Adult,Off-peak,300,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,1–7,Adult,Off-peak,700,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GHTHRGRN&PassengerType=Adult&ToId=940GZZLUWAF
+fareTable,Rail B,2–6,Adult,Off-peak,390,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,3–5,Adult,Off-peak,320,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,4,Adult,Off-peak,270,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,1–8,Adult,Off-peak,700,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail B,3–6,Adult,Off-peak,370,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,4–5,Adult,Off-peak,300,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,1–9,Adult,Off-peak,700,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GHTHRGRN&PassengerType=Adult&ToId=940GZZLUAMS
+fareTable,Rail B,2–8,Adult,Off-peak,420,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZDLISL&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail B,4–6,Adult,Off-peak,320,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,5,Adult,Off-peak,270,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,5–6,Adult,Off-peak,300,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,4–8,Adult,Off-peak,370,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GWOLWXR&PassengerType=Adult&ToId=910GDARTFD
+fareTable,Rail B,6,Adult,Off-peak,270,MD3464 Annex A1 OFF_PEAK,https://www.london.gov.uk/media/111831/download#page=2
+fareTable,Rail B,1–2,Railcard / Gold Card,Off-peak,335,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=910GSTJOHNS
+fareTable,Rail B,1–3,Railcard / Gold Card,Off-peak,355,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=910GHTHRGRN
+fareTable,Rail B,2,Railcard / Gold Card,Off-peak,175,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZDLISL&PassengerType=Railcard&ToId=910GDEPTFD
+fareTable,Rail B,1–4,Railcard / Gold Card,Off-peak,390,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=910GGRVPK
+fareTable,Rail B,2–3,Railcard / Gold Card,Off-peak,195,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZDLISL&PassengerType=Railcard&ToId=910GCRLN
+fareTable,Rail B,1–5,Railcard / Gold Card,Off-peak,415,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=910GCHSLHRS
+fareTable,Rail B,2–4,Railcard / Gold Card,Off-peak,210,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZDLISL&PassengerType=Railcard&ToId=910GGRVPK
+fareTable,Rail B,3,Railcard / Gold Card,Off-peak,175,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUWIP&PassengerType=Railcard&ToId=910GERLFLD
+fareTable,Rail B,1–6,Railcard / Gold Card,Off-peak,465,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=910GORPNGTN
+fareTable,Rail B,2–5,Railcard / Gold Card,Off-peak,245,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZDLISL&PassengerType=Railcard&ToId=910GCHSLHRS
+fareTable,Rail B,3–4,Railcard / Gold Card,Off-peak,195,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZDLWSV&PassengerType=Railcard&ToId=910GWOLWCDY
+fareTable,Rail B,1–7,Railcard / Gold Card,Off-peak,465,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GHTHRGRN&PassengerType=Railcard&ToId=940GZZLUWAF
+fareTable,Rail B,2–6,Railcard / Gold Card,Off-peak,255,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZDLISL&PassengerType=Railcard&ToId=910GORPNGTN
+fareTable,Rail B,3–5,Railcard / Gold Card,Off-peak,210,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZDLWSV&PassengerType=Railcard&ToId=910GCHSLHRS
+fareTable,Rail B,4,Railcard / Gold Card,Off-peak,175,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUKWG&PassengerType=Railcard&ToId=910GSTMGTS
+fareTable,Rail B,1–8,Railcard / Gold Card,Off-peak,465,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUBST&PassengerType=Railcard&ToId=910GDARTFD
+fareTable,Rail B,3–6,Railcard / Gold Card,Off-peak,245,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZDLWSV&PassengerType=Railcard&ToId=910GORPNGTN
+fareTable,Rail B,4–5,Railcard / Gold Card,Off-peak,195,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUKWG&PassengerType=Railcard&ToId=910GTWCKNHM
+fareTable,Rail B,1–9,Railcard / Gold Card,Off-peak,465,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GHTHRGRN&PassengerType=Railcard&ToId=940GZZLUAMS
+fareTable,Rail B,4–6,Railcard / Gold Card,Off-peak,210,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZLUKWG&PassengerType=Railcard&ToId=910GFELTHAM
+fareTable,Rail B,3–8,Railcard / Gold Card,Off-peak,245,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=940GZZDLWSV&PassengerType=Railcard&ToId=910GDARTFD
+fareTable,Rail B,4–8,Railcard / Gold Card,Off-peak,245,"Default route, Oyster",https://tfl.gov.uk/faresdata/singlefarefinderresult?FromId=910GWOLWXR&PassengerType=Railcard&ToId=910GDARTFD
+capLevels,off_peak,1,Adult,,890,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,all_day,1–9,Adult,,2330,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,off_peak,1–8,sixteen_to_eighteen_zip,,815,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/16pluszipoysterphotocardfares.pdf?id=87eff197-60a1-4163-ab2c-ffef37591f2e&type=document#page=1
+capLevels,all_day,1–4,sixteen_to_eighteen_zip,,640,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/16pluszipoysterphotocardfares.pdf?id=87eff197-60a1-4163-ab2c-ffef37591f2e&type=document#page=1
+capLevels,off_peak,1–3,Adult,,1050,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,off_peak,1–7,Railcard / Gold Card,,1085,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,all_day,1–3,Adult,,1050,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,all_day,1–3,sixteen_to_eighteen_zip,,525,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/16pluszipoysterphotocardfares.pdf?id=87eff197-60a1-4163-ab2c-ffef37591f2e&type=document#page=1
+capLevels,off_peak,1–3,Railcard / Gold Card,,695,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,all_day,1–5,sixteen_to_eighteen_zip,,765,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/16pluszipoysterphotocardfares.pdf?id=87eff197-60a1-4163-ab2c-ffef37591f2e&type=document#page=1
+capLevels,all_day,1–2,Adult,,890,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,off_peak,1–6,Railcard / Gold Card,,1085,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,all_day,1–6,sixteen_to_eighteen_zip,,815,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/16pluszipoysterphotocardfares.pdf?id=87eff197-60a1-4163-ab2c-ffef37591f2e&type=document#page=1
+capLevels,off_peak,1–9,Adult,,1630,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,off_peak,1–4,Railcard / Gold Card,,850,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,all_day,1–4,Adult,,1280,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,off_peak,1–7,Adult,,1630,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,all_day,1,Adult,,890,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,all_day,1–5,Railcard / Gold Card,,1530,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,all_day,1–7,Railcard / Gold Card,,1780,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,all_day,1–8,Railcard / Gold Card,,2100,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,all_day,1–9,Railcard / Gold Card,,2330,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,all_day,1,sixteen_to_eighteen_zip,,445,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/16pluszipoysterphotocardfares.pdf?id=87eff197-60a1-4163-ab2c-ffef37591f2e&type=document#page=1
+capLevels,all_day,1–6,Railcard / Gold Card,,1630,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,off_peak,1–7,sixteen_to_eighteen_zip,,815,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/16pluszipoysterphotocardfares.pdf?id=87eff197-60a1-4163-ab2c-ffef37591f2e&type=document#page=1
+capLevels,all_day,1–7,Adult,,1780,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,all_day,1–6,Adult,,1630,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,off_peak,1–2,Adult,,890,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,off_peak,1–5,Railcard / Gold Card,,1015,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,all_day,1–9,sixteen_to_eighteen_zip,,1165,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/16pluszipoysterphotocardfares.pdf?id=87eff197-60a1-4163-ab2c-ffef37591f2e&type=document#page=1
+capLevels,all_day,1–8,sixteen_to_eighteen_zip,,1050,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/16pluszipoysterphotocardfares.pdf?id=87eff197-60a1-4163-ab2c-ffef37591f2e&type=document#page=1
+capLevels,all_day,1–3,Railcard / Gold Card,,1050,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,all_day,1–4,Railcard / Gold Card,,1280,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,bus_tram_daily,,Adult,,555,"MD3517 Schedule B, section 2",https://www.london.gov.uk/media/113374/download#page=4
+capLevels,bus_tram_daily,,Railcard / Gold Card,,555,"MD3517 Schedule B, section 2 | TfL fares manual section 8 states no bus or tram discount",https://www.london.gov.uk/media/113374/download#page=4 | https://foi.tfl.gov.uk/FOI-1000-2526/Book%201%20Fares%20and%20Tickets%20-%20FOI%20Request%20-%20June%202025_Redacted.pdf#page=23
+capLevels,all_day,1,Railcard / Gold Card,,890,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,bus_tram_daily,,sixteen_to_eighteen_zip,,270,"MD3517 Schedule B, section 2",https://www.london.gov.uk/media/113374/download#page=4
+capLevels,all_day,1–2,Railcard / Gold Card,,890,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,off_peak,1–9,Railcard / Gold Card,,1085,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,off_peak,1,Railcard / Gold Card,,590,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,all_day,1–5,Adult,,1530,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,all_day,1–8,Adult,,2100,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,off_peak,1–8,Adult,,1630,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,off_peak,1–9,sixteen_to_eighteen_zip,,815,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/16pluszipoysterphotocardfares.pdf?id=87eff197-60a1-4163-ab2c-ffef37591f2e&type=document#page=1
+capLevels,off_peak,1–4,Adult,,1280,2026 daily peak and off-peak caps,https://content.tfl.gov.uk/adult-fares.pdf#page=1
+capLevels,off_peak,1–8,Railcard / Gold Card,,1085,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,off_peak,1–2,Railcard / Gold Card,,590,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/railcardfares.pdf?id=3a105fb8-7a86-4772-a588-2ac6affb542b&type=document#page=1
+capLevels,all_day,1–2,sixteen_to_eighteen_zip,,445,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/16pluszipoysterphotocardfares.pdf?id=87eff197-60a1-4163-ab2c-ffef37591f2e&type=document#page=1
+capLevels,all_day,1–7,sixteen_to_eighteen_zip,,890,2026 daily peak and off-peak caps,https://tfl.gov.uk/api/document/16pluszipoysterphotocardfares.pdf?id=87eff197-60a1-4163-ab2c-ffef37591f2e&type=document#page=1
+busTramFares,BUS,,Adult,,185,"MD3517 Schedule B, section 2",https://www.london.gov.uk/media/113374/download#page=4
+busTramFares,TRAM,,Adult,,185,"MD3517 Schedule B, section 2",https://www.london.gov.uk/media/113374/download#page=4
