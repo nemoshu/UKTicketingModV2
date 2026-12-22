@@ -1,5 +1,10 @@
 # Example Fare Data
 
+For the separate [2 November 2026 example](example-2026-11-02.md), see its
+import instructions, price sources and 26 unavailable fares.
+
+## Original migrated example
+
 `v1-migrated-configuration-bundle.json` is a schema-version 1 administrator
 configuration bundle. It can be submitted directly through the administrator
 configuration import screen. The bundle contains only the fare-data section, so
