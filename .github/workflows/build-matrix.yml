@@ -6,7 +6,8 @@ name: Build matrix
 # Gradle itself runs on ci/targets.json gradle_host_java; compilers, tests and the installed server run on
 # each target's game Java, which is installed first and handed to Gradle's toolchain resolution by path.
 
-# CI budget (#341): the account has a fixed 3,000 Actions minutes a month and a full run costs ~15 billed minutes.
+# CI budget (#341): the account has a fixed 3,000 Actions minutes a month. A full run costs ~24 billed minutes after
+# per-job rounding (measured December 2026); a run that also runs listed fixtures costs about 5 more per cell.
 # Draft pull requests do not run (they run when marked ready for review, or by manual dispatch), and changes
 # confined to non-build paths do not trigger a run. No branch requires these checks, so a skipped run blocks nothing.
 on:
@@ -45,6 +46,10 @@ on:
     inputs:
       upload_distributions:
         description: Upload each target's exact distribution jar (from ci/targets.json) after all its gates pass
+        type: boolean
+        default: false
+      run_fixtures:
+        description: Run the fixtures listed in ci/targets.json in every cell (Infrastructure Specification 4(20)(b))
         type: boolean
         default: false
   # Called by release.yml for a tag build (19.5). Path filters and the draft skip do not apply to a call, and a tag
@@ -92,6 +97,7 @@ jobs:
       host_java: ${{ steps.targets.outputs.host_java }}
       runtime_probe_boot: ${{ steps.targets.outputs.runtime_probe_boot }}
       verified: ${{ steps.dedup.outputs.verified }}
+      fixtures: ${{ steps.fixtures.outputs.fixtures }}
     steps:
       - uses: actions/checkout@v4
       - id: dedup
@@ -111,6 +117,16 @@ jobs:
           host_java="$(python3 -c 'import json; print(json.load(open("ci/targets.json"))["gradle_host_java"])')"
           runtime_probe_boot="$(python3 -c 'import json; print(json.load(open("ci/targets.json"))["runtime_probe_boot"])')"
           printf 'targets=%s\nhost_java=%s\nruntime_probe_boot=%s\n' "$targets" "$host_java" "$runtime_probe_boot" >> "$GITHUB_OUTPUT"
+      - id: fixtures
+        name: Decide whether the cells run the fixtures (changed paths, manual input, monthly minutes ceiling)
+        # Pull requests that change a fixture's paths, and manual runs with run_fixtures; never pushes or release calls.
+        # Above 2,500 billed minutes this month, or when the minutes cannot be counted, only manual runs run them.
+        if: steps.dedup.outputs.verified != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_FIXTURES: ${{ github.event_name == 'workflow_dispatch' && inputs.run_fixtures }}
+        run: python3 ci/fixture_gate.py . >> "$GITHUB_OUTPUT"
 
   common:
     # A push whose tree already passed the full matrix at its pull request head runs only the contract job.
@@ -201,6 +217,25 @@ jobs:
         env:
           JAVA_HOME: ${{ steps.game.outputs.path }}
         run: python3 ci/runtime_probe.py . ${{ matrix.project }} "$RUNNER_TEMP/probe-${{ matrix.project }}" "$RUNNER_TEMP/smoke-cache"
+      - name: Build the test player for the fixtures
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && needs.contract.outputs.fixtures == 'true' && steps.target.outputs.installed_runtime == 'enabled' }}
+        working-directory: mod
+        run: |
+          tasks="$(python3 -c 'import json,sys; print(" ".join(sorted({":" + sys.argv[1] + ":" + f["gradle_task"] for f in json.load(open("../ci/targets.json"))["fixtures"]})))' '${{ matrix.project }}')"
+          ../ci/gradle_retry.sh --no-daemon -Porg.gradle.java.installations.auto-detect=false "-Porg.gradle.java.installations.paths=${{ steps.java17.outputs.path }},${{ steps.game.outputs.path }}" javaToolchains $tasks
+      - id: fixture_run
+        name: Run the fixtures on the installed server (target game Java)
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && needs.contract.outputs.fixtures == 'true' && steps.target.outputs.installed_runtime == 'enabled' }}
+        env:
+          JAVA_HOME: ${{ steps.game.outputs.path }}
+        run: |
+          status=0
+          while IFS=$'\t' read -r name script part; do
+            echo "::group::fixture $name ($part)"
+            python3 "$script" . ${{ matrix.project }} "$RUNNER_TEMP/fixture-${{ matrix.project }}-$name" "$RUNNER_TEMP/smoke-cache" "$part" || status=1
+            echo "::endgroup::"
+          done < <(python3 -c 'import json; [print(f["name"], f["script"], f["part"], sep="\t") for f in json.load(open("ci/targets.json"))["fixtures"]]')
+          exit "$status"
       - name: Collect smoke and runtime-probe reports and logs
         if: always()
         run: |
@@ -210,6 +245,13 @@ jobs:
           probe="$RUNNER_TEMP/probe-${{ matrix.project }}"
           cp "$probe"/runtime-probe.json "$probe"/server-probe.log "$probe"/classload-gson.txt probe-${{ matrix.project }}/ 2>/dev/null || true
           cp -r "$probe"/probe-output probe-${{ matrix.project }}/ 2>/dev/null || true
+          # Fixture reports and server logs only; the worlds are not kept (Infrastructure Specification 4(17)).
+          for work in "$RUNNER_TEMP"/fixture-${{ matrix.project }}-*; do
+            [ -d "$work" ] || continue
+            out="fixture-${{ matrix.project }}/${work##*/fixture-${{ matrix.project }}-}"
+            mkdir -p "$out"
+            cp "$work"/report.json "$work"/server/server-boot*.log "$out"/ 2>/dev/null || true
+          done
       - name: Upload the exact distribution for a release build
         # Only when release.yml calls with it, or a manual run requests it, and only if every earlier gate step in this cell succeeded.
         if: ${{ success() && inputs.upload_distributions }}
@@ -231,6 +273,7 @@ jobs:
             inspect-${{ matrix.project }}.json
             smoke-${{ matrix.project }}/
             probe-${{ matrix.project }}/
+            fixture-${{ matrix.project }}/
 
   test-identities:
     name: Test identities

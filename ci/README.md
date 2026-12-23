@@ -56,7 +56,8 @@ Each implemented target has `installed_runtime`. The installed smoke and runtime
 3. **One cell per implemented target:**
    - `:<project>:check :<project>:remapJar` on the target's Java;
    - `inspect_distribution.py`;
-   - `smoke_server.py`.
+   - `smoke_server.py`;
+   - the fixtures, when the contract job's gate allows them (below).
 4. **Test identities:**
    - collects every executed `project:class#name` from the common and adapter results;
    - fails if any identity in `baselines/test-identities.txt` is missing, failed or skipped;
@@ -124,6 +125,17 @@ Inside Knot the probe records three things:
 - a crash.
 
 **Replay logic:** the probe's replay is the retained `05-replay` `StorageCorpusProbe` replay path, with generate mode and the testing-fixture imports removed. The corpus does not cover gateline linkages or the admin and web stores. Fixtures hold no credentials.
+
+## Fixtures in the matrix (`fixture_gate.py`)
+
+`ci/targets.json` may list `fixtures`. Each entry has a `name`, a `script`, the `part` to run, the `gradle_task` that builds what the script needs, and the `paths` (globs; `**` crosses directories) whose change starts it. The contract job's gate prints `fixtures=true` only for:
+
+- a pull request that changes a listed path, the script, `ci/targets.json`, `fixture_gate.py` or the workflow, while this repository's billed minutes for the calendar month (UTC, each job rounded up to a whole minute, all workflows) are at most 2,500;
+- a manual run with `run_fixtures` set.
+
+Pushes and release calls never run them. Above the ceiling, or when the minutes cannot be counted, or on any other error, the gate prints `fixtures=false` and gives the reason in the step summary. Each cell with an enabled installed runtime then builds each `gradle_task` and runs `python3 SCRIPT . PROJECT WORKDIR CACHE PART`. Its `report.json` and server boot logs are kept, but not the world.
+
+Cost: a fixture adds its own running time to each cell. The pull request that lists a fixture states the billed minutes it adds (Infrastructure Specification 10(1)).
 
 ## Not covered
 
