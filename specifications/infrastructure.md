@@ -2,7 +2,7 @@
 
 ## Explanatory Note
 
-**Area:** area 1 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: version targets, build and CI checks, manual build and synchronisation, and the release workflow. **Edition:** second edition. It changes section 9(5) and inserts sections 1(3) and 9(5A). Section 1(3) states when the other two changes take effect. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `bf83896c1454d246ccdecb20c722d044612dccf4`, and the corresponding `implementation` branch.
+**Area:** area 1 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: version targets, build and CI checks, manual build and synchronisation, and the release workflow. **Edition:** third edition. It inserts the definitions of "fixture" and "trigger path" in section 1(1), section 3(3A), section 4(9)(c)(vi) and sections 4(18) to (22), and changes sections 4(2)(c) and (d), 4(9)(c)(iv) and (v), and 4(17). The second edition changed section 9(5) and inserted sections 1(3) and 9(5A). **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `bf83896c1454d246ccdecb20c722d044612dccf4`, and the corresponding `implementation` branch; for the provisions this edition inserts or changes, the change that makes them (Appendix 2).
 
 This specification states how the mod is built, checked and released, and the contracts between the files that do so. It does not specify the behaviour of the mod, which the Act and Orders specify. The contents of the distributed files are area 9. The content of the user manual is area 7.
 
@@ -16,11 +16,15 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
   "**cell**" means the job of the build matrix that builds and checks one target;
 
+  "**fixture**" means an entry under `fixtures` in the targets file;
+
   "**production branch**" means `main`, or, in a repository of the project whose production work is kept on `implementation`, `implementation`;
 
   "**target**" means a Minecraft version for which an adapter project is built;
 
-  "**targets file**" means `ci/targets.json`.
+  "**targets file**" means `ci/targets.json`;
+
+  "**trigger path**", of a fixture, means a path that matches one of the fixture's `paths` or is its `script`, the targets file, `ci/fixture_gate.py` or `.github/workflows/build-matrix.yml`.
 
 (2) This specification applies to every repository of the project. A path in this specification is relative to the root of the repository concerned.
 
@@ -77,6 +81,20 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
   (b) `runtime_probe_boot`, being `enabled` or `disabled-pending-review`. Consumer: the gate of the cell under section 4(9)(c)(v).
 
+(3A) The top level of the targets file may list `fixtures`. Each fixture must state —
+
+  (a) `name`, which names its working directory and its kept reports;
+
+  (b) `script`, the path of the script that runs it;
+
+  (c) `part`, the argument that selects what the script runs;
+
+  (d) `gradle_task`, the task of each adapter project that builds what the script needs beyond the distributable; and
+
+  (e) `paths`, a list of globs, in which `**` matches any sequence of characters including `/`, and `*` and `?` match within one path segment.
+
+  Consumers: `ci/fixture_gate.py`; the fixture steps of the cell.
+
 (4) A target newly listed under `implemented` must be listed with `installed_runtime` set to `disabled-pending-review`. The value may be changed to `enabled` only after that target's installed runtime has been reviewed and accepted.
 
 (5) A target listed under `planned` must not have a cell.
@@ -107,9 +125,9 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
   (b) a push to the production branch;
 
-  (c) manual dispatch, with an input `upload_distributions` defaulting to false; and
+  (c) manual dispatch, with inputs `upload_distributions` and `run_fixtures`, each defaulting to false; and
 
-  (d) a call from the release workflow, with the same input.
+  (d) a call from the release workflow, with the input `upload_distributions`.
 
 (3) A pull request or push under subsection (2)(a) or (b) must not start a run where every changed path is —
 
@@ -153,9 +171,11 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
     (iii) the installed server smoke under section 6, where the target's `installed_runtime` is `enabled`;
 
-    (iv) the static checks of the runtime probe under section 7(1); and
+    (iv) the static checks of the runtime probe under section 7(1);
 
     (v) the installed runtime probe under section 7(2), where both `runtime_probe_boot` and the target's `installed_runtime` are `enabled`; and
+
+    (vi) each fixture, where section 4(18) applies; and
 
   (d) the comparison of test identities under subsection (14).
 
@@ -203,7 +223,39 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
 (16) Where the input `upload_distributions` is true, each cell must upload exactly the jar named by its target's `distribution`. A cell must not do so unless every earlier step of that cell succeeded.
 
-(17) Each run must keep, whether or not it succeeds, the test results, the report of each distribution inspection, and the reports and server logs of the smoke and the runtime probe. It must not keep any world created by them.
+(17) Each run must keep, whether or not it succeeds, the test results, the report of each distribution inspection, the reports and server logs of the smoke and the runtime probe, and the report and server logs of each fixture. It must not keep any world created by them.
+
+(18) In a cell, each fixture must be run under subsection (19) where —
+
+  (a) the contract job has decided under subsection (20) that fixtures run;
+
+  (b) the target's `installed_runtime` is `enabled`; and
+
+  (c) the packaging of the cell under subsection (9)(c)(i) succeeded.
+
+(19) A fixture is run by —
+
+  (a) building, for the cell's target, the fixture's `gradle_task`; and
+
+  (b) running its `script` with, in order, the repository root, the target's project, a new working directory, a download cache and its `part`, using the target's game Java.
+
+  Consumer: the fixture steps of the cell.
+
+(20) The contract job must decide that fixtures run where, and only where —
+
+  (a) the run is for a pull request under subsection (2)(a), a path it changes is a trigger path of a fixture, and subsection (21) does not apply; or
+
+  (b) the run is a manual dispatch with `run_fixtures` true.
+
+  Consumer: `ci/fixture_gate.py`.
+
+  [Explanatory Note: fixtures never run on a push or on a call from the release workflow. A push that lands a pull request repeats a tree that its pull-request run has already checked.]
+
+(21) This subsection applies where the billed minutes of the repository's workflow runs created in the current calendar month, in UTC, exceed 2,500, or cannot be determined. The billed minutes of a run are the sum, over every attempt of every job, of the job's running time rounded up to a whole minute.
+
+  [Explanatory Note: the ceiling keeps 500 of the fixed 3,000 monthly minutes (section 10) for the other checks. In a busy month, fixtures may therefore stop running on pull requests for the rest of that month. A run in which they do not run for this reason has not failed, and its summary states why (subsection (22)). Above the ceiling, fixtures still run on manual dispatch.]
+
+(22) The contract job must state in the run's summary whether fixtures run and why. An error in deciding under subsection (20) must result in a decision that fixtures do not run, and must not fail the run.
 
 ## Section 5 - Distribution inspection
 
@@ -422,6 +474,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | Section 9(10), second sentence | **Inspection only.** No release has been built since the flag was added. The release for `v0.1.0-alpha.1` was marked as a pre-release after the workflow created it |
 | Section 9(5A) | No decision has been made under it |
 | Section 10 | **Inspection** of the workflows. No check exists for section 10(1). Review of the pull request enforces it |
+| Sections 1(1) ("fixture", "trigger path"), 3(3A), 4(2)(c) and (d), 4(9)(c)(vi), 4(17) so far as it concerns fixtures, and 4(18) to (22) | **Inspection** of `.github/workflows/build-matrix.yml`, `ci/fixture_gate.py` and `ci/README.md` as changed by this edition. **Result of performing the checks:** the decisions of `ci/fixture_gate.py` were run for a push, a manual dispatch with and without `run_fixtures`, a pull request with no trigger path, a pull request with a trigger path below and above the ceiling, an error in counting, and a missing environment; each gave the required decision, and none failed. With no fixture listed, it decides that fixtures do not run. In a repository of the project that lists a fixture, a manual dispatch ran it in every cell, and the minutes it counted agreed with an independent count by the Architecture Secretary. That run is cited in the delivery note to the Registrar |
 
 ## Appendix 3 - Source map
 
@@ -430,7 +483,7 @@ Links are pinned to `bf83896c1454d246ccdecb20c722d044612dccf4`.
 | Provision | Source |
 |---|---|
 | Sections 2 and 3 | [`ci/targets.json`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/targets.json), [`ci/check_targets.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/check_targets.py), [`mod/build.gradle`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/mod/build.gradle), [`mod/settings.gradle`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/mod/settings.gradle) |
-| Section 4 | [`.github/workflows/build-matrix.yml`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/.github/workflows/build-matrix.yml), [`ci/already_verified.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/already_verified.py), [`ci/gradle_retry.sh`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/gradle_retry.sh), [`ci/test_identities.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/test_identities.py) |
+| Section 4 | [`.github/workflows/build-matrix.yml`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/.github/workflows/build-matrix.yml), [`ci/already_verified.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/already_verified.py), [`ci/gradle_retry.sh`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/gradle_retry.sh), [`ci/test_identities.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/test_identities.py); `ci/fixture_gate.py`, inserted with this edition |
 | Section 5 | [`ci/inspect_distribution.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/inspect_distribution.py) |
 | Section 6 | [`ci/smoke_server.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/smoke_server.py) |
 | Section 7 | [`ci/runtime_probe.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/runtime_probe.py) |
