@@ -2,6 +2,7 @@ package uk.co.nemoshu.uk_ticketing_mod.web;
 
 import uk.co.nemoshu.uk_ticketing_mod.core.common.CardNumber;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.RouteId;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.JsonFareDataSnapshotStore;
 import uk.co.nemoshu.uk_ticketing_mod.core.firmware.BusJourneyContext;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstructionType;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceForm;
@@ -10,6 +11,7 @@ import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.BusRouteConfiguratio
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ValidationDeviceConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.WorldTicketingDirectory;
 import uk.co.nemoshu.uk_ticketing_mod.testing.ExampleFareDataFixtures;
+import uk.co.nemoshu.uk_ticketing_mod.testing.FareDataFixtures;
 import uk.co.nemoshu.uk_ticketing_mod.testing.FirmwareFixtures;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraft;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.PrincipalType;
@@ -101,6 +103,43 @@ final class WebTicketingServletConsequentialConfirmationTest {
         assertEquals(HttpServletResponse.SC_OK, fareTable.status);
         assertTrue(fareTable.body().contains("Fare table entry saved to draft."));
         assertFalse(fareTable.body().contains("<summary>Advanced reference</summary>"));
+    }
+
+    @Test
+    void exportChecksOmissionNoticeAndDraftShowsLegacyLinksNeedingRepair() throws Exception {
+        var store = new JsonFareDataSnapshotStore(new WorldTicketingDirectory(directory).fareDataDirectory());
+        var snapshot = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        var link = snapshot.getAsJsonObject("transportNetwork").getAsJsonArray("osiLinks").get(0).getAsJsonObject();
+        link.addProperty("id", "P<internal>");
+        link.addProperty("toStation", "P");
+        link.addProperty("routeDemonstrationEligible", false);
+        snapshot.remove("travelcardProducts");
+        store.publish(snapshot.toString());
+        var draft = services.adminFareDataDraftService().createDraftFromSnapshot("2026-01-01", "Repair", Instant.now());
+        var editor = get("/admin/fare-data/drafts/" + draft.draftId() + "/osi-links", true);
+        assertTrue(editor.body().contains("Needs repair"));
+        String route = "/admin/configuration/export";
+        var notice = get(route, true);
+        assertTrue(notice.body().contains("P&lt;internal&gt;</strong> at P in snapshot 2026-01-01"));
+        assertTrue(notice.body().contains("/manual/#surface-admin-fare-data"));
+        assertFalse(notice.body().contains("P<internal>"));
+        assertFalse(notice.body().contains("passwordHash"));
+        var check = Pattern.compile("name=\"omissionCheck\" value=\"([a-f0-9]+)\"").matcher(notice.body());
+        assertTrue(check.find());
+        var missing = post(route, Map.of("_csrf", adminSession.csrfToken(), "confirm", "export"));
+        assertEquals(HttpServletResponse.SC_CONFLICT, missing.status);
+        assertFalse(missing.headers.containsKey("Content-Disposition"));
+        var confirmed = Map.of("_csrf", adminSession.csrfToken(), "confirm", "export", "omissionCheck", check.group(1));
+        var download = post(route, confirmed);
+        assertEquals(HttpServletResponse.SC_OK, download.status);
+        assertEquivalentBundle(services.adminConfigurationBundleService().exportBundle(Instant.now()), download.body());
+        snapshot.addProperty("snapshotId", "second");
+        snapshot.addProperty("validFrom", "2027-01-01");
+        store.publish(snapshot.toString());
+        var stale = post(route, confirmed);
+        assertEquals(HttpServletResponse.SC_CONFLICT, stale.status);
+        assertTrue(stale.body().contains("in snapshot second"));
+        assertFalse(stale.headers.containsKey("Content-Disposition"));
     }
 
     @Test

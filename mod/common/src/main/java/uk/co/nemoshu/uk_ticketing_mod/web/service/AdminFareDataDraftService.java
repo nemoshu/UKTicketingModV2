@@ -13,7 +13,6 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.PeakStatus;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.RailwayClock;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.TransportMode;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
-import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceMode;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonValidationDeviceConfigurationRepository;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ValidationDeviceConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftBusTramFare;
@@ -64,12 +63,10 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 public final class AdminFareDataDraftService {
     private enum StationChargeKind {
@@ -4362,36 +4359,6 @@ public final class AdminFareDataDraftService {
         return List.copyOf(result);
     }
 
-    // The adapters use the JVM's default locale when the block is placed. A saved
-    // id may therefore contain dotless i even after the world moves to another host.
-    private static final Set<String> DEVICE_PREFIXES = java.util.Arrays.stream(ValidationDeviceMode.values())
-            .map(mode -> mode.effectiveDeviceClass().name())
-            .flatMap(name -> java.util.stream.Stream.of(name.toLowerCase(Locale.ROOT), name.toLowerCase(Locale.forLanguageTag("tr"))))
-            .collect(java.util.stream.Collectors.toUnmodifiableSet());
-    private static final Pattern DEVICE_POSITION = Pattern.compile("-(-?[0-9]{1,10})-(-?[0-9]{1,10})-(-?[0-9]{1,10})");
-
-    private static boolean isPlacedDeviceId(String id) {
-        int separator = id.indexOf('-');
-        if (separator < 0 || !DEVICE_PREFIXES.contains(id.substring(0, separator))) {
-            return false;
-        }
-        var coordinates = DEVICE_POSITION.matcher(id.substring(separator));
-        if (!coordinates.matches()) {
-            return false;
-        }
-        for (int i = 1; i <= 3; i++) {
-            String part = coordinates.group(i);
-            try {
-                if (!Integer.toString(Integer.parseInt(part)).equals(part)) {
-                    return false;
-                }
-            } catch (NumberFormatException outOfRange) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     private static void validateGatelineDevices(
             String field, String text, Set<String> configurations, List<AdminValidationMessage> messages
     ) {
@@ -4405,12 +4372,8 @@ public final class AdminFareDataDraftService {
             if (id.isEmpty()) {
                 continue;
             }
-            String issue;
-            if (configurations.contains(id)) {
-                issue = "This is a managed configuration number.";
-            } else if (!isPlacedDeviceId(id)) {
-                issue = "This does not have the form of a placed device id.";
-            } else {
+            String issue = AdminInterchangePolicy.deviceIssue(id, configurations);
+            if (issue == null) {
                 continue;
             }
             messages.add(AdminValidationMessage.error(field, "Line " + line + ". " + issue
