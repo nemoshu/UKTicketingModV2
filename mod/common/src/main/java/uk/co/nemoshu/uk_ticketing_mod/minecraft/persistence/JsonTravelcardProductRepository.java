@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -50,7 +51,6 @@ public final class JsonTravelcardProductRepository {
     }
 
     public List<TravelcardProductConfiguration> allProducts() {
-        ensureFile();
         try {
             JsonObject root = JsonParser.parseString(fileStore.readString(file)).getAsJsonObject();
             if (root.get("schemaVersion").getAsInt() != SCHEMA_VERSION) {
@@ -62,6 +62,8 @@ public final class JsonTravelcardProductRepository {
                 values.add(gson.fromJson(products.get(i), TravelcardProductConfiguration.class));
             }
             return List.copyOf(values);
+        } catch (NoSuchFileException absent) {
+            return List.of();
         } catch (IOException exception) {
             throw new IllegalStateException("failed to read Travelcard products", exception);
         }
@@ -112,12 +114,5 @@ public final class JsonTravelcardProductRepository {
         } catch (IOException exception) {
             throw new IllegalStateException("failed to save Travelcard products", exception);
         }
-    }
-
-    private void ensureFile() {
-        if (Files.exists(file)) {
-            return;
-        }
-        saveAll(List.of());
     }
 }

@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -34,7 +35,6 @@ public final class JsonValidationDeviceConfigurationRepository {
     }
 
     public List<ValidationDeviceConfiguration> all() {
-        ensureFile();
         try {
             JsonObject root = JsonParser.parseString(fileStore.readString(file)).getAsJsonObject();
             if (root.get("schemaVersion").getAsInt() != SCHEMA_VERSION) {
@@ -47,6 +47,8 @@ public final class JsonValidationDeviceConfigurationRepository {
             }
             values.sort(Comparator.comparing(ValidationDeviceConfiguration::configurationNumber));
             return List.copyOf(values);
+        } catch (NoSuchFileException absent) {
+            return List.of();
         } catch (IOException exception) {
             throw new IllegalStateException("failed to read validation device configurations", exception);
         }
@@ -108,12 +110,5 @@ public final class JsonValidationDeviceConfigurationRepository {
         } catch (IOException exception) {
             throw new IllegalStateException("failed to save validation device configurations", exception);
         }
-    }
-
-    private void ensureFile() {
-        if (Files.exists(file)) {
-            return;
-        }
-        saveAll(List.of());
     }
 }
