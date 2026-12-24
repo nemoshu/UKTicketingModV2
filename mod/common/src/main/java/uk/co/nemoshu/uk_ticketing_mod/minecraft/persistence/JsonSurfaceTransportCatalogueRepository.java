@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -123,7 +124,6 @@ public final class JsonSurfaceTransportCatalogueRepository {
     }
 
     private Snapshot snapshot() {
-        ensureFile();
         try {
             JsonObject root = JsonParser.parseString(fileStore.readString(file)).getAsJsonObject();
             if (root.get("schemaVersion").getAsInt() != SCHEMA_VERSION) {
@@ -133,6 +133,8 @@ public final class JsonSurfaceTransportCatalogueRepository {
                     busRoutes(root.getAsJsonArray("busRoutes")),
                     tramStops(root.getAsJsonArray("tramStops"))
             );
+        } catch (NoSuchFileException absent) {
+            return new Snapshot(List.of(), List.of());
         } catch (IOException exception) {
             throw new IllegalStateException("failed to read surface transport catalogue", exception);
         }
@@ -199,13 +201,6 @@ public final class JsonSurfaceTransportCatalogueRepository {
             }
         }
         return keys;
-    }
-
-    private void ensureFile() {
-        if (Files.exists(file)) {
-            return;
-        }
-        saveAll(List.of(), List.of());
     }
 
     private record Snapshot(

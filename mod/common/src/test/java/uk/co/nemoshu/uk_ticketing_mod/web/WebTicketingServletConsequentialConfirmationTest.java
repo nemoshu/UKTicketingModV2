@@ -267,17 +267,45 @@ final class WebTicketingServletConsequentialConfirmationTest {
     }
 
     @Test
+    void previewLeavesAbsentCataloguesAbsentUntilConfirmed() throws Exception {
+        var world = new WorldTicketingDirectory(directory);
+        var catalogues = List.of(world.travelcardProductsFile(), world.concessionClassesFile(),
+                world.surfaceTransportCatalogueFile(), world.deviceConfigurationsFile());
+        JsonObject bundle = new JsonObject();
+        bundle.addProperty("schemaVersion", 1);
+        for (String section : List.of("travelcardProducts", "concessionClasses", "busRoutes",
+                "tramStops", "validationDevices")) {
+            bundle.add(section, new JsonArray());
+        }
+        String path = "/admin/configuration/import";
+        for (Path file : catalogues) {
+            assertFalse(Files.exists(file), file.toString());
+        }
+
+        var confirmation = previewConfigurationImport(path, bundle.toString());
+        for (Path file : catalogues) {
+            assertFalse(Files.exists(file), file.toString());
+        }
+
+        CapturedResponse applied = post(path, confirmation);
+        assertEquals(HttpServletResponse.SC_OK, applied.status);
+        for (Path file : catalogues) {
+            assertTrue(Files.isRegularFile(file), file.toString());
+        }
+    }
+
+    @Test
     void interruptedImportExplainsPartialApplicationAndRequiresFreshPreview() throws Exception {
         var world = new WorldTicketingDirectory(directory);
         var snapshot = world.fareDataDirectory().resolve("snapshots/v1-migrated-example.json");
         var travelcards = world.travelcardProductsFile();
-        var previousTravelcards = travelcards.resolveSibling("travelcard-products-before.json");
         JsonObject bundle = JsonParser.parseString(ExampleFareDataFixtures.bundleJson()).getAsJsonObject();
         bundle.add("travelcardProducts", new JsonArray());
         String path = "/admin/configuration/import";
         var confirmation = previewConfigurationImport(path, bundle.toString());
         assertFalse(Files.exists(snapshot));
-        Files.move(travelcards, previousTravelcards);
+        assertFalse(Files.exists(travelcards));
+        Files.createDirectories(travelcards.getParent());
         Files.createDirectory(travelcards);
 
         CapturedResponse interrupted = post(path, confirmation);
@@ -293,7 +321,6 @@ final class WebTicketingServletConsequentialConfirmationTest {
         assertTrue(Files.isDirectory(travelcards));
 
         Files.delete(travelcards);
-        Files.move(previousTravelcards, travelcards);
         CapturedResponse replayed = post(path, confirmation);
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, replayed.status);
         assertTrue(replayed.body().contains("Preview the bundle again."));

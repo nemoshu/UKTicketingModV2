@@ -9,6 +9,7 @@ import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -55,7 +56,6 @@ public final class JsonConcessionClassRepository {
     }
 
     public List<ConcessionClassConfiguration> allConfiguredClasses() {
-        ensureFile();
         try {
             JsonObject root = JsonParser.parseString(fileStore.readString(file)).getAsJsonObject();
             if (root.get("schemaVersion").getAsInt() != SCHEMA_VERSION) {
@@ -67,6 +67,8 @@ public final class JsonConcessionClassRepository {
                 values.add(gson.fromJson(classes.get(i), ConcessionClassConfiguration.class));
             }
             return List.copyOf(values);
+        } catch (NoSuchFileException absent) {
+            return List.of();
         } catch (IOException exception) {
             throw new IllegalStateException("failed to read concession classes", exception);
         }
@@ -123,12 +125,5 @@ public final class JsonConcessionClassRepository {
         } catch (IOException exception) {
             throw new IllegalStateException("failed to save concession classes", exception);
         }
-    }
-
-    private void ensureFile() {
-        if (Files.exists(file)) {
-            return;
-        }
-        saveAll(List.of());
     }
 }
