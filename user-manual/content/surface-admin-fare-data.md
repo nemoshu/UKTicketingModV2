@@ -54,10 +54,9 @@ a record. Dynamic references such as stations, nodes, fare scales, route
 descriptions, route candidates, and cap identities are selected from that
 draft where a selector is provided.
 
-In list-valued text fields, enter values separated by commas or spaces as shown
-by the field's example. Money fields in these editors are integer pence, not
-decimal pounds. Zone fields accept positive zone numbers and ranges where the
-particular editor permits them.
+For lists, use commas or spaces as shown in the field’s example. For gateline
+devices, enter one id per line. Enter money in whole pence. Zone fields
+accept positive zone numbers and ranges where the editor permits them.
 
 Select **Edit** where a row provides it to load that record into the form. On
 other pages, submitting the same displayed key updates the existing row.
@@ -92,6 +91,33 @@ requires a tap, and in-service state.
 A **pink reader location** records the reader id, its selected station, the
 station it demonstrates, any transfer-edge ids on which it lies, and in-service
 state. Create the referenced transfer edges before the pink-reader record.
+
+## Check interchanges when upgrading from alpha.1
+
+These steps apply to builds with two gateline device lists in **Out-of-station
+interchanges**. Alpha.1 did not have these fields. A link between different
+stations still works with both lists empty. A link within one station can
+still load with empty lists, but it cannot match a journey until you identify
+the two gatelines.
+
+1. At each gateline, ask a Minecraft operator to read the id of every placed
+   barrier or validator. In the same dimension, run
+   `/data get block <x> <y> <z> deviceId` with the block’s coordinates.
+   Copy the value without quotation marks. The **Configuration number** names
+   a back-office record and can differ from the block’s id.
+2. Create a draft from the published snapshot. Open **Out-of-station
+   interchanges** and select **Edit** on the link.
+3. Under **Devices at the first gateline**, list the devices where passengers
+   leave the station. Under **Devices at the second gateline**, list those
+   where they re-enter. Include entry and exit barriers in each group.
+   Enter one id per line and use each id on only one side.
+4. Check **Directional** for travel from the first gateline to the second
+   only. Leave it clear to allow the reverse trip too. Check **Window in
+   seconds** and **In service**, then select **Save OSI link**.
+5. Validate and publish the draft under a new snapshot id as described below.
+   Once it is **Active**, check a journey between the two gatelines within the
+   time window. Leaving and returning through the same gateline does not
+   qualify for this interchange.
 
 ## Fare scales and base fares
 
