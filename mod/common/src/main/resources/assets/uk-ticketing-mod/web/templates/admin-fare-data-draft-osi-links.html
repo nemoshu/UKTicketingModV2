@@ -36,13 +36,14 @@
                 For different stations, leave both lists empty. Within one station, list every device at each gateline,
                 one id per line. Put each device on only one side of the link.
                 Ask a Minecraft operator to run <code>/data get block &lt;x&gt; &lt;y&gt; &lt;z&gt; deviceId</code>
-                at each device’s coordinates. Use the returned id without quotes. The configuration number can differ.
+                at each device’s coordinates. Use the returned id without quotes. A managed configuration number will be rejected.
+                Check each id carefully. The editor cannot confirm that a block exists at those coordinates.
             </p>
             <label for="osi-link-from-device-ids">Devices at the first gateline</label>
-            <textarea id="osi-link-from-device-ids" name="fromDeviceIds" rows="4" aria-describedby="osi-link-gateline-help" {{fromDeviceIdsAttributes}}>{{fromDeviceIds}}</textarea>
+            <textarea id="osi-link-from-device-ids" name="fromDeviceIds" rows="4" {{fromDeviceIdsAttributes}}>{{fromDeviceIds}}</textarea>
             {{fromDeviceIdsError}}
             <label for="osi-link-to-device-ids">Devices at the second gateline</label>
-            <textarea id="osi-link-to-device-ids" name="toDeviceIds" rows="4" aria-describedby="osi-link-gateline-help" {{toDeviceIdsAttributes}}>{{toDeviceIds}}</textarea>
+            <textarea id="osi-link-to-device-ids" name="toDeviceIds" rows="4" {{toDeviceIdsAttributes}}>{{toDeviceIds}}</textarea>
             {{toDeviceIdsError}}
             <label for="osi-link-window-seconds">Window in seconds</label>
             <input id="osi-link-window-seconds" type="number" min="0" name="windowSeconds" value="{{windowSeconds}}" required {{windowSecondsAttributes}}>

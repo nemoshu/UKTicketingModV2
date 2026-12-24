@@ -104,7 +104,9 @@ the two gatelines.
    barrier or validator. In the same dimension, run
    `/data get block <x> <y> <z> deviceId` with the block’s coordinates.
    Copy the value without quotation marks. The **Configuration number** names
-   a back-office record and can differ from the block’s id.
+   a back-office record. The editor rejects known configuration numbers and
+   incorrectly formatted ids. Check the coordinates carefully because the
+   editor cannot verify that a block exists there.
 2. Create a draft from the published snapshot. Open **Out-of-station
    interchanges** and select **Edit** on the link.
 3. Under **Devices at the first gateline**, list the devices where passengers

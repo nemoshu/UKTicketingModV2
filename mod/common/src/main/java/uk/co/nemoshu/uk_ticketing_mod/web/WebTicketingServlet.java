@@ -4215,6 +4215,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 checkbox(request, "routeDemonstrationEligible"),
                 param(request, "demonstratesStationIds"),
                 checkbox(request, "inService"),
+                services.validationDeviceConfigurationRepository(),
                 Instant.now()
         );
         if (!result.accepted()) {
@@ -5908,6 +5909,19 @@ public final class WebTicketingServlet extends HttpServlet {
                 "osiId", "fromStationId", "toStationId", "fromDeviceIds", "toDeviceIds", "windowSeconds", "weight", "demonstratesStationIds"
         };
         AdminFieldErrorIndex errors = AdminFieldErrorIndex.forFields(messages, "osi-link", fields);
+        Map<String, String> trustedValues = new LinkedHashMap<>(trustedWithFieldErrors(Map.of(
+                "osiLinks", adminFareDataDraftOsiLinksFragment(
+                        draft.draftId(), services.adminFareDataDraftService().draftOsiLinks(draft.draftId())
+                ),
+                "fromStationOptions", adminFareDataDraftStationOptionsFragment(
+                        stations, formValues.value("fromStationId")
+                ),
+                "toStationOptions", adminFareDataDraftStationOptionsFragment(
+                        stations, formValues.value("toStationId")
+                )
+        ), errors, fields));
+        trustedValues.put("fromDeviceIdsAttributes", errors.attributesFor("fromDeviceIds", "osi-link-gateline-help"));
+        trustedValues.put("toDeviceIdsAttributes", errors.attributesFor("toDeviceIds", "osi-link-gateline-help"));
         renderHtml(response, "admin-fare-data-draft-osi-links.html", Map.ofEntries(
                 Map.entry("csrf", context.session().csrfToken()),
                 Map.entry("message", message),
@@ -5924,17 +5938,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("routeDemonstrationEligibleChecked",
                         formValues.checkedAttribute("routeDemonstrationEligible", false)),
                 Map.entry("inServiceChecked", formValues.checkedAttribute("inService", true))
-        ), trustedWithFieldErrors(Map.of(
-                "osiLinks", adminFareDataDraftOsiLinksFragment(
-                        draft.draftId(), services.adminFareDataDraftService().draftOsiLinks(draft.draftId())
-                ),
-                "fromStationOptions", adminFareDataDraftStationOptionsFragment(
-                        stations, formValues.value("fromStationId")
-                ),
-                "toStationOptions", adminFareDataDraftStationOptionsFragment(
-                        stations, formValues.value("toStationId")
-                )
-        ), errors, fields));
+        ), Map.copyOf(trustedValues));
     }
 
     private void renderAdminFareDataDraftFareTable(

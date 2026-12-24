@@ -13,6 +13,9 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.PeakStatus;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.RailwayClock;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.TransportMode;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceMode;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonValidationDeviceConfigurationRepository;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ValidationDeviceConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftBusTramFare;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftCapIdentityOption;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftCapLevel;
@@ -61,10 +64,12 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 public final class AdminFareDataDraftService {
     private enum StationChargeKind {
@@ -1059,6 +1064,7 @@ public final class AdminFareDataDraftService {
             boolean routeDemonstrationEligible,
             String demonstratesStationIdsText,
             boolean inService,
+            JsonValidationDeviceConfigurationRepository devices,
             Instant now
     ) {
         AdminFormValues formValues = osiLinkFormValues(
@@ -1078,6 +1084,11 @@ public final class AdminFareDataDraftService {
                     "Enter the device ids for the first gateline.", fromDeviceIds, messages);
             requireFormValue(normalised(toDeviceIds), "toDeviceIds",
                     "Enter the device ids for the second gateline.", toDeviceIds, messages);
+            Set<String> configurations = devices.all().stream()
+                    .map(ValidationDeviceConfiguration::configurationNumber)
+                    .collect(java.util.stream.Collectors.toSet());
+            validateGatelineDevices("fromDeviceIds", fromDeviceIds, configurations, messages);
+            validateGatelineDevices("toDeviceIds", toDeviceIds, configurations, messages);
             if (!Collections.disjoint(fromDevices, toDevices)) {
                 messages.add(AdminValidationMessage.error(
                         "toDeviceIds", "A device id can belong to only one side of this link.", toDeviceIds));
@@ -4349,6 +4360,62 @@ public final class AdminFareDataDraftService {
             result.add(value);
         }
         return List.copyOf(result);
+    }
+
+    // The adapters use the JVM's default locale when the block is placed. A saved
+    // id may therefore contain dotless i even after the world moves to another host.
+    private static final Set<String> DEVICE_PREFIXES = java.util.Arrays.stream(ValidationDeviceMode.values())
+            .map(mode -> mode.effectiveDeviceClass().name())
+            .flatMap(name -> java.util.stream.Stream.of(name.toLowerCase(Locale.ROOT), name.toLowerCase(Locale.forLanguageTag("tr"))))
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    private static final Pattern DEVICE_POSITION = Pattern.compile("-(-?[0-9]{1,10})-(-?[0-9]{1,10})-(-?[0-9]{1,10})");
+
+    private static boolean isPlacedDeviceId(String id) {
+        int separator = id.indexOf('-');
+        if (separator < 0 || !DEVICE_PREFIXES.contains(id.substring(0, separator))) {
+            return false;
+        }
+        var coordinates = DEVICE_POSITION.matcher(id.substring(separator));
+        if (!coordinates.matches()) {
+            return false;
+        }
+        for (int i = 1; i <= 3; i++) {
+            String part = coordinates.group(i);
+            try {
+                if (!Integer.toString(Integer.parseInt(part)).equals(part)) {
+                    return false;
+                }
+            } catch (NumberFormatException outOfRange) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void validateGatelineDevices(
+            String field, String text, Set<String> configurations, List<AdminValidationMessage> messages
+    ) {
+        if (text == null) {
+            return;
+        }
+        int line = 0;
+        for (String raw : text.lines().toList()) {
+            line++;
+            String id = raw.strip();
+            if (id.isEmpty()) {
+                continue;
+            }
+            String issue;
+            if (configurations.contains(id)) {
+                issue = "This is a managed configuration number.";
+            } else if (!isPlacedDeviceId(id)) {
+                issue = "This does not have the form of a placed device id.";
+            } else {
+                continue;
+            }
+            messages.add(AdminValidationMessage.error(field, "Line " + line + ". " + issue
+                    + " Ask a Minecraft operator to check /data get block <x> <y> <z> deviceId.", id));
+        }
     }
 
     private static List<String> parseDeviceIds(String text) {

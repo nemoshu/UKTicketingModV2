@@ -7,6 +7,10 @@ import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataSnapshotCatalogueEntry;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.JsonFareDataSnapshotStore;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.SnapshotValidationException;
 import uk.co.nemoshu.uk_ticketing_mod.testing.FareDataFixtures;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceForm;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceMode;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonValidationDeviceConfigurationRepository;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ValidationDeviceConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraft;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftBusTramFare;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftCapLevel;
@@ -36,6 +40,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -461,7 +466,7 @@ final class AdminFareDataDraftServiceTest {
 
         AdminSubmissionResult<AdminFareDataDraftOsiLink> create = service.upsertOsiLink(
                 draft.draftId(), "", "B-Q-osi", "B", "Q", "", "", false,
-                "900", "3", false, "", true, NOW.plusSeconds(1)
+                "900", "3", false, "", true, devices(), NOW.plusSeconds(1)
         );
 
         assertTrue(create.accepted(), () -> create.messages().toString());
@@ -469,7 +474,7 @@ final class AdminFareDataDraftServiceTest {
 
         AdminSubmissionResult<AdminFareDataDraftOsiLink> rename = service.upsertOsiLink(
                 draft.draftId(), "B-Q-osi", "B-Q-route-osi", "B", "Q", "", "", true,
-                "1200", "4", true, "Q", false, NOW.plusSeconds(2)
+                "1200", "4", true, "Q", false, devices(), NOW.plusSeconds(2)
         );
 
         assertTrue(rename.accepted(), () -> rename.messages().toString());
@@ -494,6 +499,63 @@ final class AdminFareDataDraftServiceTest {
         assertTrue(service.draftOsiLink(draft.draftId(), "P-Q-osi").isPresent());
     }
 
+    private JsonValidationDeviceConfigurationRepository devices() {
+        return new JsonValidationDeviceConfigurationRepository(directory.resolve("devices.json"));
+    }
+
+    @Test
+    void rejectsManagedNumberEvenWhenItLooksLikeAPlacedDeviceId() {
+        Path fares = directory.resolve("fare-data");
+        new JsonFareDataSnapshotStore(fares).publishStrictAdminSubmission(adminSnapshot());
+        var service = new AdminFareDataDraftService(fares, new RailwayClock());
+        var draft = service.createDraftFromSnapshot("2026-01-01", "Interchange", NOW);
+        var devices = devices();
+        String managed = "exit_barrier-1-64-5";
+        devices.upsert(new ValidationDeviceConfiguration(
+                managed, ValidationDeviceForm.EXIT_BARRIER, ValidationDeviceMode.STANDARD_EXIT,
+                Optional.empty(), "Managed exit", true, Optional.empty()));
+        String first = "exit_barrier-2-64-5\n\n" + managed;
+        String second = "entry_barrier--7--2-1";
+        var rejected = service.upsertOsiLink(
+                draft.draftId(), "", "B-self", "B", "B", first, second, true,
+                "900", "1", false, "", true, devices, NOW);
+        assertFalse(rejected.accepted());
+        assertEquals(first, rejected.preservedFormValues().value("fromDeviceIds"));
+        assertEquals(second, rejected.preservedFormValues().value("toDeviceIds"));
+        assertEquals(1, rejected.messages().size());
+        var issue = rejected.messages().get(0);
+        assertEquals("fromDeviceIds", issue.path());
+        assertTrue(issue.message().contains("Line 3. This is a managed configuration number"));
+        assertTrue(issue.message().contains("/data get block"));
+        assertTrue(service.draftOsiLink(draft.draftId(), "B-self").isEmpty());
+
+        devices.delete(managed);
+        var corrected = service.upsertOsiLink(
+                draft.draftId(), "", "B-self", "B", "B", first, second, true,
+                "900", "1", false, "", true, devices, NOW);
+        assertTrue(corrected.accepted(), () -> corrected.messages().toString());
+    }
+
+    @Test
+    void rejectsMalformedPlacedIdsOnBothSidesOfAnOsi() {
+        Path fares = directory.resolve("fare-data");
+        new JsonFareDataSnapshotStore(fares).publishStrictAdminSubmission(adminSnapshot());
+        var service = new AdminFareDataDraftService(fares, new RailwayClock());
+        var draft = service.createDraftFromSnapshot("2026-01-01", "Interchange", NOW);
+        String first = "exit_barrier-2-64-5\nwrong-1-2-3\npom-0-1-2";
+        String second = "entry_barrier-01-2-3\nentry_barrier-1-2\nentry_barrier-1-2-2147483648";
+        var rejected = service.upsertOsiLink(
+                draft.draftId(), "", "B-self", "B", "B", first, second, true,
+                "900", "1", false, "", true, devices(), NOW);
+        assertFalse(rejected.accepted());
+        assertEquals(first, rejected.preservedFormValues().value("fromDeviceIds"));
+        assertEquals(second, rejected.preservedFormValues().value("toDeviceIds"));
+        assertEquals(List.of("fromDeviceIds", "fromDeviceIds", "toDeviceIds", "toDeviceIds", "toDeviceIds"),
+                rejected.messages().stream().map(m -> m.path()).toList());
+        assertTrue(rejected.messages().stream().allMatch(m -> m.message().contains("/data get block")));
+        assertTrue(service.draftOsiLink(draft.draftId(), "B-self").isEmpty());
+    }
+
     @Test
     void sameStationOsiDraftPersistsBothDeviceGroupsAndRejectsOverlap() {
         Path fareDataDirectory = directory.resolve("fare-data");
@@ -503,21 +565,23 @@ final class AdminFareDataDraftServiceTest {
         AdminFareDataDraft draft = service.createDraftFromSnapshot("2026-01-01", "Same station OSI", NOW);
 
         var create = service.upsertOsiLink(
-                draft.draftId(), "", "B-self", "B", "B", "B-exit-1\nB-entry-1", "B-exit-2\nB-entry-2", true,
-                "900", "1", false, "", true, NOW.plusSeconds(1)
+                draft.draftId(), "", "B-self", "B", "B",
+                "exit_barrier--1-64-1\nentry_barrier-0-64-1", "exit_barrier-7--4--3\nentry_barrier-8--4--3", true,
+                "900", "1", false, "", true, devices(), NOW.plusSeconds(1)
         );
         assertTrue(create.accepted(), () -> create.messages().toString());
         AdminFareDataDraftOsiLink saved = service.draftOsiLink(draft.draftId(), "B-self").orElseThrow();
-        assertEquals(List.of("B-entry-1", "B-exit-1"), saved.fromDeviceIds());
-        assertEquals(List.of("B-entry-2", "B-exit-2"), saved.toDeviceIds());
+        assertEquals(List.of("entry_barrier-0-64-1", "exit_barrier--1-64-1"), saved.fromDeviceIds());
+        assertEquals(List.of("entry_barrier-8--4--3", "exit_barrier-7--4--3"), saved.toDeviceIds());
         assertEquals(create.value().orElseThrow(), saved);
 
         var invalid = service.upsertOsiLink(
-                draft.draftId(), "B-self", "B-self", "B", "B", "B-exit-1\nB-entry-1", "B-exit-2\nB-entry-1", true,
-                "900", "1", false, "", true, NOW.plusSeconds(2)
+                draft.draftId(), "B-self", "B-self", "B", "B",
+                "exit_barrier--1-64-1\nentry_barrier-0-64-1", "exit_barrier-7--4--3\nentry_barrier-0-64-1", true,
+                "900", "1", false, "", true, devices(), NOW.plusSeconds(2)
         );
         assertFalse(invalid.accepted());
-        assertEquals("B-exit-2\nB-entry-1", invalid.preservedFormValues().value("toDeviceIds"));
+        assertEquals("exit_barrier-7--4--3\nentry_barrier-0-64-1", invalid.preservedFormValues().value("toDeviceIds"));
         assertEquals(saved, service.draftOsiLink(draft.draftId(), "B-self").orElseThrow());
     }
 
@@ -531,7 +595,7 @@ final class AdminFareDataDraftServiceTest {
 
         AdminSubmissionResult<AdminFareDataDraftOsiLink> invalid = service.upsertOsiLink(
                 draft.draftId(), "", "new-osi", "MISSING", "Q", "", "", false,
-                "-1", "bad", true, "UNKNOWN", true, NOW.plusSeconds(1)
+                "-1", "bad", true, "UNKNOWN", true, devices(), NOW.plusSeconds(1)
         );
 
         assertFalse(invalid.accepted());
@@ -542,8 +606,8 @@ final class AdminFareDataDraftServiceTest {
         assertTrue(invalid.messages().stream().anyMatch(message -> message.path().equals("weight")));
 
         AdminSubmissionResult<AdminFareDataDraftOsiLink> parallelNoTouch = service.upsertOsiLink(
-                draft.draftId(), "", "P-self-osi", "P", "P", "P-1", "P-2", false,
-                "600", "1", true, "P", true, NOW.plusSeconds(2)
+                draft.draftId(), "", "P-self-osi", "P", "P", "standalone_validator-0-64-0", "standalone_validator-1-64-0", false,
+                "600", "1", true, "P", true, devices(), NOW.plusSeconds(2)
         );
 
         assertFalse(parallelNoTouch.accepted());
