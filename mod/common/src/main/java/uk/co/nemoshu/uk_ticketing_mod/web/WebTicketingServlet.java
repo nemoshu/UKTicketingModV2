@@ -1412,7 +1412,12 @@ public final class WebTicketingServlet extends HttpServlet {
                     Map.of("defects", errors.summaryFragment()));
             return;
         }
-        adminConfigurationImport(request, response, "", messages, formValues);
+        // Every document path is corrected in the same textarea. Retain the path in the linked message.
+        List<AdminValidationMessage> editorErrors = messages.stream()
+                .map(error -> error.path().equals("bundleJson") ? error : new AdminValidationMessage(
+                        "bundleJson", error.severity(), error.path() + " — " + error.message(), Optional.empty()))
+                .toList();
+        adminConfigurationImport(request, response, "", editorErrors, formValues);
     }
 
     private static boolean configurationImportFormTooLarge(

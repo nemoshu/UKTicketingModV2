@@ -173,6 +173,21 @@ final class WebTicketingServletConsequentialConfirmationTest {
     }
 
     @Test
+    void linksBundleAndSnapshotVersionDefectsToTheImportEditor() throws Exception {
+        CapturedResponse response = post("/admin/configuration/import", Map.of(
+                "_csrf", adminSession.csrfToken(), "action", "preview",
+                "bundleJson", "{\"schemaVersion\":1.75,\"fareDataSnapshots\":[{\"schemaVersion\":4294967297}]}"
+        ));
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.status);
+        String html = response.body();
+        assertTrue(html.contains("bundle.schemaVersion"));
+        assertTrue(html.contains("fareDataSnapshots[0].schemaVersion"));
+        assertTrue(html.contains("href=\"#configuration-import-bundle-json\""));
+        assertTrue(html.contains("aria-describedby=\"error-configuration-import-bundle-json\""));
+        assertTrue(html.contains("id=\"error-configuration-import-bundle-json\""));
+    }
+
+    @Test
     void malformedImportReportsTheDefectWithoutReturningSubmittedText() throws Exception {
         for (String input : List.of(
                 "{\"schemaVersion\":1,",

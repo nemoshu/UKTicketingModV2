@@ -256,6 +256,11 @@ button.danger {
     background: #fff8f7;
 }
 
+.defect-list,
+.field-error {
+    overflow-wrap: anywhere;
+}
+
 .defect-list {
     margin: 0 0 18px;
     padding: 12px 14px;

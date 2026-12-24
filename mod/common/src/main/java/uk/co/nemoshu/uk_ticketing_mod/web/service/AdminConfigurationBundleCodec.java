@@ -172,7 +172,7 @@ public final class AdminConfigurationBundleCodec {
 
         JsonObject root = element.getAsJsonObject();
         addUnknownFieldDefects(root, ROOT_FIELDS, "bundle", messages);
-        Integer schemaVersion = integerField(root, "schemaVersion", "bundle.schemaVersion", messages);
+        Integer schemaVersion = schemaVersion(root, "bundle.schemaVersion", messages);
         if (schemaVersion != null && schemaVersion != SCHEMA_VERSION) {
             messages.add(AdminValidationMessage.error("bundle.schemaVersion", "Unsupported configuration bundle schema version."));
         }
@@ -278,8 +278,12 @@ public final class AdminConfigurationBundleCodec {
                 continue;
             }
             JsonObject object = row.getAsJsonObject();
+            Integer version = schemaVersion(object, path + ".schemaVersion", messages);
             for (String defect : fareDataJsonCodec.strictAdminSubmissionDefects(object)) {
                 messages.add(AdminValidationMessage.error(path, defect));
+            }
+            if (version == null) {
+                continue;
             }
             try {
                 FareDataSnapshot snapshot = fareDataJsonCodec.decodeStrictAdminSubmission(object);
@@ -484,17 +488,28 @@ public final class AdminConfigurationBundleCodec {
         }
     }
 
-    private Integer integerField(JsonObject object, String name, String path, List<AdminValidationMessage> messages) {
-        if (!object.has(name) || object.get(name).isJsonNull()) {
+    private Integer schemaVersion(JsonObject object, String path, List<AdminValidationMessage> messages) {
+        JsonElement value = object.get("schemaVersion");
+        if (value == null || value.isJsonNull()) {
             messages.add(AdminValidationMessage.error(path, "Required field is missing."));
             return null;
         }
-        try {
-            return object.get(name).getAsInt();
-        } catch (RuntimeException exception) {
-            messages.add(AdminValidationMessage.error(path, "Field must be an integer."));
-            return null;
+        // Gson's getAsInt can truncate fractions, wrap large numbers and unwrap a single-element array.
+        if (value.isJsonPrimitive()) {
+            JsonPrimitive primitive = value.getAsJsonPrimitive();
+            try {
+                if (primitive.isNumber()) {
+                    return primitive.getAsBigDecimal().intValueExact();
+                }
+                if (primitive.isString()) {
+                    return Integer.valueOf(primitive.getAsString());
+                }
+            } catch (ArithmeticException | NumberFormatException invalid) {
+                // Report the field alongside other independent submission defects.
+            }
         }
+        messages.add(AdminValidationMessage.error(path, "Schema version must be a whole number in the supported range."));
+        return null;
     }
 
     private Long longField(JsonObject object, String name, String path, List<AdminValidationMessage> messages) {
