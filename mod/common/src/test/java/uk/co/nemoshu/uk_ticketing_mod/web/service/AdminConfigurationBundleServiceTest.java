@@ -201,6 +201,34 @@ final class AdminConfigurationBundleServiceTest {
     }
 
     @Test
+    void rejectsInexactBundleAndSnapshotVersionsTogetherAndAllowsCorrection() {
+        Fixture fixture = fixture("versions");
+        UUID admin = fixture.accountManagementService().createAdminAccount("root", "secretPassword123", NOW).adminId();
+        JsonObject snapshot = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        snapshot.remove("travelcardProducts");
+        JsonObject bundle = JsonParser.parseString("{\"fareDataSnapshots\":[]}").getAsJsonObject();
+        bundle.getAsJsonArray("fareDataSnapshots").add(snapshot);
+
+        for (String text : List.of("1.75", "1.000000000000000001", "4294967297", "-4294967295", "[1]", "true", "\"1.0\"")) {
+            bundle.add("schemaVersion", JsonParser.parseString(text));
+            snapshot.add("schemaVersion", JsonParser.parseString(text));
+            var result = fixture.bundleService().previewImport(bundle.toString(), admin, NOW);
+            assertFalse(result.accepted(), text);
+            assertEquals(List.of("bundle.schemaVersion", "fareDataSnapshots[0].schemaVersion"),
+                    result.messages().stream().map(AdminValidationMessage::path).toList(), text);
+            assertEquals(bundle, JsonParser.parseString(result.preservedFormValues().value("bundleJson")));
+            assertTrue(fixture.fareDataSnapshotStore().catalogue().isEmpty());
+        }
+
+        for (String text : List.of("1", "1.0", "1e0", "\"1\"")) {
+            bundle.add("schemaVersion", JsonParser.parseString(text));
+            snapshot.add("schemaVersion", JsonParser.parseString(text));
+            var result = fixture.bundleService().previewImport(bundle.toString(), admin, NOW);
+            assertTrue(result.accepted(), () -> messages(result.messages()));
+        }
+    }
+
+    @Test
     void rejectsUnknownFieldsAndDeadSnapshotTravelcardProductsWithoutEchoingCredentials() {
         Fixture fixture = fixture("invalid");
         UUID adminId = UUID.fromString("00000000-0000-0000-0000-000000000071");
