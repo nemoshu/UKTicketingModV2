@@ -24,6 +24,14 @@ No branch requires these checks, so a skipped run blocks nothing. Any new target
 - `mod/settings.gradle` and `implemented` disagree;
 - a target's `expected/<project>-registry.txt` differs from the blocks, items and block-entity types registered in that adapter's sources.
 
+## Architecture check
+
+`check_architecture.py` is the direct source check of the Architecture Specification. The contract job runs `python3 ci/check_architecture.py mod` on every run, after `check_targets.py`. It takes under a second.
+
+- **Scope.** It scans `mod/common` (`main`, `test`, `testFixtures`) and each adapter listed under `implemented` in `targets.json` (`main`, `test`). It reports the clock-agent sets, `testPlayer` sets and any `mc-*` directory not yet implemented, but doesn't scan them.
+- **Exit status.** 0 is a pass, 1 a violation and 2 an incomplete check. Either failure fails the job. An incomplete check means an implemented adapter is missing, a scanned set is too small, or the target list, a source or a directory can't be read or decoded.
+- **Tests.** `test_check_architecture.py` runs 75 cases (accepted and rejected references, and the incomplete-check controls) on copies of `mod/`. It takes about a minute, so `.github/workflows/architecture-check.yml` runs it only on pull requests that change the check, its tests or that workflow, and on manual dispatch. Run it locally with `python3 ci/test_check_architecture.py mod <empty work directory>`.
+
 ## Per-target packaging
 
 The prepared alpha version is `0.1.0-alpha.1`. Every target, including 1.20.1,

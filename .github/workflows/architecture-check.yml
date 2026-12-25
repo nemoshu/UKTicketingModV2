@@ -1,0 +1,29 @@
+name: Architecture check tests
+
+# Infrastructure Specification section 4(9C): the tests of ci/check_architecture.py run on a pull request that
+# changes the check, its tests or this workflow, and on manual dispatch. They take about one billed minute; the
+# check itself runs in the contract job of the build matrix on every run (section 4(9A)).
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "ci/check_architecture.py"
+      - "ci/test_check_architecture.py"
+      - ".github/workflows/architecture-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Architecture check tests
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the tests of the direct source check
+        run: python3 ci/test_check_architecture.py mod "$RUNNER_TEMP/architecture"
