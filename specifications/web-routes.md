@@ -78,7 +78,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
   [Explanatory Note: the first edition served cap prices and Travelcard prices as separate pages, at `/fare-finder/caps` and `/fare-finder/travelcards`. The redirects keep links to those pages working. A query is left out because the combined page asks for different choices. The Orders named in the introduction govern what the pages show.]
 
-(3) The routes for the user manual and static resources, with the methods for which each is served, are those in the following table, in which —
+(3) The routes for the user manual and static resources, with the methods for which each is served, are those in the following table, and those routes must —
 
 | Route | GET | POST |
 |---|---|---|
@@ -88,9 +88,9 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | `/manual/manual.js` | yes | |
 | `/static/{name}` | yes | |
 
-  (a) `/manual/`, `/manual/style.css` and `/manual/manual.js` must return `index.html`, `style.css` and `manual.js` from the packaged resource root `/assets/uk-ticketing-mod/web/manual/`, and no other file under that root may be served, and
+  (a) for `/manual/`, `/manual/style.css` and `/manual/manual.js`, return `index.html`, `style.css` and `manual.js` from the packaged resource root `/assets/uk-ticketing-mod/web/manual/` and serve no other file under that root, and
 
-  (b) `/static/{name}` must return the file `{name}` from the packaged resource root `/assets/uk-ticketing-mod/web/static/`, where `{name}` consists only of letters, digits, `_`, `.` and `-`, with a name ending `.css` to be served as `text/css; charset=UTF-8`, one ending `.js` as `application/javascript; charset=UTF-8`, and any other as `application/octet-stream`.
+  (b) for `/static/{name}`, where `{name}` consists only of letters, digits, `_`, `.` and `-`, return the file `{name}` from the packaged resource root `/assets/uk-ticketing-mod/web/static/`, serving a name ending `.css` as `text/css; charset=UTF-8`, one ending `.js` as `application/javascript; charset=UTF-8` and any other as `application/octet-stream`.
 
   Consumers: for paragraph (a), `MANUAL_ROOT` in `WebTicketingServlet`; for paragraph (b), `STATIC_ROOT` and `staticResource` in `WebTicketingServlet`.
 
