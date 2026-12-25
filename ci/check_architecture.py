@@ -15,7 +15,7 @@ testPlayer, and any mc-* directory that is not an implemented target, is reporte
 
 Exit status: 0 pass; 1 violations; 2 incomplete check (a supported module or implemented adapter is
 missing, a scanned set is below its minimum size, or the target list, a source or a source directory
-cannot be read or decoded).
+cannot be read or decoded, or a directory the scan depends on cannot be listed).
 """
 import json
 import os
@@ -135,17 +135,43 @@ def java_files(root, mod_dir, unreadable):
     return sorted(found)
 
 
+def listing(path, mod_dir, unreadable):
+    """Entries of a directory the scan depends on; a directory that cannot be listed is recorded, not skipped."""
+    try:
+        return sorted(path.iterdir())
+    except FileNotFoundError:
+        return []
+    except OSError as e:
+        unreadable.append(f'{path.relative_to(mod_dir) if path != mod_dir else "mod"} (directory): {type(e).__name__}')
+        return []
+
+
+def is_dir(path, mod_dir, unreadable):
+    try:
+        path.stat()
+    except FileNotFoundError:
+        return False
+    except OSError as e:
+        unreadable.append(f'{path.relative_to(mod_dir)} (directory): {type(e).__name__}')
+        return False
+    return path.is_dir()
+
+
 def scan(mod_dir, unreadable):
     mod_dir = Path(mod_dir)
     sets, skipped = {}, []
-    present = {d.name for d in mod_dir.iterdir() if d.is_dir()} if mod_dir.is_dir() else set()
+    present = {d.name for d in listing(mod_dir, mod_dir, unreadable) if d.is_dir()} if mod_dir.is_dir() else set()
     for name in sorted(present):
         d = mod_dir / name
         if name == 'common' or name in SUPPORTED:
-            for ss_dir in sorted((d / 'src').iterdir()) if (d / 'src').is_dir() else []:
+            listing(d, mod_dir, unreadable)  # the module root itself must be listable
+            src = d / 'src'
+            for ss_dir in listing(src, mod_dir, unreadable) if is_dir(src, mod_dir, unreadable) else []:
                 java = ss_dir / 'java'
                 if ss_dir.name in SCANNED_SETS[kind(name)] or (kind(name) == 'adapter' and ss_dir.name in CLOCK_SETS):
                     sets[(name, ss_dir.name)] = java_files(java, mod_dir, unreadable)
+                elif not os.access(ss_dir, os.R_OK | os.X_OK):
+                    unreadable.append(f'{ss_dir.relative_to(mod_dir)} (source set): cannot be identified')
                 elif next(ss_dir.rglob('*.java'), None) is not None:
                     skipped.append(f'{name}/src/{ss_dir.name}')
         elif name.startswith('mc-'):
@@ -248,6 +274,7 @@ def check(mod_dir, targets=None):
             errors.append(f'{where}: common production class outside the layers {LAYERS}: {r}')
             continue
         refs = set()
+        wild_pkgs, single_names = set(), set()
         own_ok = m != 'common' and ss == 'test'  # only a target's own src/test may use its clock agent
         res_body = PACKAGE.sub('', body, count=1)
         if reserved_prefix(pkg) and not own_ok:
@@ -268,7 +295,10 @@ def check(mod_dir, targets=None):
             if wild and rn.split('.')[-1][:1].islower():
                 if production and crosses(m, src_layer, rn, classes):
                     errors.append(f'{where}: wildcard import of project package {rn}.* crosses a boundary')
+                wild_pkgs.add(rn)
                 continue
+            if not st and not wild:
+                single_names.add(rn.rsplit('.', 1)[-1])
             parts = rn.split('.')
             idx = next((i for i, s in enumerate(parts) if s[:1].isupper()), None)
             if idx is not None:
@@ -292,6 +322,12 @@ def check(mod_dir, targets=None):
             for name in names:
                 if name in idents:
                     refs.add(f'{own_pkg}.{name}')
+        # Names brought in by a project wildcard import: a single-type import or a visible class of the
+        # same package takes precedence (JLS 6.4.1); otherwise every wildcard match is a reference.
+        for wp in wild_pkgs:
+            declared = set().union(*(names for (om, oss, pk), names in by_pkg.items() if pk == wp))
+            for name in (declared & idents) - single_names - visible_names - own_names:
+                refs.add(f'{wp}.{name}')
         if m == 'common' and GAME.search(body):
             errors.append(f'{where}: common {"production" if production else ss} code references a game/loader '
                           f'class ({GAME.search(body).group(0)}…)')

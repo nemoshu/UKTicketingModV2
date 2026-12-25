@@ -224,11 +224,22 @@ def unreadable(root):
     os.chmod(root / 'mc-1.21.1' / 'src' / 'main' / P / 'minecraft' / 'block' / 'ArchProbe.java', 0)
 
 
+def deny(path):
+    os.chmod(path, 0)
+
+
 def unreadable_dir(root):
     os.chmod(root / 'mc-26.3' / 'src' / 'test' / P / 'minecraft', 0)
 
 
 NEG += [
+    ('shared wildcard of a split package resolving to an adapter class', lambda r: write(
+        r, 'common', 'minecraft/ArchitectureControl.java',
+        f'package {B}.minecraft;\nimport {B}.minecraft.service.*;\nfinal class ArchitectureControl {{ MinecraftPomService service; }}\n')),
+    ('adapter test wildcard resolving to a class only in another target', lambda r: (write(
+        r, 'mc-26.3', 'minecraft/archonly/ArchOnly.java', cls('minecraft.archonly', 'ArchOnly')), write(
+        r, 'mc-1.20.1', 'minecraft/block/ArchProbeTest.java',
+        cls('minecraft.block', 'ArchProbeTest', '  ArchOnly x;', imports=f'import {B}.minecraft.archonly.*;'), 'test'))),
     ('adapter wildcard import of a package shared with common', lambda r: write(r, 'mc-1.21.1', 'minecraft/item/ArchProbe.java',
         cls('minecraft.item', 'ArchProbe', imports=f'import {B}.minecraft.persistence.*;'))),
     ('adapter wildcard import of another adapter-only package not in this adapter', lambda r: (write(
@@ -242,6 +253,9 @@ NEG += [
 ]
 
 POS += [
+    ('shared wildcard confined to shared code', lambda r: write(
+        r, 'common', 'minecraft/ArchitectureControl.java',
+        f'package {B}.minecraft;\nimport {B}.minecraft.persistence.*;\nfinal class ArchitectureControl {{ WorldTicketingDirectory d; }}\n')),
     ('adapter wildcard import of its own adapter-only package', lambda r: write(r, 'mc-1.21.1', 'minecraft/block/ArchProbe.java',
         cls('minecraft.block', 'ArchProbe', imports=f'import {B}.minecraft.item.*;'))),
 
@@ -268,6 +282,12 @@ CONTROLS = [
     ('undecodable common source', lambda d, m: (clone(m, d), undecodable(d))),
     ('unreadable adapter source', lambda d, m: (clone(m, d), unreadable(d))),
     ('unreadable adapter test directory', lambda d, m: (clone(m, d), unreadable_dir(d))),
+    ('unlistable adapter src directory', lambda d, m: (clone(m, d), deny(d / 'mc-1.21.1' / 'src'))),
+    ('unlistable adapter module root', lambda d, m: (clone(m, d), deny(d / 'mc-1.21.1'))),
+    ('unlistable common module root', lambda d, m: (clone(m, d), deny(d / 'common'))),
+    ('unlistable mod directory', lambda d, m: (clone(m, d), deny(d))),
+    ('unidentifiable extra source set', lambda d, m: (clone(m, d), (d / 'mc-26.3' / 'src' / 'extra').mkdir(),
+                                                      deny(d / 'mc-26.3' / 'src' / 'extra'))),
 ]
 
 
@@ -317,6 +337,18 @@ def main(mod_dir, work):
         make(d, mod_dir)
         code, errors, *_ = arch_check.check(d)
         record(code == 2, f'control fails on {name} -> exit {code}' + (f' | {errors[0]}' if errors else ''))
+    d = work / 'ctl' / 'mod'
+    clone(mod_dir, d)
+    deny(d / 'mc-1.21.1' / 'src')
+    proc = subprocess.run([sys.executable, '-I', str(Path(arch_check.__file__)), str(d), '--json'],
+                          capture_output=True, text=True)
+    try:
+        out = json.loads(proc.stdout)
+        ok = proc.returncode == 2 and out['status'] == 2 and any('mc-1.21.1/src' in e for e in out['errors'])
+    except ValueError:
+        ok, out = False, {'errors': [proc.stderr.strip()[-200:]]}
+    record(ok, f'control: --json on an unlistable src -> exit {proc.returncode}, JSON parsed, path named'
+           + (f' | {out["errors"][0]}' if out.get('errors') else ''))
     for d in ('fx', 'ctl'):
         reset(work / d)
     print('\n'.join(lines))
