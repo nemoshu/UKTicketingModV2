@@ -6,9 +6,14 @@ order: 5
 ---
 
 Start in a new, disposable world before adding ticketing to an existing server.
-Back up an existing world and its ticketing data before changing mod versions or
-importing configuration. A different Minecraft adapter is not a world-upgrade
-or data-migration guarantee.
+Before changing versions or importing configuration, save and stop the game
+or server. Back up the whole world and its ticketing data. Try the change on
+a copy using the same Minecraft version. A configuration export leaves out
+cards, customer accounts, journey history and unpublished fare drafts.
+
+If your network has interchanges between two gatelines at the same station,
+check [Fare data](#surface-admin-fare-data) before upgrading from alpha.1.
+An old link can still load even when it no longer matches a journey.
 
 ## Choose an exact-version installation
 
@@ -19,8 +24,9 @@ dedicated server's `mods` directory. Stop the game and server before replacing
 an installed jar. Do not install two ticketing adapters together, or unpack the
 nested common and library jars into `mods` separately.
 
-The current development builds use these names and inputs; they are not a
-published alpha support list:
+For [0.1.0-alpha.1](https://github.com/nemoshu/UKTicketingModV2/releases/tag/v0.1.0-alpha.1),
+choose the row for your Minecraft version. Download the jar from that release
+and compare its SHA-256 with the matching entry in `SHA256SUMS`.
 
 | Minecraft | Game Java | Fabric Loader | Fabric API | Ticketing jar |
 |---|---|---|---|---|
@@ -29,12 +35,10 @@ published alpha support list:
 | 1.21.11 | 21 | 0.20.1 | 0.141.6+1.21.11 | `uk-ticketing-mod-mc-1.21.11-0.1.0-alpha.1.jar` |
 | 26.3 | 25 | 0.20.1 | 0.165.2+26.3 | `uk-ticketing-mod-mc-26.3-0.1.0-alpha.1.jar` |
 
-Use only a target actually included in the release you download, and check its
-published checksum. There is no alpha release or checksum implied by this
-table. Installed-client acceptance is still outstanding for these development
-targets; a successful server check or development-client run is not that
-acceptance. The build tool's Java 25 requirement is separate from game Java;
-players using a packaged jar do not need Gradle.
+The release notes describe the installed-client checks and their limits.
+A development build can have the same filename and different contents. Use
+the requirements and checksums for the release you install. Players using a
+packaged jar do not need Gradle.
 
 ## Open the local web interface
 
@@ -86,16 +90,13 @@ For your own network, follow [Fare data](#surface-admin-fare-data) to create,
 validate and publish a snapshot whose validity date covers the intended travel
 date. Creating a draft alone does not activate it.
 
-For a disposable demonstration, the repository provides a separate
-[`v1-migrated-configuration-bundle.json`](https://github.com/nemoshu/UKTicketingModV2/blob/98cf703c6f546e663926ee22b157dc0006b99022/mod/example-data/v1-migrated-configuration-bundle.json).
-Read its [example-data notes](https://github.com/nemoshu/UKTicketingModV2/blob/98cf703c6f546e663926ee22b157dc0006b99022/mod/example-data/README.md)
-before using it. It contains test/demo fares and some fictional stations,
-**not current official fares**. Its fixed validity date is an example, not a
-statement of when real fares took effect. Installation does not silently import
-this file. If the release includes
-`uk-ticketing-mod-example-configuration-0.1.0-alpha.1.json`, check it against that
-release's own checksum before importing. This source link does not promise a
-published release asset.
+For a disposable demonstration, download
+`uk-ticketing-mod-example-configuration-0.1.0-alpha.1.json` from the
+[alpha.1 release](https://github.com/nemoshu/UKTicketingModV2/releases/tag/v0.1.0-alpha.1).
+Check its SHA-256 against `SHA256SUMS` on that page. The example includes
+fictional stations and test fares. Its start date is for the demonstration.
+Do not use it for current fare quotes. The example takes effect only
+after you import it and its snapshot becomes active.
 
 To import a bundle you have chosen and inspected:
 
@@ -108,11 +109,12 @@ To import a bundle you have chosen and inspected:
 4. Select **Apply import** only after that review, then check **Published
    snapshots** for the expected active data.
 
-The example supplies only `fareData`; it does not create administrators,
-Travelcard products, concessions, validation devices or bus/tram catalogues.
-Other bundles can replace more sections. Export a private backup first when
-working with existing data, and see [Backup and restore](#surface-admin-configuration-bundle)
-for replacement rules and sensitive export contents.
+The example supplies only the `fareDataSnapshots` section. Set up administrator
+accounts, Travelcard products, concessions, validation devices and bus or tram
+catalogues separately.
+Other bundles can replace more sections. See [Exporting and importing
+configuration](#surface-admin-configuration-bundle) for replacement rules and
+sensitive export contents.
 
 ## Set up a reader and ticket machine
 
