@@ -2,7 +2,9 @@
 
 ## Explanatory Note
 
-**Area:** area 3 of the specification programme, configuration import. The Developer designated this area on 15 December 2026. **Edition:** first edition. **Applicability:** all provisions apply on transfer, across the four designated Minecraft targets and the project repositories. **Web routes reference:** [Web Routes Specification, first edition](https://github.com/nemoshu/UKTicketingModV2/blob/7d287457dc91a8452a987654f7cd285abd7bd637/specifications/web-routes.md), sections 3(5), 3(8) and 3(9). These list the routes for configuration inspection, import and Fare data. A successful import displays the Fare data page in the POST response. Edition `spec/uk-ticketing/2/1` applies from 17:40:41 UTC on 17 December 2026.
+The Developer designated configuration import as Area 3 on 15 December 2026. This second edition replaces `spec/uk-ticketing/3/1` on laying. It applies across the four designated Minecraft targets and the project repositories. Section 2(4) now states the two existing form limits in one sentence. Neither limit changes.
+
+The Web Routes Specification governs route addresses. The [second edition](https://github.com/nemoshu/UKTicketingModV2/blob/7929cf86415b31785b22d397b73d427f06b8e77b/specifications/web-routes.md) records the routes for configuration inspection, import and Fare data in sections 3(5), 3(8) and 3(9). A successful import displays the Fare data page in the POST response. The second edition of Web Routes, `spec/uk-ticketing/2/2`, took effect at 20:07:08 UTC on 21 December 2026.
 
 This specification covers the Admin Back-office import workflow. The Admin Back-office Order (2026 No. 6), articles 3, 3A(2) and 12 to 15, continues to apply. The web-routes specification defines route addresses and the stored-data and interchange requirements govern the bundle format. The export workflow is outside the area 3 designation.
 
@@ -22,11 +24,11 @@ This specification covers the Admin Back-office import workflow. The Admin Back-
 
 (3) The server must authenticate a current administrator for each operation and verify the session’s CSRF value before acting on either submission.
 
-(4) Form content limits —
+(4) To limit the size of form submissions —
 
-  (a) The application must enforce a 4 MiB import limit on the encoded form and the UTF-8 document field. It must display an actionable import rejection for oversized submissions that reach the application.
+  (a) the application must enforce a 4 MiB import limit on both the encoded form and the UTF-8 document field and display an actionable rejection for any oversized import that reaches it, and
 
-  (b) The embedded server must set the form content limit to 8 MiB. This limit applies to every form served by the embedded server.
+  (b) the embedded server must set a form content limit of 8 MiB for every form it serves.
 
 > **Consumer:** The configuration import servlet checks the encoded form and document field against the 4 MiB application limit. `WebTicketingServer.configureFormHandling()` sets the embedded server’s form limit using `MAX_FORM_CONTENT_SIZE_BYTES` (8 MiB).
 
@@ -78,16 +80,16 @@ This specification covers the Admin Back-office import workflow. The Admin Back-
 
 ## Appendix 1 - Conformity of existing work
 
-No temporary departure is proposed. The assessed implementation includes the section 4(4) interruption response. The recovery fix landed on `main` at `8ce778563e66167d4f33578ab35fee0cb6b91e95`.
+The form limits have applied since transfer on 18 December 2026. This revision changes no conformity date and allows no departure. The assessed implementation includes the section 4(4) interruption response. The recovery fix landed on `main` at `8ce778563e66167d4f33578ab35fee0cb6b91e95`.
 
 ## Appendix 2 - Assessment status
 
 | Provisions | Evidence and remaining assessment |
 |---|---|
-| Sections 1 and 2 | Existing service, servlet, codec and Order inspection. Browser entry and malformed-input recovery exercised. The cited area 2 route provisions have applied since 17:40:41 UTC on 17 December 2026. |
+| Sections 1 and 2 | Existing service, servlet, codec and Order inspection. Browser entry and malformed-input recovery exercised. The first edition of Web Routes applied from 17:40:41 UTC on 17 December 2026. The second edition retains these routes. For section 2(4), the shared tests at `5c0960a4` covered receipt of a large configuration bundle, transport of an import between the limits and recovery from a submission over the application limit. |
 | Section 3 | Production servlet/browser checks at `7789a6fd1df4a50459cbd96f8c4b139f1f7a688f` show unchanged fare files on preview and decline, and replacement on explicit apply. Service source and automated cases cover token lifetime, single use and validation. |
 | Section 4 | Browser checks at the assessed revision cover malformed-input preservation, credential-safe response, explicit confirmation and equal page client and scroll widths. The recovery response landed at `8ce778563e66167d4f33578ab35fee0cb6b91e95` with the exact reviewed tree. A synthetic interruption at 320 CSS pixels with scripts enabled and disabled displayed the partial-change warning and fresh-preview link, preserved the observed partial persistence, refused the used token and recovered through a fresh preview and confirmation. |
-| Section 5 | Test records use disposable data and separate the browser rehearsal from the Plan 014 demonstration. Complete the assessment against the final implementation revision. |
+| Section 5 | Test records use disposable data and separate the browser rehearsal from the Plan 014 demonstration. The wording change in section 2(4) leaves the tested limits unchanged. |
 
 ## Appendix 3 - Source map
 
