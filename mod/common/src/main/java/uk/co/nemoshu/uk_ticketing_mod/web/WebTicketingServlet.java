@@ -90,6 +90,7 @@ import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeHistoryView;
 import uk.co.nemoshu.uk_ticketing_mod.web.customer.CustomerCardSummary;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.PublicCapQueryInput;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.PublicFareFinderInputService;
+import uk.co.nemoshu.uk_ticketing_mod.web.service.AdminConfigurationBundleService.OmittedInterchange;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.AdminPublishedFareDataReferences;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.PublicSingleFareResult;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.PublicSingleFareTransition;
@@ -1279,10 +1280,45 @@ public final class WebTicketingServlet extends HttpServlet {
         if (context.isEmpty()) {
             return;
         }
-        render(response, "admin-configuration-export-confirm.html", Map.of(
+        List<OmittedInterchange> omitted = services.adminConfigurationBundleService().exportOmissions();
+        renderHtml(response, "admin-configuration-export-confirm.html", Map.of(
                 "csrf", context.get().session().csrfToken(),
+                "omissionCheck", omissionCheck(omitted),
                 "message", message
-        ));
+        ), Map.of("omissionNotice", omissionNotice(omitted)));
+    }
+
+    private static String omissionCheck(List<OmittedInterchange> omitted) {
+        if (omitted.isEmpty()) {
+            return "";
+        }
+        try {
+            byte[] bytes = new com.google.gson.Gson().toJson(omitted).getBytes(StandardCharsets.UTF_8);
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.security.NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private static String omissionNotice(List<OmittedInterchange> omitted) {
+        if (omitted.isEmpty()) {
+            return "";
+        }
+        StringBuilder notice = new StringBuilder("""
+                <section class="panel danger-panel export-omissions">
+                <h2>Interchanges omitted from this download</h2>
+                <p>These links cannot match a journey because they have no gateline devices.
+                They remain in the saved world. Restoring this download will leave them out.</p><ul>
+                """);
+        for (var link : omitted) {
+            notice.append("<li>Link <strong>").append(HtmlTemplateRenderer.escape(link.id()))
+                    .append("</strong> at ").append(HtmlTemplateRenderer.escape(link.station()))
+                    .append(" in snapshot ").append(HtmlTemplateRenderer.escape(link.snapshot())).append("</li>");
+        }
+        return notice.append("""
+                </ul><p>To repair a link, follow “Check interchanges when upgrading from alpha.1” in the
+                <a href="/manual/#surface-admin-fare-data">Fare data guide</a>.</p></section>
+                """).toString();
     }
 
     private void postAdminConfigurationExport(HttpServletRequest request, HttpServletResponse response) throws IOException {
@@ -1299,10 +1335,18 @@ public final class WebTicketingServlet extends HttpServlet {
             adminConfigurationExportConfirmation(request, response, "Confirm export to download the full configuration bundle.");
             return;
         }
-        String export = services.adminConfigurationBundleService().exportBundle(Instant.now());
+        String reviewed = param(request, "omissionCheck");
+        Optional<String> export = services.adminConfigurationBundleService().exportBundle(
+                Instant.now(), omitted -> omissionCheck(omitted).equals(reviewed));
+        if (export.isEmpty()) {
+            response.setStatus(HttpServletResponse.SC_CONFLICT);
+            adminConfigurationExportConfirmation(request, response,
+                    "The list of omitted interchanges has changed. Review the export and confirm again.");
+            return;
+        }
         response.setContentType("application/json; charset=UTF-8");
         response.setHeader("Content-Disposition", "attachment; filename=\"uk-ticketing-configuration-bundle.json\"");
-        response.getWriter().write(export);
+        response.getWriter().write(export.orElseThrow());
     }
 
     private void adminConfigurationImport(
@@ -9301,7 +9345,9 @@ public final class WebTicketingServlet extends HttpServlet {
                             ? "Eligible: " + HtmlTemplateRenderer.escape(link.demonstratesStationsText())
                             : "Not eligible")
                     .append("</td><td>")
-                    .append(link.inService() ? "In service" : "Out of service")
+                    .append(link.fromStationId().equals(link.toStationId()) && link.fromDeviceIds().isEmpty()
+                            ? "<strong>Needs repair</strong> — edit this link to add both gateline device lists."
+                            : link.inService() ? "In service" : "Out of service")
                     .append("</td><td class=\"row-actions\"><a href=\"")
                     .append(itemUrl)
                     .append("\">Edit</a><a href=\"")

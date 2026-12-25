@@ -23,6 +23,14 @@ The export contains administrator password hashes and salts so that an import
 can reproduce those accounts. Treat the document as sensitive configuration:
 do not publish it or give it to an untrusted user.
 
+A same-station interchange from alpha.1 may have no gateline device lists.
+The confirmation page identifies each such link by id, station and snapshot.
+The download leaves these links out. Exporting keeps the original world
+unchanged, but restoring the download replaces the snapshots without those
+links. Keep a separate backup of your world. See **Check interchanges when
+upgrading from alpha.1** in [Fare data](#surface-admin-fare-data) to restore
+the match. Review the list again if it changes before download.
+
 ## Preview an import
 
 1. On **Fare data**, select **Import bundle**.
@@ -34,6 +42,12 @@ reports malformed JSON, unsupported or unknown fields, invalid records,
 duplicate identifiers, and broken references it can detect. It also refuses an
 administrator-account section that would remove or disable the account
 currently in use.
+
+Before importing an older bundle, repair or remove each same-station link
+without both device lists. Use placed device ids in the lists. The importer
+checks their format and rejects managed configuration numbers using the
+device catalogue supplied in the bundle, or the current catalogue if omitted.
+It repeats these checks when you confirm.
 
 If validation fails, the import page lists all detected defects. Malformed JSON
 stays in the open editor so you can correct it there. With browser scripts

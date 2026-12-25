@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 public final class AdminConfigurationBundleCodec {
     private static final int SCHEMA_VERSION = 1;
@@ -149,6 +150,12 @@ public final class AdminConfigurationBundleCodec {
     }
 
     public AdminSubmissionResult<AdminConfigurationBundle> decode(String rawJson) {
+        return decode(rawJson, List::of);
+    }
+
+    AdminSubmissionResult<AdminConfigurationBundle> decode(
+            String rawJson, Supplier<List<ValidationDeviceConfiguration>> retainedDevices
+    ) {
         List<AdminValidationMessage> messages = new ArrayList<>();
         AdminFormValues preservedValues = preservedFormValues(rawJson);
         if (rawJson == null || rawJson.isBlank()) {
@@ -178,12 +185,13 @@ public final class AdminConfigurationBundleCodec {
         }
         Optional<Instant> exportedAt = decodeExportedAt(root, messages);
         Optional<List<WebAdminAccount>> administratorAccounts = decodeAdminAccounts(root, messages);
-        Optional<List<JsonObject>> fareDataSnapshots = decodeFareDataSnapshots(root, messages);
+        Optional<List<ValidationDeviceConfiguration>> validationDevices = decodeValidationDevices(root, messages);
+        Optional<List<JsonObject>> fareDataSnapshots = decodeFareDataSnapshots(
+                root, () -> validationDevices.orElseGet(retainedDevices), messages);
         Optional<List<TravelcardProductConfiguration>> travelcardProducts = decodeTravelcardProducts(root, messages);
         Optional<List<ConcessionClassConfiguration>> concessionClasses = decodeConcessionClasses(root, messages);
         Optional<List<BusRouteConfiguration>> busRoutes = decodeBusRoutes(root, messages);
         Optional<List<TramStopConfiguration>> tramStops = decodeTramStops(root, messages);
-        Optional<List<ValidationDeviceConfiguration>> validationDevices = decodeValidationDevices(root, messages);
         Optional<GatelineProcessingSettings> gatelineSettings = decodeGatelineSettings(root, messages);
 
         if (!messages.isEmpty()) {
@@ -258,7 +266,9 @@ public final class AdminConfigurationBundleCodec {
         return Optional.of(List.copyOf(accounts));
     }
 
-    private Optional<List<JsonObject>> decodeFareDataSnapshots(JsonObject root, List<AdminValidationMessage> messages) {
+    private Optional<List<JsonObject>> decodeFareDataSnapshots(
+            JsonObject root, Supplier<List<ValidationDeviceConfiguration>> devices, List<AdminValidationMessage> messages
+    ) {
         if (!root.has("fareDataSnapshots")) {
             return Optional.empty();
         }
@@ -270,6 +280,10 @@ public final class AdminConfigurationBundleCodec {
         JsonArray array = element.getAsJsonArray();
         List<JsonObject> values = new ArrayList<>();
         Set<String> snapshotIds = new HashSet<>();
+        Set<String> configurations = new HashSet<>();
+        for (var device : devices.get()) {
+            configurations.add(device.configurationNumber());
+        }
         for (int i = 0; i < array.size(); i++) {
             String path = "fareDataSnapshots[" + i + "]";
             JsonElement row = array.get(i);
@@ -287,6 +301,7 @@ public final class AdminConfigurationBundleCodec {
             }
             try {
                 FareDataSnapshot snapshot = fareDataJsonCodec.decodeStrictAdminSubmission(object);
+                AdminInterchangePolicy.checkImport(object, i, configurations, messages);
                 if (!snapshotIds.add(snapshot.snapshotId())) {
                     messages.add(AdminValidationMessage.error(path + ".snapshotId", "Duplicate fare data snapshot id: " + snapshot.snapshotId()));
                 }

@@ -38,6 +38,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 public final class AdminConfigurationBundleService {
     private static final Duration PENDING_IMPORT_TTL = Duration.ofMinutes(15);
@@ -77,11 +78,44 @@ public final class AdminConfigurationBundleService {
         this.codec = new AdminConfigurationBundleCodec();
     }
 
+    public record OmittedInterchange(String snapshot, String id, String station) {}
+
+    // Only the detached copies returned by exportSnapshots are filtered. Historical world files stay intact.
+    private static List<OmittedInterchange> filterExport(List<JsonObject> snapshots) {
+        List<OmittedInterchange> omitted = new ArrayList<>();
+        for (JsonObject snapshot : snapshots) {
+            var links = AdminInterchangePolicy.links(snapshot).iterator();
+            while (links.hasNext()) {
+                JsonObject link = links.next().getAsJsonObject();
+                if (AdminInterchangePolicy.sameStation(link)
+                        && AdminInterchangePolicy.emptyGroup(link, "fromDeviceIds")
+                        && AdminInterchangePolicy.emptyGroup(link, "toDeviceIds")) {
+                    omitted.add(new OmittedInterchange(snapshot.get("snapshotId").getAsString(),
+                            link.get("id").getAsString(), link.get("fromStation").getAsString()));
+                    links.remove();
+                }
+            }
+        }
+        return List.copyOf(omitted);
+    }
+
+    public List<OmittedInterchange> exportOmissions() {
+        return filterExport(fareDataSnapshotStore.exportSnapshots());
+    }
+
     public String exportBundle(Instant now) {
+        return exportBundle(now, ignored -> true).orElseThrow();
+    }
+
+    public Optional<String> exportBundle(Instant now, Predicate<List<OmittedInterchange>> confirmed) {
+        List<JsonObject> snapshots = fareDataSnapshotStore.exportSnapshots();
+        if (!confirmed.test(filterExport(snapshots))) {
+            return Optional.empty();
+        }
         AdminConfigurationBundle bundle = new AdminConfigurationBundle(
                 Optional.of(now == null ? Instant.now() : now),
                 Optional.of(adminAccountRepository.all()),
-                Optional.of(fareDataSnapshotStore.exportSnapshots()),
+                Optional.of(snapshots),
                 Optional.of(travelcardProductRepository.allProducts()),
                 Optional.of(concessionClassRepository.allConfiguredClasses()),
                 Optional.of(surfaceTransportCatalogueRepository.busRoutes()),
@@ -89,7 +123,7 @@ public final class AdminConfigurationBundleService {
                 Optional.of(validationDeviceConfigurationRepository.all()),
                 Optional.of(gatelineProcessingSettingsRepository.load())
         );
-        return codec.encode(bundle);
+        return Optional.of(codec.encode(bundle));
     }
 
     public AdminSubmissionResult<AdminConfigurationBundleImportPreview> previewImport(
@@ -98,7 +132,8 @@ public final class AdminConfigurationBundleService {
             Instant now
     ) {
         cleanupExpired(now);
-        AdminSubmissionResult<AdminConfigurationBundle> decoded = codec.decode(rawJson);
+        AdminSubmissionResult<AdminConfigurationBundle> decoded =
+                codec.decode(rawJson, validationDeviceConfigurationRepository::all);
         if (!decoded.accepted()) {
             return AdminSubmissionResult.rejected(decoded.messages(), decoded.preservedFormValues());
         }
@@ -148,14 +183,22 @@ public final class AdminConfigurationBundleService {
                     null
             );
         }
-        List<AdminValidationMessage> policyMessages = policyMessages(pending.bundle(), currentAdminId);
+        AdminConfigurationBundle bundle = pending.bundle();
+        List<AdminValidationMessage> policyMessages = new ArrayList<>(policyMessages(bundle, currentAdminId));
+        // The retained catalogue may have changed since the preview, even though the document is fixed.
+        bundle.fareDataSnapshots().ifPresent(snapshots -> {
+            Set<String> numbers = ids(bundle.validationDevices().orElseGet(validationDeviceConfigurationRepository::all),
+                    ValidationDeviceConfiguration::configurationNumber);
+            for (int i = 0; i < snapshots.size(); i++) {
+                AdminInterchangePolicy.checkImport(snapshots.get(i), i, numbers, policyMessages);
+            }
+        });
         if (!policyMessages.isEmpty()) {
             return AdminSubmissionResult.rejected(
                     policyMessages, codec.preservedFormValues(codec.encode(pending.bundle()))
             );
         }
 
-        AdminConfigurationBundle bundle = pending.bundle();
         bundle.fareDataSnapshots().ifPresent(fareDataSnapshotStore::replaceSnapshots);
         bundle.travelcardProducts().ifPresent(travelcardProductRepository::replaceAll);
         bundle.concessionClasses().ifPresent(concessionClassRepository::replaceAll);

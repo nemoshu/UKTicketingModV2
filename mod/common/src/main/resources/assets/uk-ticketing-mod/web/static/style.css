@@ -251,6 +251,10 @@ button.danger {
     overflow-x: auto;
 }
 
+.export-omissions {
+    overflow-wrap: anywhere;
+}
+
 .danger-panel {
     border-color: #f3b7b0;
     background: #fff8f7;

@@ -312,6 +312,94 @@ final class AdminConfigurationBundleServiceTest {
         assertTrue(fixture.authService().loginAdmin("current", "secretPassword123").isPresent());
     }
 
+    private static JsonObject interchangeSnapshot(boolean grouped) {
+        JsonObject snapshot = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        var links = snapshot.getAsJsonObject("transportNetwork").getAsJsonArray("osiLinks");
+        var link = links.get(0).getAsJsonObject().deepCopy();
+        link.addProperty("id", "P-internal");
+        link.addProperty("toStation", "P");
+        link.addProperty("routeDemonstrationEligible", false);
+        snapshot.remove("travelcardProducts");
+        if (grouped) {
+            link.add("fromDeviceIds", JsonParser.parseString("[\"exit_barrier-0-64-0\"]"));
+            link.add("toDeviceIds", JsonParser.parseString("[\"entry_barrier-5-64-0\"]"));
+        }
+        links.add(link);
+        return snapshot;
+    }
+
+    private static JsonObject interchangeBundle(JsonObject snapshot) {
+        JsonObject bundle = JsonParser.parseString("{\"schemaVersion\":1,\"fareDataSnapshots\":[]}").getAsJsonObject();
+        bundle.getAsJsonArray("fareDataSnapshots").add(snapshot);
+        return bundle;
+    }
+
+    @Test
+    void exportLeavesLegacySelfLinkInStoreAndResubmitsOtherLinks() throws Exception {
+        Fixture source = fixture("legacy");
+        var admin = source.accountManagementService().createAdminAccount("root", "secretPassword123", NOW);
+        JsonObject snapshot = interchangeSnapshot(false);
+        source.fareDataSnapshotStore().publish(snapshot.toString());
+        var path = directory.resolve("legacy/fare-data/snapshots/2026-01-01.json");
+        String original = java.nio.file.Files.readString(path);
+        assertTrue(original.contains("P-internal"));
+        var service = source.bundleService();
+        assertEquals(List.of(new AdminConfigurationBundleService.OmittedInterchange("2026-01-01", "P-internal", "P")),
+                service.exportOmissions());
+        String document = service.exportBundle(NOW);
+        assertTrue(document.contains("P-Q-osi"));
+        assertFalse(document.contains("P-internal"));
+        Fixture target = fixture("restore");
+        var preview = target.bundleService().previewImport(document, admin.adminId(), NOW);
+        assertTrue(preview.accepted(), messages(preview.messages()));
+        assertTrue(target.bundleService().applyImport(preview.value().orElseThrow().token(), admin.adminId(), NOW).accepted());
+        assertEquals(document, target.bundleService().exportBundle(NOW));
+        var rejected = service.previewImport(interchangeBundle(snapshot).toString(), admin.adminId(), NOW);
+        assertFalse(rejected.accepted());
+        assertTrue(messages(rejected.messages()).contains("osiLinks[1]"));
+        assertEquals(original, java.nio.file.Files.readString(path));
+    }
+
+    @Test
+    void interchangeImportChecksEachDeviceAndRechecksRetainedNumbersBeforeWriting() {
+        Fixture target = fixture("check");
+        var service = target.bundleService();
+        UUID admin = UUID.randomUUID();
+        JsonObject snapshot = interchangeSnapshot(true);
+        var link = snapshot.getAsJsonObject("transportNetwork").getAsJsonArray("osiLinks").get(1).getAsJsonObject();
+        link.add("fromDeviceIds", JsonParser.parseString("[\"bad\",[\"exit_barrier-0-64-0\"]]"));
+        link.add("toDeviceIds", JsonParser.parseString("[\"entry_barrier-05-64-0\"]"));
+        var invalid = interchangeBundle(snapshot);
+        invalid.addProperty("unexpected", 1);
+        var malformed = service.previewImport(invalid.toString(), admin, NOW);
+        assertFalse(malformed.accepted());
+        assertTrue(messages(malformed.messages()).contains("bundle.unexpected"));
+        for (String field : List.of("fromDeviceIds[0]", "fromDeviceIds[1]", "toDeviceIds[0]")) {
+            assertTrue(messages(malformed.messages()).contains("osiLinks[1]." + field), messages(malformed.messages()));
+        }
+        JsonObject bundle = interchangeBundle(interchangeSnapshot(true));
+        var good = service.previewImport(bundle.toString(), admin, NOW);
+        assertTrue(good.accepted(), messages(good.messages()));
+        target.validationDeviceConfigurationRepository().upsert(new ValidationDeviceConfiguration(
+                "exit_barrier-0-64-0", ValidationDeviceForm.EXIT_BARRIER, ValidationDeviceMode.STANDARD_EXIT,
+                Optional.of(new StationId("P")), "Exit", true, Optional.empty()));
+        var changed = service.applyImport(good.value().orElseThrow().token(), admin, NOW);
+        assertFalse(changed.accepted());
+        assertTrue(messages(changed.messages()).contains("managed configuration number"));
+        assertFalse(service.previewImport(bundle.toString(), admin, NOW).accepted());
+        assertTrue(target.fareDataSnapshotStore().catalogue().isEmpty());
+        var devices = JsonParser.parseString(service.exportBundle(NOW)).getAsJsonObject().get("validationDevices");
+        bundle.add("validationDevices", devices);
+        var fresh = fixture("fresh");
+        assertFalse(fresh.bundleService().previewImport(bundle.toString(), admin, NOW).accepted());
+        bundle.add("validationDevices", JsonParser.parseString("[]"));
+        var replacement = service.previewImport(bundle.toString(), admin, NOW);
+        assertTrue(replacement.accepted(), messages(replacement.messages()));
+        assertTrue(service.applyImport(replacement.value().orElseThrow().token(), admin, NOW).accepted());
+        assertTrue(service.exportOmissions().isEmpty());
+        assertTrue(service.exportBundle(NOW).contains("P-internal"));
+    }
+
     private Fixture fixture(String name) {
         Path root = directory.resolve(name);
         JsonWebAdminAccountRepository adminAccountRepository =
