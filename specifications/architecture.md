@@ -2,13 +2,13 @@
 
 ## Explanatory Note
 
-The Developer designated Architecture as Area 10 on 25 December 2026. All provisions of this first edition apply on transfer. The four designated Minecraft versions are 1.20.1, 1.21.1, 1.21.11 and 26.3. Modules exclusive to the private repository remain in Area 8 until release.
+The Developer designated Architecture as Area 10 on 25 December 2026. All provisions of this first edition apply on transfer. The four designated Minecraft versions are 1.20.1, 1.21.1, 1.21.11 and 26.3.
 
 The numbered sections set out the requirements. Consumer notes identify the operation or check that uses a value. Explanatory notes and appendices describe the design and the evidence for it.
 
 ## Section 1 - Scope and terms
 
-(1) This specification governs the structure common to both project repositories, the placement of new code and the addition of targets.
+(1) This specification governs the project’s structure, the placement of new code and the addition of targets.
 
 (1A) A target is an exact Minecraft version with its own Gradle adapter project. Sections 2 and 3 of the Infrastructure Specification govern the projects, Java versions and target entries.
 
@@ -28,11 +28,11 @@ The numbered sections set out the requirements. Consumer notes identify the oper
 
 ## Section 2 - Module boundaries
 
-(1) Each repository must contain one shared Java library in `mod/common` and one adapter in `mod/mc-<version>` for each target, where `<version>` is the exact Minecraft version.
+(1) Each repository of the project must contain one shared Java library in `mod/common` and one adapter in `mod/mc-<version>` for each target, where `<version>` is the exact Minecraft version.
 
 > **Consumers:** Gradle includes the projects through `mod/settings.gradle`. The direct source check identifies the Java sources of each project.
 
-(1A) The implementer must maintain ordinary Java sources for all targets on the same development line within each repository. The implementer must isolate game differences in the adapters and must not select production variants by preprocessing or by maintaining a branch per target.
+(1A) The implementer must maintain ordinary Java sources for all targets on the same development line within each repository of the project. The implementer must isolate game differences in the adapters and must not select production variants by preprocessing or by maintaining a branch per target.
 
 (2) The direct source check must assign each scanned source to its Gradle project and source set. It must resolve each reference against the sources visible to that project and set.
 
