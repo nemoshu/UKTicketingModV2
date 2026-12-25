@@ -2,7 +2,7 @@
 
 ## Explanatory Note
 
-**Area:** area 1 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: version targets, build and CI checks, manual build and synchronisation, and the release workflow. **Edition:** third edition. It inserts the definitions of "fixture" and "trigger path" in section 1(1), section 3(3A), section 4(9)(c)(vi) and sections 4(18) to (22), and changes sections 4(2)(c) and (d), 4(9)(c)(iv) and (v), and 4(17). The second edition changed section 9(5) and inserted sections 1(3) and 9(5A). **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `bf83896c1454d246ccdecb20c722d044612dccf4`, and the corresponding `implementation` branch; for the provisions this edition inserts or changes, the change that makes them (Appendix 2).
+**Area:** area 1 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: version targets, build and CI checks, manual build and synchronisation, and the release workflow. **Edition:** fourth edition. It inserts sections 4(9A) to (9C), which run the direct source check of the Architecture Specification and its tests in CI. The third edition inserted the definitions of "fixture" and "trigger path" in section 1(1), section 3(3A), section 4(9)(c)(vi) and sections 4(18) to (22), and changed sections 4(2)(c) and (d), 4(9)(c)(iv) and (v), and 4(17). The second edition changed section 9(5) and inserted sections 1(3) and 9(5A). **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `bf83896c1454d246ccdecb20c722d044612dccf4`, and the corresponding `implementation` branch; for the provisions this edition inserts or changes, the change that makes them (Appendix 2).
 
 This specification states how the mod is built, checked and released, and the contracts between the files that do so. It does not specify the behaviour of the mod, which the Act and Orders specify. The contents of the distributed files are area 9. The content of the user manual is area 7.
 
@@ -178,6 +178,20 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
     (vi) each fixture, where section 4(18) applies; and
 
   (d) the comparison of test identities under subsection (14).
+
+(9A) The contract job must run the direct source check required by the Architecture Specification, `ci/check_architecture.py`, on `mod/` after the contract check under subsection (9)(a). Consumer: the step "Check architecture boundaries" of the contract job.
+
+(9B) The run must fail where the direct source check reports a violation or an incomplete check.
+
+(9C) The workflow `.github/workflows/architecture-check.yml` must run the tests of the direct source check, `ci/test_check_architecture.py`, on —
+
+  (a) a pull request to the production branch that is not a draft and changes `ci/check_architecture.py`, `ci/test_check_architecture.py` or that workflow, when opened, synchronised, reopened or marked ready for review; and
+
+  (b) manual dispatch.
+
+  Consumer: the `on` block and the job condition of `.github/workflows/architecture-check.yml`.
+
+  [Explanatory Note: the check takes under a second and runs on every run. Its tests take about a minute, so they run only when the check or its tests change.]
 
 (10) A step that reads a value from the targets file must fail where the value cannot be read.
 
@@ -474,6 +488,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | Section 9(10), second sentence | **Inspection only.** No release has been built since the flag was added. The release for `v0.1.0-alpha.1` was marked as a pre-release after the workflow created it |
 | Section 9(5A) | No decision has been made under it |
 | Section 10 | **Inspection** of the workflows. No check exists for section 10(1). Review of the pull request enforces it |
+| Sections 4(9A) to (9C) | **Inspection** of `.github/workflows/build-matrix.yml`, `.github/workflows/architecture-check.yml` and `ci/check_architecture.py` as inserted with this edition. **Result of performing the checks:** `ci/test_check_architecture.py` passed every case, including accepted and rejected references and each incomplete-check control, both locally and in the run of `.github/workflows/architecture-check.yml` on the head of the pull request that inserts these sections. The build matrix run on that head ran the step "Check architecture boundaries" successfully. Those runs are cited in the delivery note to the Registrar |
 | Sections 1(1) ("fixture", "trigger path"), 3(3A), 4(2)(c) and (d), 4(9)(c)(vi), 4(17) so far as it concerns fixtures, and 4(18) to (22) | **Inspection** of `.github/workflows/build-matrix.yml`, `ci/fixture_gate.py` and `ci/README.md` as changed by this edition. **Result of performing the checks:** the decisions of `ci/fixture_gate.py` were run for a push, a manual dispatch with and without `run_fixtures`, a pull request with no trigger path, a pull request with a trigger path below and above the ceiling, an error in counting, and a missing environment; each gave the required decision, and none failed. With no fixture listed, it decides that fixtures do not run. In a repository of the project that lists a fixture, a manual dispatch ran it in every cell, and the minutes it counted agreed with an independent count by the Architecture Secretary. That run is cited in the delivery note to the Registrar |
 
 ## Appendix 3 - Source map
@@ -484,6 +499,7 @@ Links are pinned to `bf83896c1454d246ccdecb20c722d044612dccf4`.
 |---|---|
 | Sections 2 and 3 | [`ci/targets.json`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/targets.json), [`ci/check_targets.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/check_targets.py), [`mod/build.gradle`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/mod/build.gradle), [`mod/settings.gradle`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/mod/settings.gradle) |
 | Section 4 | [`.github/workflows/build-matrix.yml`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/.github/workflows/build-matrix.yml), [`ci/already_verified.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/already_verified.py), [`ci/gradle_retry.sh`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/gradle_retry.sh), [`ci/test_identities.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/test_identities.py); `ci/fixture_gate.py`, inserted with this edition |
+| Sections 4(9A) to (9C) | `ci/check_architecture.py`, `ci/test_check_architecture.py` and `.github/workflows/architecture-check.yml`, inserted with this edition; the step "Check architecture boundaries" of `.github/workflows/build-matrix.yml` |
 | Section 5 | [`ci/inspect_distribution.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/inspect_distribution.py) |
 | Section 6 | [`ci/smoke_server.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/smoke_server.py) |
 | Section 7 | [`ci/runtime_probe.py`](https://github.com/nemoshu/UKTicketingModV2/blob/bf83896c1454d246ccdecb20c722d044612dccf4/ci/runtime_probe.py) |

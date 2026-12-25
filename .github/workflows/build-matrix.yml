@@ -108,6 +108,10 @@ jobs:
         run: python3 ci/already_verified.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" build-matrix.yml >> "$GITHUB_OUTPUT"
       - name: Check settings, targets and registry expectations agree
         run: python3 ci/check_targets.py .
+      - name: Check architecture boundaries
+        # Direct source check of the Architecture Specification (Infrastructure Specification section 4(9A)). Exit 1 is a
+        # violation and exit 2 an incomplete check; either fails the job, and so the run.
+        run: python3 ci/check_architecture.py mod
       - id: targets
         name: List implemented targets
         # Each value is assigned before it is written: a failed read then fails the step (bash -e), where an
