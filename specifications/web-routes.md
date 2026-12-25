@@ -2,7 +2,7 @@
 
 ## Explanatory Note
 
-**Area:** area 2 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: local server configuration, address and route map. **Edition:** second edition. It changes section 3(2) and Appendices 1 and 2, and inserts section 3(2A). **Takes effect:** when laid. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `00820785dbe66f9e966181a92e9c99e99b8fbf3e`.
+**Area:** area 2 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: local server configuration, address and route map. **Edition:** third edition. It recasts the opening words of section 2(10) and section 3(2) to (11), and paragraphs (a) and (b) of section 3(3), so that each opens a sentence its table or paragraphs complete. No requirement changes. **Takes effect:** when laid. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `5c0960a4e1f7efe906a950440cbd8c655b1e0801`.
 
 This specification states where the web server listens, how its configuration file is read, and which routes it serves with which methods. It does not specify what a page shows or does: the Fare Finder, Back-office, Admin Back-office and Audience and Interaction Standards Orders specify that, with the configuration import specification (area 3) for the import workflow. Access to a route (sign-in, session and request checks) is governed by those Orders and is not specified here. The location of the world's ticketing directory and the stored formats are area 4. The content of the user manual is area 7.
 
@@ -54,7 +54,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
 (9) The web server must stop when the game server stops. Consumer: the `SERVER_STOPPING` handler of `MinecraftWebServerLifecycle`.
 
-(10) Data stored by `v0.1.0-alpha.1` (section 3(5) of the Technical Specifications Act): the mod does not write the web configuration file. A file that meets subsection (1) can be used unchanged. A file that `v0.1.0-alpha.1` read but that does not meet subsection (1) is refused under subsection (4) and must be corrected by the server's operator. No migration is provided.
+(10) For a web configuration file used with `v0.1.0-alpha.1` (section 3(5) of the Technical Specifications Act), a file that meets subsection (1) can be used unchanged, and a file that `v0.1.0-alpha.1` read but that does not meet subsection (1) is refused under subsection (4) and must be corrected by the server's operator. No migration is provided, because the mod does not write the web configuration file.
 
   [Explanatory Note: `v0.1.0-alpha.1` read a missing or non-boolean `enabled` as false and silently left the server off, read a quoted `port` as a number, and truncated a fractional `port`; #22 replaced those readings with refusal. It also accepted any `basePath` beginning with `/`, but with any value other than `/` every page after the first linked outside it, so no such file gave a working site; #23 refuses it.]
 
@@ -62,7 +62,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
 (1) The web server must serve each route in subsections (2) to (11) for the methods shown, and no other route. A route in the tables is exact unless it contains a segment.
 
-(2) Public routes —
+(2) The public routes, with the methods for which each is served, are —
 
 | Route | GET | POST |
 |---|---|---|
@@ -78,7 +78,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
   [Explanatory Note: the first edition served cap prices and Travelcard prices as separate pages, at `/fare-finder/caps` and `/fare-finder/travelcards`. The redirects keep links to those pages working. A query is left out because the combined page asks for different choices. The Orders named in the introduction govern what the pages show.]
 
-(3) Manual and static resources —
+(3) The routes for the user manual and static resources, with the methods for which each is served, are those in the following table, in which —
 
 | Route | GET | POST |
 |---|---|---|
@@ -88,11 +88,13 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | `/manual/manual.js` | yes | |
 | `/static/{name}` | yes | |
 
-  (a) `/manual/`, `/manual/style.css` and `/manual/manual.js` must return `index.html`, `style.css` and `manual.js` from the packaged resource root `/assets/uk-ticketing-mod/web/manual/`. No other file under that root may be served. Consumer: `MANUAL_ROOT` in `WebTicketingServlet`.
+  (a) `/manual/`, `/manual/style.css` and `/manual/manual.js` must return `index.html`, `style.css` and `manual.js` from the packaged resource root `/assets/uk-ticketing-mod/web/manual/`, and no other file under that root may be served, and
 
-  (b) `/static/{name}` must return the file `{name}` from the packaged resource root `/assets/uk-ticketing-mod/web/static/`, where `{name}` consists only of letters, digits, `_`, `.` and `-`. A name ending `.css` must be served as `text/css; charset=UTF-8`, one ending `.js` as `application/javascript; charset=UTF-8`, and any other as `application/octet-stream`. Consumer: `STATIC_ROOT` and `staticResource` in `WebTicketingServlet`.
+  (b) `/static/{name}` must return the file `{name}` from the packaged resource root `/assets/uk-ticketing-mod/web/static/`, where `{name}` consists only of letters, digits, `_`, `.` and `-`, with a name ending `.css` to be served as `text/css; charset=UTF-8`, one ending `.js` as `application/javascript; charset=UTF-8`, and any other as `application/octet-stream`.
 
-(4) Customer routes —
+  Consumers: for paragraph (a), `MANUAL_ROOT` in `WebTicketingServlet`; for paragraph (b), `STATIC_ROOT` and `staticResource` in `WebTicketingServlet`.
+
+(4) The customer routes, with the methods for which each is served, are —
 
 | Route | GET | POST |
 |---|---|---|
@@ -107,7 +109,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | `/customer/cards/{card}/top-up` | yes | yes |
 | `/customer/cards/{card}/travelcards` | yes | yes |
 
-(5) Administrator sign-in, home and accounts —
+(5) The routes for administrator sign-in, the administrator home and administrator accounts, with the methods for which each is served, are —
 
 | Route | GET | POST |
 |---|---|---|
@@ -121,14 +123,14 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | `/admin/accounts/{account}/disable` | yes | yes |
 | `/admin/accounts/{account}/enable` | yes | yes |
 
-(6) Administrator catalogues. For each `{catalogue}` of `travelcards`, `concessions`, `bus-routes`, `tram-stops` and `devices` —
+(6) For each `{catalogue}` of `travelcards`, `concessions`, `bus-routes`, `tram-stops` and `devices`, the administrator catalogue routes, with the methods for which each is served, are —
 
 | Route | GET | POST |
 |---|---|---|
 | `/admin/{catalogue}` | yes | yes |
 | `/admin/{catalogue}/{item}/delete` | yes | yes |
 
-(7) Administrator cards and customers —
+(7) The administrator routes for cards and customers, with the methods for which each is served, are —
 
 | Route | GET | POST |
 |---|---|---|
@@ -140,7 +142,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | `/admin/cards/{card}/concession` | | yes |
 | `/admin/customers` | yes | |
 
-(8) Administrator configuration and gateline linkages —
+(8) The administrator routes for configuration and gateline linkages, with the methods for which each is served, are —
 
 | Route | GET | POST |
 |---|---|---|
@@ -155,7 +157,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
   [Explanatory Note: the configuration import specification (area 3) gives the meaning of each request to `/admin/configuration/import`.]
 
-(9) Fare data —
+(9) The fare data routes, with the methods for which each is served, are —
 
 | Route | GET | POST |
 |---|---|---|
@@ -170,7 +172,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | `/admin/fare-data/snapshots/{snapshot}/withdraw` | yes | yes |
 | `/admin/fare-data/{snapshot}/route-catalogue.json` | yes | |
 
-(10) Fare data draft collections. For each `{collection}` in the table, the routes `/admin/fare-data/drafts/{draft}/{collection}` (the collection), `…/{collection}/{item}` (an item) and `…/{collection}/{item}/delete` (deletion) must be served for the methods marked —
+(10) For each fare data draft `{collection}` in the table, the routes `/admin/fare-data/drafts/{draft}/{collection}` (the collection), `…/{collection}/{item}` (an item) and `…/{collection}/{item}/delete` (deletion) must be served for the methods marked —
 
 | `{collection}` | Collection GET | Collection POST | Item GET | Deletion GET | Deletion POST |
 |---|---|---|---|---|---|
@@ -195,7 +197,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | `mjt-overrides` | yes | yes | | yes | yes |
 | `mjt-extra-chunks` | yes | yes | | yes | yes |
 
-(11) The route evidence of a route candidate. Where `{g}` and `{r}` are segments that Java's `Integer.parseInt` reads as a whole number of 0 or more, the base `/admin/fare-data/drafts/{draft}/route-candidates/{candidate}/evidence` must be served as follows —
+(11) Where `{g}` and `{r}` are segments that Java's `Integer.parseInt` reads as a whole number of 0 or more, the routes for the evidence of a route candidate, below the base `/admin/fare-data/drafts/{draft}/route-candidates/{candidate}/evidence`, must be served as follows —
 
 | Route below the base | GET | POST |
 |---|---|---|
