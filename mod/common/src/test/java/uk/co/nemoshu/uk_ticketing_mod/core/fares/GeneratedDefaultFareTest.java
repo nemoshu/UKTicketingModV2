@@ -41,6 +41,33 @@ class GeneratedDefaultFareTest {
     }
 
     @Test
+    void onlyComparePricesWithinTheWeightBoundOfTheLightestPathWithoutEvidence() {
+        JsonObject data = parallelRoutes();
+        var network = data.getAsJsonObject("transportNetwork");
+        var lu = network.getAsJsonArray("serviceEdges").asList().stream()
+                .map(edge -> edge.getAsJsonObject())
+                .filter(edge -> edge.get("id").getAsString().equals("A-B-lu"))
+                .findFirst().orElseThrow();
+
+        // NR weighs 3. At ratio 2, a cheaper LU path is eligible up to and including 6.
+        lu.addProperty("weight", 6);
+        assertEquals("S:A-B-lu", defaultFare(core(data), DiscountEntitlement.ADULT)
+                .qualificationMetadata().get("pathSignature"));
+        for (int weight : List.of(7, 40, 400)) {
+            lu.addProperty("weight", weight);
+            var fare = defaultFare(core(data), DiscountEntitlement.ADULT);
+            assertEquals("S:A-B-nr", fare.qualificationMetadata().get("pathSignature"));
+            assertEquals(Money.ofPence(350), fare.value().fare(PeakStatus.OFF_PEAK).orElseThrow());
+        }
+
+        // The configured ratio 2.1 brings weight 7 back into range by rounding up 6.3.
+        network.getAsJsonObject("routeGenerationPolicy").addProperty("maxWeightRatioToDefault", 2.1);
+        lu.addProperty("weight", 7);
+        assertEquals("S:A-B-lu", defaultFare(core(data), DiscountEntitlement.ADULT)
+                .qualificationMetadata().get("pathSignature"));
+    }
+
+    @Test
     void representativeChoiceSurvivesReversedPeakAndDiscountPrices() {
         JsonObject data = parallelRoutes();
         row(data, 450).addProperty("amountPence", 100);

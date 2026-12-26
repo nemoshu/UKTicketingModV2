@@ -115,6 +115,8 @@ public final class RouteGenerator {
             StationId origin,
             StationId destination
     ) {
+        // The stored LOWEST_WEIGHT strategy uses weight to bound representative-fare
+        // selection and to break ties. Existing snapshots keep their strategy name.
         if (!"LOWEST_WEIGHT".equals(policy.defaultPathStrategy())) {
             throw new SnapshotValidationException("unsupported default path strategy: " + policy.defaultPathStrategy());
         }
@@ -130,9 +132,10 @@ public final class RouteGenerator {
                 new StationPairFareKey(origin, destination, DiscountEntitlement.ADULT, PeakStatus.OFF_PEAK))) {
             return best;
         }
+        double weightLimit = Math.ceil(best.weight() * policy.maxWeightRatioToDefault());
         Money lowest = null;
         for (PathState path : found) {
-            if (!path.demonstrationStations().isEmpty()) {
+            if (!path.demonstrationStations().isEmpty() || path.weight() > weightLimit) {
                 break;
             }
             // A link between gatelines can supply journey timing without any fare-bearing leg.

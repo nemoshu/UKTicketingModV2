@@ -151,12 +151,18 @@ observable evidence for an alternative fare and collapse equivalent-fare
 candidates.
 
 Before publishing, check the standard adult off-peak fares without a
-Travelcard for pairs that use generated routes. If several paths need no
-route evidence, the cheapest available fare on that basis sets the default
-for every discount and peak period. A station-pair override prices those
-paths equally. **Lowest weight** breaks price ties and applies when no
-such path has a price or all paths need evidence. Check the other fares
-for the chosen route separately.
+Travelcard for pairs that use generated routes. Among paths that need no
+route evidence, find the lowest weight. Multiply it by the maximum weight
+ratio and round up. Only paths within that limit and needing no evidence
+compete on price. For example, a lowest weight of 3 and a ratio of 2
+allow weights up to 6.
+
+The cheapest available fare among those paths sets the default for every
+discount and peak period. A station-pair override prices them equally.
+**Lowest weight** breaks price ties and applies when no eligible path has
+a price or all paths need evidence. The weight limit for alternatives
+uses the chosen default as its starting point. Check the other fares for
+the chosen route separately.
 
 Use the explicit route catalogues as follows:
 
