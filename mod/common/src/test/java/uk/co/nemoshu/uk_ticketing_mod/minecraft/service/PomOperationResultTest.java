@@ -11,6 +11,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class PomOperationResultTest {
     @Test
+    void confirmationFitsEvenWhenTheClassNameFillsTheStringField() {
+        String name = "x".repeat(32_767 - "Updated concession to .".length());
+        assertEquals("Updated concession to " + name + ".", PomOperationResult.concessionUpdated(name));
+        assertEquals("Concession updated.", PomOperationResult.concessionUpdated(name + "x"));
+        assertEquals("Concession updated.", PomOperationResult.concessionUpdated("x".repeat(32_767)));
+    }
+
+    @Test
     void openingHistoryReturnsRowsWithoutStatusText() {
         var cardNumber = new CardNumber("test-card");
         var home = new PomSnapshot(PomView.CARD_HOME, Optional.empty(), true, Optional.of(cardNumber),

@@ -15,6 +15,11 @@ public record PomOperationResult(
         snapshot = snapshot == null ? Optional.empty() : snapshot;
     }
 
+    public static String concessionUpdated(String name) {
+        String message = "Updated concession to " + name + ".";
+        return message.length() <= PomSnapshot.CATALOGUE_TEXT_LIMIT ? message : "Concession updated.";
+    }
+
     public static PomOperationResult success(String displayText) {
         return new PomOperationResult(true, displayText, Optional.empty());
     }

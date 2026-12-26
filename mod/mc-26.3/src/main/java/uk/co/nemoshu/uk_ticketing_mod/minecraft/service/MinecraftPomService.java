@@ -358,7 +358,7 @@ public final class MinecraftPomService {
             return PomOperationResult.failure("Concession details are invalid.");
         }
         return mutate(stack, state -> withConcession(state, concession),
-                state -> "Updated concession to " + concessionLabel(concession) + ".");
+                state -> PomOperationResult.concessionUpdated(concessionLabel(concession)));
     }
 
     private String concessionLabel(ConcessionEntitlement entitlement) {
@@ -384,7 +384,7 @@ public final class MinecraftPomService {
         ConcessionEntitlement entitlement = concessionClass.get()
                 .entitlementStarting(java.time.LocalDate.now(RailwayClock.LONDON));
         return mutate(stack, state -> withConcession(state, entitlement),
-                state -> "Updated concession to " + concessionClass.get().displayName() + ".");
+                state -> PomOperationResult.concessionUpdated(concessionClass.get().displayName()));
     }
 
     public PomOperationResult setConcessionClass(Player player, String concessionClassId) {
