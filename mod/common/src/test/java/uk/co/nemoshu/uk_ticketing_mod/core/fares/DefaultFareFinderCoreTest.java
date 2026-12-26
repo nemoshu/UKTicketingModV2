@@ -317,6 +317,41 @@ class DefaultFareFinderCoreTest {
     }
 
     @Test
+    void pairOverrideSurvivesWithoutAPathAndSuppliesOnlyItsOwnCategory() {
+        var snapshot = JsonParser.parseString(FareDataFixtures.withMjtOverride()).getAsJsonObject();
+        snapshot.getAsJsonArray("stations").add(JsonParser.parseString("""
+                {"id":"U","name":"Unconnected","zones":[2]}
+                """));
+        var override = snapshot.getAsJsonArray("maximumJourneyTimeOverrides").get(0).getAsJsonObject();
+        override.addProperty("origin", "U");
+        var finder = core(FareDataFixtures.snapshot(snapshot.toString()));
+
+        var result = finder.queryMaximumJourneyTime(new MaximumJourneyTimeQuery(station("U"), station("B"), QUERY_DATE));
+        assertEquals(1, result.candidates().size());
+        var candidate = result.candidates().get(0);
+        assertEquals(java.util.Map.of(TimeCategory.WEEKDAY_DAYTIME, Duration.ofSeconds(5400)),
+                candidate.value().durationsByTimeCategory());
+        assertEquals("WEEKDAY_DAYTIME=PAIR_OVERRIDE", candidate.qualificationMetadata().get("sourcesByTimeCategory"));
+        assertTrue(finder.queryMaximumJourneyTime(new MaximumJourneyTimeQuery(station("B"), station("U"), QUERY_DATE))
+                .candidates().isEmpty());
+        assertTrue(finder.querySingleFare(singleFare("U", "B", TravelcardContext.NONE)).candidates().isEmpty());
+    }
+
+    @Test
+    void shorterCandidateOverrideIsNotTheSourceOfTheLongerCalculatedAllowance() {
+        var snapshot = JsonParser.parseString(twoRouteMjtCatalogue()).getAsJsonObject();
+        var first = snapshot.getAsJsonArray("fareRouteCandidates").get(0).getAsJsonObject();
+        first.add("mjtOverrideSecondsByTimeCategory", JsonParser.parseString("""
+                {"WEEKDAY_DAYTIME":5100}
+                """));
+        var result = core(FareDataFixtures.snapshot(snapshot.toString()))
+                .queryMaximumJourneyTime(new MaximumJourneyTimeQuery(station("Q"), station("E"), QUERY_DATE));
+        assertEquals(Duration.ofSeconds(6000), durationFor(result, TimeCategory.WEEKDAY_DAYTIME));
+        assertTrue(result.candidates().get(0).qualificationMetadata().get("sourcesByTimeCategory")
+                .contains("WEEKDAY_DAYTIME=CATALOGUE"));
+    }
+
+    @Test
     void maximumJourneyTimeUsesRouteZoneSequenceProfilesOverridesAndDualZones() {
         QueryResult<MaximumJourneyTimeValue> generated = core().queryMaximumJourneyTime(new MaximumJourneyTimeQuery(station("A"), station("B"), QUERY_DATE));
         assertEquals(1, generated.candidates().size());
@@ -365,25 +400,7 @@ class DefaultFareFinderCoreTest {
 
     @Test
     void maximumJourneyTimeSelectsMostGenerousExplicitRouteAllowance() {
-        String snapshot = explicitMjtCatalogue(
-                """
-                        {
-                          "id": "Q-E-default", "origin": "Q", "destination": "E", "routeId": "q-e-default",
-                          "routingType": "DEFAULT", "description": "Q to E default", "zones": [2, 3],
-                          "zoneSequence": [2, 3], "fareScale": "tfl_lu", "tariffAttributes": ["tfl_lu_allowed"]
-                        },
-                        {
-                          "id": "Q-E-long", "origin": "Q", "destination": "E", "routeId": "q-e-long",
-                          "routingType": "ALTERNATIVE", "description": "Q to E via P", "zones": [2, 3, 4, 5],
-                          "zoneSequence": [2, 3, 4, 5], "fareScale": "tfl_lu", "tariffAttributes": ["tfl_lu_allowed"],
-                          "enRouteStations": ["Q", "P", "E"],
-                          "evidenceRequirementGroups": [
-                            {"id": "via-p", "requirements": [{"station": "P", "methods": ["PINK_READER"], "required": true}]}
-                          ]
-                        }
-                        """,
-                fixedRoutePricing("Q-E-default", "OFF_PEAK", 250)
-        );
+        String snapshot = twoRouteMjtCatalogue();
 
         QueryResult<MaximumJourneyTimeValue> mjt = core(FareDataFixtures.snapshot(snapshot))
                 .queryMaximumJourneyTime(new MaximumJourneyTimeQuery(station("Q"), station("E"), QUERY_DATE));
@@ -663,6 +680,28 @@ class DefaultFareFinderCoreTest {
                 LocalDate.of(2026, 1, 1),
                 LocalDate.of(2026, 12, 31)
         )));
+    }
+
+    private static String twoRouteMjtCatalogue() {
+        return explicitMjtCatalogue(
+                """
+                        {
+                          "id": "Q-E-default", "origin": "Q", "destination": "E", "routeId": "q-e-default",
+                          "routingType": "DEFAULT", "description": "Q to E default", "zones": [2, 3],
+                          "zoneSequence": [2, 3], "fareScale": "tfl_lu", "tariffAttributes": ["tfl_lu_allowed"]
+                        },
+                        {
+                          "id": "Q-E-long", "origin": "Q", "destination": "E", "routeId": "q-e-long",
+                          "routingType": "ALTERNATIVE", "description": "Q to E via P", "zones": [2, 3, 4, 5],
+                          "zoneSequence": [2, 3, 4, 5], "fareScale": "tfl_lu", "tariffAttributes": ["tfl_lu_allowed"],
+                          "enRouteStations": ["Q", "P", "E"],
+                          "evidenceRequirementGroups": [
+                            {"id": "via-p", "requirements": [{"station": "P", "methods": ["PINK_READER"], "required": true}]}
+                          ]
+                        }
+                        """,
+                fixedRoutePricing("Q-E-default", "OFF_PEAK", 250)
+        );
     }
 
     private static String explicitMjtCatalogue(String candidates, String pricing) {
