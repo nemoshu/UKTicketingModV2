@@ -253,9 +253,11 @@ final class ExampleFareDataTest {
         for (var element : findings) {
             JsonObject finding = element.getAsJsonObject();
             String osiLink = finding.get("osiLink").getAsString();
+            String origin = finding.get("origin").getAsString();
+            String destination = finding.get("destination").getAsString();
             var result = fareFinder.querySingleFare(new SingleFareQuery(
-                    new StationId(finding.get("origin").getAsString()),
-                    new StationId(finding.get("destination").getAsString()),
+                    new StationId(origin),
+                    new StationId(destination),
                     QUERY_DATE,
                     ADULT,
                     TravelcardContext.NONE
@@ -268,12 +270,24 @@ final class ExampleFareDataTest {
             for (JsonObject comparison : adultComparisons) {
                 PeakStatus peakStatus = PeakStatus.valueOf(comparison.get("peakStatus").getAsString());
                 Money alternativeFare = Money.ofPence(comparison.get("alternativeAmountPence").getAsInt());
-                Money defaultFare = Money.ofPence(comparison.get("defaultAmountPence").getAsInt());
+                Money reported = Money.ofPence(comparison.get("defaultAmountPence").getAsInt());
+                var defaultRoute = result.candidates().stream()
+                        .filter(candidate -> "DEFAULT".equals(candidate.qualificationMetadata().get("routingType")))
+                        .findFirst().orElseThrow();
+                Money actual = defaultRoute.value().fare(peakStatus).orElseThrow();
 
-                assertTrue(result.candidates().stream().anyMatch(candidate ->
-                                "DEFAULT".equals(candidate.qualificationMetadata().get("routingType"))
-                                        && candidate.value().fare(peakStatus).orElseThrow().equals(defaultFare)),
-                        () -> osiLink + " " + peakStatus + " default: " + result.candidates());
+                // The migration report compares shortest paths. In both directions the
+                // longer zone 2 path has a cheaper adult off-peak price and needs no proof.
+                if (peakStatus == PeakStatus.OFF_PEAK && ((origin.equals("MSP") && destination.equals("SLS"))
+                        || (origin.equals("SLS") && destination.equals("MSP")))) {
+                    assertEquals(Money.ofPence(230), reported);
+                    assertEquals("[2]", defaultRoute.qualificationMetadata().get("zonesTraversed"));
+                    assertEquals("[]", defaultRoute.qualificationMetadata().get("routeDemonstrationStations"));
+                    assertEquals(Money.ofPence(200), actual);
+                } else {
+                    assertEquals(reported, actual, () -> osiLink + " " + peakStatus + " default");
+                }
+                assertTrue(alternativeFare.compareTo(actual) > 0);
                 assertTrue(result.candidates().stream().anyMatch(candidate ->
                                 "ALTERNATIVE".equals(candidate.qualificationMetadata().get("routingType"))
                                         && candidate.qualificationMetadata().getOrDefault("osiLinksUsed", "")
