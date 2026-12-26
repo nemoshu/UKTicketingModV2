@@ -299,9 +299,7 @@ public final class PomScreen extends AbstractContainerScreen<PomScreenHandler> {
 
     private void send(String action, String value) {
         FriendlyByteBuf buf = PacketByteBufs.create();
-        buf.writeBlockPos(menu.pos());
-        buf.writeUtf(action);
-        buf.writeUtf(value == null ? "" : value);
+        new PomPayloads.Command(menu.pos(), action, value == null ? "" : value).write(buf);
         ClientPlayNetworking.send(PomPayloads.COMMAND, buf);
     }
 

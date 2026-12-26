@@ -160,12 +160,12 @@ public final class PomScreenHandler extends AbstractContainerMenu {
         for (int i = 0; i < travelcardCount; i++) {
             currentTravelcards.add(buf.readUtf(128));
         }
-        String currentConcessionLabel = buf.readUtf(128);
+        String currentConcessionLabel = buf.readUtf(PomSnapshot.CATALOGUE_TEXT_LIMIT);
         List<PomSnapshot.TravelcardProductOption> products = readProducts(buf);
         Optional<PomSnapshot.PaymentPreview> paymentPreview = Optional.empty();
         if (buf.readBoolean()) {
-            String productId = buf.readUtf(128);
-            String label = buf.readUtf(128);
+            String productId = buf.readUtf(PomSnapshot.CATALOGUE_TEXT_LIMIT);
+            String label = buf.readUtf(PomSnapshot.CATALOGUE_TEXT_LIMIT);
             long pricePence = buf.readLong();
             int zoneCount = buf.readVarInt();
             if (zoneCount < 1 || zoneCount > 32) {
@@ -203,8 +203,8 @@ public final class PomScreenHandler extends AbstractContainerMenu {
         List<PomSnapshot.TravelcardProductOption> products = new ArrayList<>();
         for (int i = 0; i < size; i++) {
             products.add(new PomSnapshot.TravelcardProductOption(
-                    buf.readUtf(128),
-                    buf.readUtf(128),
+                    buf.readUtf(PomSnapshot.CATALOGUE_TEXT_LIMIT),
+                    buf.readUtf(PomSnapshot.CATALOGUE_TEXT_LIMIT),
                     buf.readUtf(64)
             ));
         }
@@ -216,8 +216,8 @@ public final class PomScreenHandler extends AbstractContainerMenu {
         List<PomSnapshot.ConcessionClassOption> concessionClasses = new ArrayList<>();
         for (int i = 0; i < size; i++) {
             concessionClasses.add(new PomSnapshot.ConcessionClassOption(
-                    buf.readUtf(128),
-                    buf.readUtf(128),
+                    buf.readUtf(PomSnapshot.CATALOGUE_TEXT_LIMIT),
+                    buf.readUtf(PomSnapshot.CATALOGUE_TEXT_LIMIT),
                     buf.readUtf(64)
             ));
         }

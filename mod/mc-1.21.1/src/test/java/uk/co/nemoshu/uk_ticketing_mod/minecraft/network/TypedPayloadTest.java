@@ -16,6 +16,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TypedPayloadTest {
     @Test
+    void catalogueSelectionsReturnTheEntireKey() {
+        for (String action : List.of("preview_travelcard", "concession")) {
+            roundTrip(PomPayloads.Command.CODEC, new PomPayloads.Command(BlockPos.ZERO, action, "é".repeat(129)));
+        }
+    }
+
+    @Test
     void commandsAndRepliesRoundTripAsTypedPayloads() {
         var pos = new BlockPos(-8, 64, 11);
         roundTrip(PomPayloads.Command.CODEC, new PomPayloads.Command(pos, "top_up", "20.00"));

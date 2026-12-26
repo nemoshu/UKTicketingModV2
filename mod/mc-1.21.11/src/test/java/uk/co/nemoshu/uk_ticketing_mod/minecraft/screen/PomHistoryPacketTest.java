@@ -15,6 +15,28 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class PomHistoryPacketTest {
     @Test
+    void catalogueAndPaymentRetainFullConfiguredKeysAndNames() {
+        String key = "k".repeat(128);
+        String name = "é".repeat(128);
+        LocalDate start = LocalDate.of(2026, 10, 19);
+        var product = new PomSnapshot.TravelcardProductOption(key + "1", name + "1", "Weekly");
+        var concession = new PomSnapshot.ConcessionClassOption(key + "2", name + "2", "Student");
+        var preview = new PomSnapshot.PaymentPreview(product.id(), product.label(), 4270,
+                List.of(1, 2), start, start.plusDays(6));
+        var snapshot = new PomSnapshot(PomView.TRAVELCARD_PAYMENT, Optional.empty(), true,
+                Optional.of(new CardNumber("1234567890")), "£10.00", List.of(), concession.label(),
+                List.of(product), Optional.of(preview), List.of(concession), true, List.of());
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            PomScreenHandler.writeSnapshot(buffer, snapshot);
+            assertEquals(snapshot, PomScreenHandler.readSnapshot(buffer));
+            assertEquals(0, buffer.readableBytes());
+        } finally {
+            buffer.release();
+        }
+    }
+
+    @Test
     void screenPacketRetainsCurrentTravelcardDetailsBesideBalance() {
         PomSnapshot snapshot = new PomSnapshot(PomView.CARD_HOME, Optional.empty(), true,
                 Optional.of(new CardNumber("1234567890")), "£10.00",
