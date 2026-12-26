@@ -584,13 +584,13 @@ public final class WebTicketingServlet extends HttpServlet {
             String cardPath,
             String message
     ) throws IOException {
-        Optional<CustomerContext> context = customerContext(request, response);
-        if (context.isEmpty()) {
-            return;
-        }
         Optional<CardNumber> cardNumber = cardNumber(cardPath);
         if (cardNumber.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        Optional<CustomerContext> context = customerContext(request, response);
+        if (context.isEmpty()) {
             return;
         }
         try {
@@ -621,13 +621,13 @@ public final class WebTicketingServlet extends HttpServlet {
             String cardPath,
             String message
     ) throws IOException {
-        Optional<CustomerContext> context = customerContext(request, response);
-        if (context.isEmpty()) {
-            return;
-        }
         Optional<CardNumber> cardNumber = cardNumber(cardPath);
         if (cardNumber.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        Optional<CustomerContext> context = customerContext(request, response);
+        if (context.isEmpty()) {
             return;
         }
         try {
@@ -645,17 +645,17 @@ public final class WebTicketingServlet extends HttpServlet {
     }
 
     private void postCustomerTopUp(HttpServletRequest request, HttpServletResponse response, String cardPath) throws IOException {
+        Optional<CardNumber> cardNumber = cardNumber(cardPath);
+        if (cardNumber.isEmpty()) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
         Optional<CustomerContext> context = customerContext(request, response);
         if (context.isEmpty()) {
             return;
         }
         if (!csrfValid(request, context.get().session())) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return;
-        }
-        Optional<CardNumber> cardNumber = cardNumber(cardPath);
-        if (cardNumber.isEmpty()) {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
         try {
@@ -679,13 +679,13 @@ public final class WebTicketingServlet extends HttpServlet {
             String cardPath,
             String message
     ) throws IOException {
-        Optional<CustomerContext> context = customerContext(request, response);
-        if (context.isEmpty()) {
-            return;
-        }
         Optional<CardNumber> cardNumber = cardNumber(cardPath);
         if (cardNumber.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        Optional<CustomerContext> context = customerContext(request, response);
+        if (context.isEmpty()) {
             return;
         }
         try {
@@ -707,17 +707,17 @@ public final class WebTicketingServlet extends HttpServlet {
     }
 
     private void postCustomerTravelcard(HttpServletRequest request, HttpServletResponse response, String cardPath) throws IOException {
+        Optional<CardNumber> cardNumber = cardNumber(cardPath);
+        if (cardNumber.isEmpty()) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
         Optional<CustomerContext> context = customerContext(request, response);
         if (context.isEmpty()) {
             return;
         }
         if (!csrfValid(request, context.get().session())) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return;
-        }
-        Optional<CardNumber> cardNumber = cardNumber(cardPath);
-        if (cardNumber.isEmpty()) {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
         try {
@@ -742,13 +742,13 @@ public final class WebTicketingServlet extends HttpServlet {
     }
 
     private void customerHistory(HttpServletRequest request, HttpServletResponse response, String cardPath) throws IOException {
-        Optional<CustomerContext> context = customerContext(request, response);
-        if (context.isEmpty()) {
-            return;
-        }
         Optional<CardNumber> cardNumber = cardNumber(cardPath);
         if (cardNumber.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        Optional<CustomerContext> context = customerContext(request, response);
+        if (context.isEmpty()) {
             return;
         }
         Instant historyNow = Instant.now();
@@ -1474,7 +1474,62 @@ public final class WebTicketingServlet extends HttpServlet {
                 > WebTicketingServer.MAX_CONFIGURATION_IMPORT_FORM_SIZE_BYTES;
     }
 
+    // Looking up a session can renew or remove it. Match the GET route before doing either.
+    private static boolean isFareDataGet(String path) {
+        if (pathId(path, "/admin/fare-data/", "/route-catalogue.json").isPresent()
+                || pathId(path, "/admin/fare-data/snapshots/", "/withdraw").isPresent()) {
+            return true;
+        }
+        String prefix = "/admin/fare-data/drafts/";
+        if (!path.startsWith(prefix)) {
+            return false;
+        }
+        String[] parts = path.substring(prefix.length()).split("/", -1);
+        if (parts.length == 1) {
+            return pathId(path, prefix, "").isPresent();
+        }
+        Optional<DraftRouteEvidenceEditorPath> evidence = draftRouteEvidenceEditorPath(path);
+        if (evidence.isPresent()) {
+            DraftRouteEvidenceEditorPath editor = evidence.get();
+            return editor.tail().isEmpty()
+                    || routeEvidenceGroupPath(editor, "").isPresent()
+                    || routeEvidenceRequirementPath(editor, "").isPresent()
+                    || isEvidenceDeletion(editor);
+        }
+        // Web Routes §3(9)–(11). A collection, an editor and a deletion can allow different methods.
+        boolean collection = parts.length == 2;
+        boolean deletion = parts.length == 4 && parts[3].equals("delete");
+        if (!collection && !deletion && parts.length != 3) {
+            return false;
+        }
+        boolean supported = switch (parts[1]) {
+            case "stations", "station-groups", "network-nodes", "osi-links", "fare-scales",
+                    "fare-table", "station-pair-fares", "route-descriptions", "route-candidates",
+                    "route-pricing", "cap-levels", "entry-charges", "no-entry-exit-charges", "surface-fares" -> true;
+            case "preview", "mjt-policy", "route-generation-policy", "network-links", "cap-identities" -> collection;
+            case "fare-scale-rules" -> !collection;
+            case "public-holidays", "mjt-overrides", "mjt-extra-chunks" -> collection || deletion;
+            default -> false;
+        };
+        if (!supported) {
+            return false;
+        }
+        if (collection) {
+            return pathId(path, prefix, "/" + parts[1]).isPresent();
+        }
+        return draftEditorItemPath(path, "/" + parts[1] + "/", deletion ? "/delete" : "").isPresent();
+    }
+
+    private static boolean isEvidenceDeletion(DraftRouteEvidenceEditorPath editor) {
+        return routeEvidenceGroupPath(editor, "/delete").isPresent()
+                || routeEvidenceRequirementPath(editor, "/delete").isPresent();
+    }
+
     private void adminFareDataGet(HttpServletRequest request, HttpServletResponse response, String path) throws IOException {
+        if (!isFareDataGet(path)) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
         Optional<AdminContext> context = adminContext(request, response);
         if (context.isEmpty()) {
             return;
@@ -2769,6 +2824,11 @@ public final class WebTicketingServlet extends HttpServlet {
             HttpServletResponse response,
             DraftRouteEvidenceEditorPath editorPath
     ) throws IOException {
+        if (!"/groups".equals(editorPath.tail()) && !"/requirements".equals(editorPath.tail())
+                && !isEvidenceDeletion(editorPath)) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
         Optional<AdminContext> context = adminContext(request, response);
         if (context.isEmpty()) {
             return;
@@ -6919,13 +6979,13 @@ public final class WebTicketingServlet extends HttpServlet {
             String cardPath,
             String message
     ) throws IOException {
-        Optional<AdminContext> context = adminContext(request, response);
-        if (context.isEmpty()) {
-            return;
-        }
         Optional<CardNumber> cardNumber = adminCardNumber(cardPath, "");
         if (cardNumber.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        Optional<AdminContext> context = adminContext(request, response);
+        if (context.isEmpty()) {
             return;
         }
         try {
@@ -6955,13 +7015,13 @@ public final class WebTicketingServlet extends HttpServlet {
             HttpServletResponse response,
             String path
     ) throws IOException {
-        Optional<AdminContext> context = adminContext(request, response);
-        if (context.isEmpty()) {
-            return;
-        }
         Optional<CardNumber> cardNumber = adminCardNumber(path, "/history");
         if (cardNumber.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        Optional<AdminContext> context = adminContext(request, response);
+        if (context.isEmpty()) {
             return;
         }
         try {
@@ -7987,19 +8047,7 @@ public final class WebTicketingServlet extends HttpServlet {
     }
 
     private static Optional<CardNumber> cardNumber(String cardPath) {
-        String prefix = "/customer/cards/";
-        if (cardPath == null || !cardPath.startsWith(prefix)) {
-            return Optional.empty();
-        }
-        String value = cardPath.substring(prefix.length());
-        if (value.isBlank() || value.contains("/")) {
-            return Optional.empty();
-        }
-        String decoded = URLDecoder.decode(value, StandardCharsets.UTF_8);
-        if (decoded.contains("/")) {
-            return Optional.empty();
-        }
-        return Optional.of(new CardNumber(decoded));
+        return pathId(cardPath, "/customer/cards/", "").map(CardNumber::new);
     }
 
     private static Optional<String> linkageId(String path, String suffix) {
@@ -8011,7 +8059,8 @@ public final class WebTicketingServlet extends HttpServlet {
     }
 
     private static Optional<String> pathId(String path, String prefix, String suffix) {
-        if (path == null || !path.startsWith(prefix) || !path.endsWith(suffix)) {
+        if (path == null || !path.startsWith(prefix) || !path.endsWith(suffix)
+                || path.length() <= prefix.length() + suffix.length()) {
             return Optional.empty();
         }
         String value = path.substring(prefix.length(), path.length() - suffix.length());
@@ -8277,7 +8326,8 @@ public final class WebTicketingServlet extends HttpServlet {
     private static Optional<DraftEditorItemPath> draftEditorItemPath(String path, String marker, String suffix) {
         String prefix = "/admin/fare-data/drafts/";
         String pathSuffix = suffix == null ? "" : suffix;
-        if (path == null || !path.startsWith(prefix) || !path.endsWith(pathSuffix)) {
+        if (path == null || !path.startsWith(prefix) || !path.endsWith(pathSuffix)
+                || path.length() <= prefix.length() + pathSuffix.length()) {
             return Optional.empty();
         }
         String value = path.substring(prefix.length(), path.length() - pathSuffix.length());
@@ -8303,7 +8353,8 @@ public final class WebTicketingServlet extends HttpServlet {
         String prefix = "/admin/fare-data/drafts/";
         String marker = "/stations/";
         String pathSuffix = suffix == null ? "" : suffix;
-        if (path == null || !path.startsWith(prefix) || !path.endsWith(pathSuffix)) {
+        if (path == null || !path.startsWith(prefix) || !path.endsWith(pathSuffix)
+                || path.length() <= prefix.length() + pathSuffix.length()) {
             return Optional.empty();
         }
         String value = path.substring(prefix.length(), path.length() - pathSuffix.length());
@@ -8328,7 +8379,8 @@ public final class WebTicketingServlet extends HttpServlet {
         String prefix = "/admin/fare-data/drafts/";
         String marker = "/station-groups/";
         String pathSuffix = suffix == null ? "" : suffix;
-        if (path == null || !path.startsWith(prefix) || !path.endsWith(pathSuffix)) {
+        if (path == null || !path.startsWith(prefix) || !path.endsWith(pathSuffix)
+                || path.length() <= prefix.length() + pathSuffix.length()) {
             return Optional.empty();
         }
         String value = path.substring(prefix.length(), path.length() - pathSuffix.length());
