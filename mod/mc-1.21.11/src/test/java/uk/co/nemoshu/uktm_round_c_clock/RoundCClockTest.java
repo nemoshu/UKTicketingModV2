@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
@@ -221,6 +222,34 @@ final class RoundCClockTest {
         }
     }
 
+    @Test
+    void rejectsHostTimeOutsideTheAgentCoverage() throws Exception {
+        class Millis { long read() { return System.currentTimeMillis(); } }
+        class DefaultClock { java.time.Clock read() { return java.time.Clock.systemDefaultZone(); } }
+        class LegacyDate { java.util.Date read() { return new java.util.Date(); } }
+        class Reference { java.util.function.Supplier<Instant> read() { return Instant::now; } }
+
+        for (Class<?> control : Set.of(Millis.class, DefaultClock.class, LegacyDate.class, Reference.class)) {
+            try (var input = control.getResourceAsStream("/" + control.getName().replace('.', '/') + ".class")) {
+                byte[] bytes = input.readAllBytes();
+                var error = assertThrows(AssertionError.class, () -> timeCalls(bytes, true), control.getName());
+                assertTrue(error.getMessage().contains("Uncovered clock call"), control.getName());
+            }
+        }
+    }
+
+    private static boolean hostTimeSource(String owner, String name, String descriptor) {
+        return switch (owner) {
+            case "java/lang/System" -> name.equals("currentTimeMillis");
+            case "java/time/Clock" -> name.startsWith("system") || name.startsWith("tick");
+            case "java/time/InstantSource" -> name.equals("system");
+            case "java/util/Date" -> name.equals("<init>") && descriptor.equals("()V");
+            case "java/util/Calendar" -> name.equals("getInstance");
+            case "java/util/GregorianCalendar" -> name.equals("<init>") && !descriptor.startsWith("(I");
+            default -> owner.startsWith("java/time/") && name.equals("now");
+        };
+    }
+
     private static int timeCalls(byte[] bytes, boolean checkDescriptors) {
         int[] count = {0};
         new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
@@ -228,12 +257,23 @@ final class RoundCClockTest {
             public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
                 return new MethodVisitor(Opcodes.ASM9) {
                     @Override
+                    public void visitInvokeDynamicInsn(String name, String descriptor, Handle bootstrap, Object... args) {
+                        // A method reference does not pass through the agent's direct call visitor.
+                        for (Object arg : args) {
+                            if (arg instanceof Handle target) {
+                                assertFalse(hostTimeSource(target.getOwner(), target.getName(), target.getDesc()),
+                                        "Uncovered clock call through method reference: " + target);
+                            }
+                        }
+                    }
+
+                    @Override
                     public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean isInterface) {
                         if (!checkDescriptors) {
                             assertFalse(owner.startsWith("uk/co/nemoshu/uktm_round_c_clock/"),
                                     "Rewritten mod code must not link directly to the agent: " + owner);
                         }
-                        if (owner.startsWith("java/time/") && name.equals("now")) {
+                        if (hostTimeSource(owner, name, descriptor)) {
                             if (checkDescriptors) {
                                 assertTrue((owner.equals("java/time/Instant") && descriptor.equals("()Ljava/time/Instant;"))
                                         || (owner.equals("java/time/LocalDate") && descriptor.equals("(Ljava/time/ZoneId;)Ljava/time/LocalDate;")),
