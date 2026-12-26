@@ -21,6 +21,16 @@ public record PomSnapshot(
         boolean administrator,
         List<PomHistoryRow> journeyHistoryRows
 ) {
+    // Match the game string codec for configured names and the keys sent back on selection.
+    public static final int CATALOGUE_TEXT_LIMIT = 32_767;
+
+    public static int commandValueLimit(String action) {
+        return switch (action) {
+            case "preview_travelcard", "concession" -> CATALOGUE_TEXT_LIMIT;
+            default -> 128;
+        };
+    }
+
     public PomSnapshot {
         if (view == null) {
             throw new IllegalArgumentException("POM view must not be null");

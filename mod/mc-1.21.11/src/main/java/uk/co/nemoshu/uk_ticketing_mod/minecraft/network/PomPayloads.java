@@ -29,8 +29,12 @@ public final class PomPayloads {
                 (value, buf) -> {
                     buf.writeBlockPos(value.pos());
                     buf.writeUtf(value.action(), 64);
-                    buf.writeUtf(value.value(), 128);
-                }, buf -> new Command(buf.readBlockPos(), buf.readUtf(64), buf.readUtf(128)));
+                    buf.writeUtf(value.value(), PomSnapshot.commandValueLimit(value.action()));
+                }, buf -> {
+                    BlockPos pos = buf.readBlockPos();
+                    String action = buf.readUtf(64);
+                    return new Command(pos, action, buf.readUtf(PomSnapshot.commandValueLimit(action)));
+                });
 
         @Override
         public Type<Command> type() { return COMMAND; }

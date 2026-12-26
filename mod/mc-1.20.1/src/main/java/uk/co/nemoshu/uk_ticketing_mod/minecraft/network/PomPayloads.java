@@ -6,6 +6,7 @@ import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.PassengerOperatedMa
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.screen.PomScreenHandler;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.service.MinecraftPomService;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.service.PomOperationResult;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.service.PomSnapshot;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.service.ServerTicketingServices;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -22,12 +23,24 @@ public final class PomPayloads {
     private PomPayloads() {
     }
 
-    public static void registerServer() {
-        ServerPlayNetworking.registerGlobalReceiver(COMMAND, (server, player, handler, buf, responseSender) -> {
+    public record Command(BlockPos pos, String action, String value) {
+        public void write(FriendlyByteBuf buf) {
+            buf.writeBlockPos(pos);
+            buf.writeUtf(action, 64);
+            buf.writeUtf(value, PomSnapshot.commandValueLimit(action));
+        }
+
+        static Command read(FriendlyByteBuf buf) {
             BlockPos pos = buf.readBlockPos();
             String action = buf.readUtf(64);
-            String value = buf.readUtf(128);
-            server.execute(() -> handleCommand(player, pos, action, value));
+            return new Command(pos, action, buf.readUtf(PomSnapshot.commandValueLimit(action)));
+        }
+    }
+
+    public static void registerServer() {
+        ServerPlayNetworking.registerGlobalReceiver(COMMAND, (server, player, handler, buf, responseSender) -> {
+            Command command = Command.read(buf);
+            server.execute(() -> handleCommand(player, command.pos(), command.action(), command.value()));
         });
     }
 
