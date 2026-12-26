@@ -128,6 +128,12 @@ H-platform OSI directions, including every available adult and Railcard
 comparison. No higher-fare witness is produced for the other nine directed
 links in this dataset.
 
+The migration report compares the shortest paths. For MSP to SLS and the
+reverse journey its adult off-peak comparison uses 230p. The generated
+default now uses the longer zone 2 path at 200p in each direction. The
+demonstrated alternative remains 270p. These figures describe the migrated
+fixture only.
+
 The v1 code supplied default adult entry charges of 1030p peak and 695p
 off-peak. V2 requires explicit entry thresholds and no-entry/exit values, which
 v1 did not store in this dataset; the bundle uses the established v2 fixture

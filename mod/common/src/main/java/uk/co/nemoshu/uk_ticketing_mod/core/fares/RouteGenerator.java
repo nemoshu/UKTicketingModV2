@@ -1,5 +1,8 @@
 package uk.co.nemoshu.uk_ticketing_mod.core.fares;
 
+import uk.co.nemoshu.uk_ticketing_mod.core.common.DiscountEntitlement;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.Money;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.PeakStatus;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.Zone;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
@@ -68,7 +71,7 @@ public final class RouteGenerator {
         }
 
         found.sort(defaultPathComparator());
-        PathState defaultPath = selectDefaultPath(found, policy);
+        PathState defaultPath = selectDefaultPath(found, policy, index, origin, destination);
         int defaultTransfers = defaultPath.transferEdgesUsed().size() + defaultPath.osiLinksUsed().size();
         List<GeneratedRouteCandidate> candidates = new ArrayList<>();
         candidates.add(toCandidate(origin, destination, RoutingType.DEFAULT, defaultPath, index));
@@ -105,11 +108,50 @@ public final class RouteGenerator {
         return List.copyOf(candidates);
     }
 
-    private static PathState selectDefaultPath(List<PathState> found, RouteGenerationPolicy policy) {
+    private static PathState selectDefaultPath(
+            List<PathState> found,
+            RouteGenerationPolicy policy,
+            FareDataIndex index,
+            StationId origin,
+            StationId destination
+    ) {
+        // The stored LOWEST_WEIGHT strategy uses weight to bound representative-fare
+        // selection and to break ties. Existing snapshots keep their strategy name.
         if (!"LOWEST_WEIGHT".equals(policy.defaultPathStrategy())) {
             throw new SnapshotValidationException("unsupported default path strategy: " + policy.defaultPathStrategy());
         }
-        return found.get(0);
+        // Paths without route evidence come first, already sorted in tie-break order.
+        PathState best = found.get(0);
+        if (found.size() == 1 || !found.get(1).demonstrationStations().isEmpty()) {
+            return best;
+        }
+
+        // Compare standard adult off-peak fares without a Travelcard for every passenger.
+        // A station-pair price displaces every table row equally, so graph order wins.
+        if (index.stationPairFaresByKey().containsKey(
+                new StationPairFareKey(origin, destination, DiscountEntitlement.ADULT, PeakStatus.OFF_PEAK))) {
+            return best;
+        }
+        double weightLimit = Math.ceil(best.weight() * policy.maxWeightRatioToDefault());
+        Money lowest = null;
+        for (PathState path : found) {
+            if (!path.demonstrationStations().isEmpty() || path.weight() > weightLimit) {
+                break;
+            }
+            // A link between gatelines can supply journey timing without any fare-bearing leg.
+            if (path.serviceEdgesUsed().isEmpty()) {
+                continue;
+            }
+            FareScaleResolution scale = FareScaleResolver.resolveRules(
+                    index.fareScaleRulesByPriority(), path.tariffAttributes(), path.signature());
+            Money amount = index.fareTableByKey().get(new FareTableKey(
+                    path.zonesTraversed(), scale.fareScale(), DiscountEntitlement.ADULT, PeakStatus.OFF_PEAK));
+            if (amount != null && (lowest == null || amount.compareTo(lowest) < 0)) {
+                best = path;
+                lowest = amount;
+            }
+        }
+        return best;
     }
 
     private static Comparator<PathState> defaultPathComparator() {
