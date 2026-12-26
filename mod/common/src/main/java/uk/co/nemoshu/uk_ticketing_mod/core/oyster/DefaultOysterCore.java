@@ -8,6 +8,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.PeakStatus;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.RailwayClock;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.TransportMode;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.Zone;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.BusTramFare;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.BusTramFareQuery;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.Candidate;
@@ -26,7 +27,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -370,7 +370,7 @@ public final class DefaultOysterCore implements OysterCore {
             }
         }
 
-        PeakStatus peakStatus = peakStatus(query.tapTime());
+        PeakStatus peakStatus = tapPeakStatus(query);
         QueryResult<StationChargeValue> entryValues = query.fareFinder().queryEntryValues(new EntryChargeQuery(
                 station,
                 date,
@@ -470,7 +470,7 @@ public final class DefaultOysterCore implements OysterCore {
                         discount(cardState, date),
                         travelcardContext(cardState, journey.originalTouchInTime())
                 )),
-                peakStatus(query.tapTime())
+                tapPeakStatus(query)
         );
         if (entryCharge.isEmpty()) {
             return finish(query, OutcomeCategory.UNSUPPORTED, cardState, movements, OysterFailureReason.FARE_DATA_UNSUPPORTED);
@@ -554,19 +554,20 @@ public final class DefaultOysterCore implements OysterCore {
             if (elapsedFromTouchIn.compareTo(SAME_STATION_TOUCH_OUT_LIMIT) > 0) {
                 return processIncompleteExit(query, withJourney(cardState, Optional.empty()), movements, station);
             }
+            PeakStatus farePeak = railPeakStatus(query.fareFinder(), journey, station);
             Optional<SelectedFare> selectedFare = fareCalculator.minimumSingleFareAsSelected(
                     query.fareFinder(),
                     station,
                     date,
                     discount(cardState, date),
                     travelcardContext(cardState, journey.originalTouchInTime()),
-                    peakStatus(journey.originalTouchInTime())
+                    farePeak
             );
             if (selectedFare.isEmpty()) {
                 return finish(query, OutcomeCategory.UNSUPPORTED, cardState, movements, OysterFailureReason.FARE_DATA_UNSUPPORTED);
             }
             return completeRailTouchOut(
-                    query, cardState, movements, journey, station, selectedFare.get(), continuationExit,
+                    query, cardState, movements, journey, station, selectedFare.get(), farePeak, continuationExit,
                     continuationExit ? OysterTapAction.CONTINUATION_EXIT : OysterTapAction.SAME_STATION_EXIT
             );
         }
@@ -579,6 +580,7 @@ public final class DefaultOysterCore implements OysterCore {
             return processIncompleteExit(query, withJourney(cardState, Optional.empty()), movements, station);
         }
 
+        PeakStatus farePeak = railPeakStatus(query.fareFinder(), journey, station);
         Optional<SelectedFare> selectedFare = fareCalculator.selectSingleFare(
                 query.fareFinder(),
                 journey,
@@ -586,7 +588,7 @@ public final class DefaultOysterCore implements OysterCore {
                 date,
                 discount(cardState, date),
                 travelcardContext(cardState, journey.originalTouchInTime()),
-                peakStatus(journey.originalTouchInTime())
+                farePeak
         );
         if (selectedFare.isEmpty()) {
             return finish(query, OutcomeCategory.UNSUPPORTED, cardState, movements, OysterFailureReason.FARE_DATA_UNSUPPORTED);
@@ -598,6 +600,7 @@ public final class DefaultOysterCore implements OysterCore {
                 journey,
                 station,
                 selectedFare.get(),
+                farePeak,
                 continuationExit,
                 continuationExit ? OysterTapAction.CONTINUATION_EXIT : OysterTapAction.TOUCH_OUT
         );
@@ -610,6 +613,7 @@ public final class DefaultOysterCore implements OysterCore {
             JourneyState journey,
             StationId station,
             SelectedFare selectedFare,
+            PeakStatus farePeak,
             boolean continuationExit,
             OysterTapAction tapAction
     ) {
@@ -621,7 +625,7 @@ public final class DefaultOysterCore implements OysterCore {
                 journey.originalTouchInTime(),
                 discount(cardState, capDate),
                 TransportMode.RAIL,
-                peakStatus(journey.originalTouchInTime()),
+                farePeak,
                 Optional.of(journey.origin()),
                 journey.committedFare(),
                 uncappedTotalFare,
@@ -664,7 +668,7 @@ public final class DefaultOysterCore implements OysterCore {
             StationId station
     ) {
         LocalDate date = clock.railwayDate(query.tapTime());
-        PeakStatus peakStatus = peakStatus(query.tapTime());
+        PeakStatus peakStatus = tapPeakStatus(query);
         QueryResult<StationChargeValue> noEntryExitValues = query.fareFinder().queryNoEntryExitValues(new NoEntryExitChargeQuery(
                 station,
                 date,
@@ -741,7 +745,7 @@ public final class DefaultOysterCore implements OysterCore {
                     query.tapTime(),
                     discount(cardState, date),
                     mode,
-                    peakStatus(query.tapTime()),
+                    tapPeakStatus(query),
                     Optional.empty(),
                     Money.ZERO,
                     charge,
@@ -938,7 +942,7 @@ public final class DefaultOysterCore implements OysterCore {
             LocalDate date,
             Instant tapTime
     ) {
-        TimeCategory timeCategory = timeCategory(tapTime);
+        TimeCategory timeCategory = timeCategory(fareFinder, date, tapTime);
         return fareFinder.queryMaximumJourneyTime(new MaximumJourneyTimeQuery(origin, destination, date))
                 .candidates()
                 .stream()
@@ -991,16 +995,38 @@ public final class DefaultOysterCore implements OysterCore {
                 .thenComparing(candidate -> candidate.qualificationMetadata().getOrDefault("candidateId", ""));
     }
 
-    private PeakStatus peakStatus(Instant instant) {
-        return clock.peakStatus(instant, false, Set.of());
+    private PeakStatus tapPeakStatus(OysterInteractionQuery query) {
+        Instant at = query.tapTime();
+        LocalDate date = at.atZone(RailwayClock.LONDON).toLocalDate();
+        return clock.peakStatus(at, false, query.fareFinder().publicHolidays(date));
     }
 
-    private TimeCategory timeCategory(Instant instant) {
-        ZonedDateTime local = instant.atZone(RailwayClock.LONDON);
-        if (local.getDayOfWeek() == DayOfWeek.SUNDAY) {
+    private PeakStatus railPeakStatus(FareFinderCore finder, JourneyState journey, StationId destination) {
+        Instant entry = journey.originalTouchInTime();
+        LocalDate date = entry.atZone(RailwayClock.LONDON).toLocalDate();
+        Set<LocalDate> holidays = finder.publicHolidays(date);
+        PeakStatus ordinary = clock.peakStatus(entry, false, holidays);
+        if (ordinary == PeakStatus.OFF_PEAK || journey.origin().equals(destination)) {
+            return ordinary;
+        }
+        PeakStatus intoZoneOne = clock.peakStatus(entry, true, holidays);
+        if (intoZoneOne == ordinary) {
+            return ordinary;
+        }
+        Zone one = new Zone(1);
+        boolean inbound = finder.stationZones(destination, date).filter(zones -> zones.contains(one)).isPresent()
+                && finder.stationZones(journey.origin(), date).filter(zones -> !zones.contains(one)).isPresent();
+        return inbound ? intoZoneOne : ordinary;
+    }
+
+    private TimeCategory timeCategory(FareFinderCore finder, LocalDate railwayDate, Instant instant) {
+        DayOfWeek day = railwayDate.getDayOfWeek();
+        if (day == DayOfWeek.SUNDAY || finder.publicHolidays(railwayDate).contains(railwayDate)) {
             return TimeCategory.SUNDAY_PUBLIC_HOLIDAY;
         }
-        if (local.getDayOfWeek() == DayOfWeek.SATURDAY || !local.toLocalTime().isBefore(LocalTime.of(19, 0))) {
+        LocalTime time = instant.atZone(RailwayClock.LONDON).toLocalTime();
+        if (day == DayOfWeek.SATURDAY || time.isBefore(RailwayClock.RAILWAY_DAY_START)
+                || !time.isBefore(LocalTime.of(19, 0))) {
             return TimeCategory.WEEKDAY_EVENING_SATURDAY;
         }
         return TimeCategory.WEEKDAY_DAYTIME;
