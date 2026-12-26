@@ -239,13 +239,18 @@ public final class DefaultFareFinderCore implements FareFinderCore {
         if (explicitRoutes.isEmpty()) {
             List<GeneratedRouteCandidate> routes = routeGenerator.generate(fareData, query.origin(), query.destination());
             if (routes.isEmpty()) {
-                return new QueryResult<>(List.of());
+                // The pair can have a supplied allowance, but there is no basis for deriving other categories.
+                durations = new EnumMap<>(TimeCategory.class);
+                for (MaximumJourneyTimeOverride override : overrides.values()) {
+                    durations.put(override.timeCategory(), override.duration());
+                }
+            } else {
+                durations = maximumJourneyTimeCalculator.calculate(fareData, query.origin(), query.destination(), routes);
             }
-            durations = maximumJourneyTimeCalculator.calculate(fareData, query.origin(), query.destination(), routes);
             sources = generatedMjtSources(overrides);
         } else {
             durations = maximumJourneyTimeCalculator.calculateExplicit(fareData, query.origin(), query.destination(), explicitRoutes);
-            sources = explicitMjtSources(overrides, explicitRoutes);
+            sources = explicitMjtSources(overrides, explicitRoutes, durations);
         }
         Map<TimeCategory, Duration> values = new EnumMap<>(TimeCategory.class);
         for (TimeCategory timeCategory : TimeCategory.values()) {
@@ -967,13 +972,15 @@ public final class DefaultFareFinderCore implements FareFinderCore {
 
     private static Map<TimeCategory, String> explicitMjtSources(
             Map<TimeCategory, MaximumJourneyTimeOverride> pairOverrides,
-            List<FareRouteCandidate> routes
+            List<FareRouteCandidate> routes,
+            Map<TimeCategory, Duration> durations
     ) {
         Map<TimeCategory, String> result = new EnumMap<>(TimeCategory.class);
         for (TimeCategory timeCategory : TimeCategory.values()) {
             if (pairOverrides.containsKey(timeCategory)) {
                 result.put(timeCategory, "PAIR_OVERRIDE");
-            } else if (routes.stream().anyMatch(route -> route.mjtOverrideByTimeCategory().containsKey(timeCategory))) {
+            } else if (durations.containsKey(timeCategory) && routes.stream().anyMatch(route ->
+                    durations.get(timeCategory).equals(route.mjtOverrideByTimeCategory().get(timeCategory)))) {
                 result.put(timeCategory, "CANDIDATE_OVERRIDE");
             } else {
                 result.put(timeCategory, "CATALOGUE");
