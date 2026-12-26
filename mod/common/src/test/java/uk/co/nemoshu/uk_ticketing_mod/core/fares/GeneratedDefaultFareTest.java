@@ -13,6 +13,8 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -143,6 +145,33 @@ class GeneratedDefaultFareTest {
         var chosen = routes.stream().filter(route -> route.routingType() == RoutingType.DEFAULT).findFirst().orElseThrow();
         assertEquals(6, chosen.pathWeight());
         assertEquals(List.of("P-Q-osi"), chosen.osiLinksUsed());
+    }
+
+    @Test
+    void sharedPathPrefixesKeepEvidenceAndEdgeOrderSeparate() {
+        var snapshot = FareDataFixtures.snapshot(parallelRoutes().toString());
+        var generator = new RouteGenerator();
+        var routes = generator.generate(snapshot, A, B);
+        assertEquals(List.of(
+                "S:A-B-lu",
+                "S:A-P-lu|O:P-Q-osi>Q-nr|S:Q-B-nr",
+                "S:A-P-lu|T:P-lu-to-nr|S:P-B-nr",
+                "S:A-P-lu|T:P-lu-to-nr|O:P-Q-osi>Q-nr|S:Q-B-nr"
+        ), routes.stream().map(GeneratedRouteCandidate::pathSignature).toList());
+        var pink = new StationId("P");
+        var interchange = new StationId("Q");
+        assertEquals(Map.of(), routes.get(0).routeDemonstrationMethodsByStation());
+        assertEquals(Map.of(interchange, Set.of("OSI")), routes.get(1).routeDemonstrationMethodsByStation());
+        assertEquals(Map.of(pink, Set.of("PINK_READER")), routes.get(2).routeDemonstrationMethodsByStation());
+        assertEquals(Map.of(pink, Set.of("PINK_READER"), interchange, Set.of("OSI")),
+                routes.get(3).routeDemonstrationMethodsByStation());
+        assertEquals(List.of(A, pink, interchange, B), routes.get(3).pathStations());
+        assertEquals(List.of("A-P-lu", "Q-B-nr"), routes.get(3).serviceEdgesUsed());
+        assertEquals(8, routes.get(3).pathWeight());
+
+        var reverse = generator.generate(snapshot, B, A);
+        assertEquals(List.of(B, pink, A), reverse.get(1).pathStations());
+        assertEquals(routes, generator.generate(snapshot, A, B));
     }
 
     private static JsonObject parallelRoutes() {

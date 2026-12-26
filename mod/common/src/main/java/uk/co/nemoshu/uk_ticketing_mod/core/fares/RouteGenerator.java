@@ -7,6 +7,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.Zone;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -38,24 +39,28 @@ public final class RouteGenerator {
 
         RouteGenerationPolicy policy = snapshot.transportNetwork().routeGenerationPolicy();
         List<PathState> found = new ArrayList<>();
-        PriorityQueue<PathState> queue = new PriorityQueue<>(Comparator
-                .comparingInt(PathState::weight)
-                .thenComparing(PathState::signature));
+        // Reuse each node's sorted edges only within this search and its snapshot.
+        Map<NetworkNodeId, List<PathStep>> outgoing = new HashMap<>();
+        PriorityQueue<SearchPath> queue = new PriorityQueue<>(Comparator
+                .comparingInt(SearchPath::weight)
+                .thenComparing(SearchPath::signature));
         for (NetworkNode start : starts) {
-            queue.add(PathState.start(start));
+            queue.add(SearchPath.start(start));
         }
 
         int searchLimit = Math.max(1, policy.maxAlternatives() + 1) * SEARCH_PATH_MULTIPLIER;
         int expansionLimit = Math.max(32, searchLimit * Math.max(4, index.networkNodesById().size() + 1));
         int expansions = 0;
         while (!queue.isEmpty() && found.size() < searchLimit && expansions < expansionLimit) {
-            PathState current = queue.poll();
+            SearchPath current = queue.poll();
             expansions++;
-            if (targetNodeIds.contains(current.node().id()) && !current.edgeTokens().isEmpty()) {
-                found.add(current);
+            if (targetNodeIds.contains(current.node().id()) && current.step() != null) {
+                found.add(current.materialize());
                 continue;
             }
-            for (PathStep step : outgoingSteps(index, current.node())) {
+            List<PathStep> steps = outgoing.computeIfAbsent(current.node().id(),
+                    unused -> outgoingSteps(index, current.node()));
+            for (PathStep step : steps) {
                 if (current.edgeUseCount(step.token()) >= MAX_EDGE_REVISITS) {
                     continue;
                 }
@@ -266,6 +271,53 @@ public final class RouteGenerator {
         }
     }
 
+    // The queue needs only the ordering keys and the chain for revisit checks.
+    // Build zones, tariff attributes and evidence in travel order once a path reaches its target.
+    private record SearchPath(NetworkNode node, SearchPath previous, PathStep step, int weight, String signature) {
+        static SearchPath start(NetworkNode node) {
+            return new SearchPath(node, null, null, 0, "");
+        }
+
+        SearchPath advance(PathStep next) {
+            return new SearchPath(next.to(), this, next, weight + next.weight(),
+                    step == null ? next.token() : signature + "|" + next.token());
+        }
+
+        int edgeUseCount(String token) {
+            int count = 0;
+            for (SearchPath f = this; f.step != null; f = f.previous) {
+                if (f.step.token().equals(token)) {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        int nodeVisitCount(NetworkNodeId id) {
+            int count = 0;
+            for (SearchPath f = this; f != null; f = f.previous) {
+                if (f.node.id().equals(id)) {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        PathState materialize() {
+            ArrayDeque<PathStep> path = new ArrayDeque<>();
+            SearchPath start = this;
+            while (start.step != null) {
+                path.push(start.step);
+                start = start.previous;
+            }
+            PathState result = PathState.start(start.node);
+            for (PathStep edge : path) {
+                result = result.advance(edge);
+            }
+            return result;
+        }
+    }
+
     private record PathState(
             NetworkNode node,
             List<NetworkNodeId> nodesVisited,
@@ -360,26 +412,6 @@ public final class RouteGenerator {
 
         String signature() {
             return String.join("|", edgeTokens);
-        }
-
-        int edgeUseCount(String token) {
-            int count = 0;
-            for (String edgeToken : edgeTokens) {
-                if (edgeToken.equals(token)) {
-                    count++;
-                }
-            }
-            return count;
-        }
-
-        int nodeVisitCount(NetworkNodeId nodeId) {
-            int count = 0;
-            for (NetworkNodeId visited : nodesVisited) {
-                if (visited.equals(nodeId)) {
-                    count++;
-                }
-            }
-            return count;
         }
 
         private static Map<StationId, Set<String>> mutableMethods(Map<StationId, Set<String>> input) {
