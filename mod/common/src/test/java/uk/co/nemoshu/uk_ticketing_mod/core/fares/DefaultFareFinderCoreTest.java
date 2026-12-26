@@ -412,6 +412,50 @@ class DefaultFareFinderCoreTest {
     }
 
     @Test
+    void missingDurationOnOneCatalogueRoutePreventsUsingAShorterSubset() {
+        var snapshot = mixedZoneCatalogue();
+        var query = new MaximumJourneyTimeQuery(station("Q"), station("E"), QUERY_DATE);
+        assertTrue(core(FareDataFixtures.snapshot(snapshot.toString()))
+                .queryMaximumJourneyTime(query).candidates().isEmpty());
+
+        var routes = snapshot.getAsJsonArray("fareRouteCandidates");
+        routes.add(routes.remove(0));
+        assertTrue(core(FareDataFixtures.snapshot(snapshot.toString()))
+                .queryMaximumJourneyTime(query).candidates().isEmpty());
+    }
+
+    @Test
+    void mixedCatalogueRetainsOnlyCompleteCategoriesAndPairOverrides() {
+        var snapshot = mixedZoneCatalogue();
+        snapshot.getAsJsonArray("fareRouteCandidates").get(1).getAsJsonObject()
+                .add("mjtOverrideSecondsByTimeCategory", JsonParser.parseString("""
+                        {"WEEKDAY_DAYTIME":7500}
+                        """));
+        snapshot.getAsJsonArray("maximumJourneyTimeOverrides").add(JsonParser.parseString("""
+                {"origin":"Q","destination":"E","timeCategory":"SUNDAY_PUBLIC_HOLIDAY",
+                 "durationSeconds":8100,"reason":"pair allowance"}
+                """));
+        var result = core(FareDataFixtures.snapshot(snapshot.toString()))
+                .queryMaximumJourneyTime(new MaximumJourneyTimeQuery(station("Q"), station("E"), QUERY_DATE));
+        assertEquals(1, result.candidates().size());
+        var candidate = result.candidates().get(0);
+        assertEquals(java.util.Map.of(
+                TimeCategory.WEEKDAY_DAYTIME, Duration.ofSeconds(7500),
+                TimeCategory.SUNDAY_PUBLIC_HOLIDAY, Duration.ofSeconds(8100)),
+                candidate.value().durationsByTimeCategory());
+        assertEquals("WEEKDAY_DAYTIME=CANDIDATE_OVERRIDE;SUNDAY_PUBLIC_HOLIDAY=PAIR_OVERRIDE",
+                candidate.qualificationMetadata().get("sourcesByTimeCategory"));
+    }
+
+    private static com.google.gson.JsonObject mixedZoneCatalogue() {
+        var snapshot = JsonParser.parseString(twoRouteMjtCatalogue()).getAsJsonObject();
+        var alternative = snapshot.getAsJsonArray("fareRouteCandidates").get(1).getAsJsonObject();
+        alternative.add("zones", JsonParser.parseString("[2,3,4,5,10]"));
+        alternative.add("zoneSequence", JsonParser.parseString("[2,3,4,10,5]"));
+        return snapshot;
+    }
+
+    @Test
     void maximumJourneyTimeBeyondZoneNineWithoutOverridesReturnsNoValue() {
         QueryResult<MaximumJourneyTimeValue> mjt = core()
                 .queryMaximumJourneyTime(new MaximumJourneyTimeQuery(station("A"), station("Z10"), QUERY_DATE));
