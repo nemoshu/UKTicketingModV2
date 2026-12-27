@@ -36,6 +36,7 @@ import uk.co.nemoshu.uk_ticketing_mod.presentation.PassengerZoneRangeFormatter;
 import uk.co.nemoshu.uk_ticketing_mod.presentation.UkDateDisplay;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminAccountSummary;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminBundleSectionChange;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminCardHistory;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminCardSummary;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminConfigurationBundleApplyResult;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminConfigurationBundleImportPreview;
@@ -7025,7 +7026,7 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         try {
-            BackOfficeHistoryView history = services.adminBackOfficeService().history(
+            AdminCardHistory history = services.adminBackOfficeService().cardHistory(
                     cardNumber.get().value(),
                     Optional.ofNullable(request.getParameter("period")),
                     Instant.now()
@@ -7034,8 +7035,11 @@ public final class WebTicketingServlet extends HttpServlet {
                     "cardNumber", cardNumber.get().value(),
                     "cardUrlPart", urlPart(cardNumber.get().value())
             ), Map.of(
-                    "periodOptions", periodOptionsFragment(history),
-                    "historyRows", historyRowsFragment(history)
+                    "periodOptions", periodOptionsFragment(history.journeys()),
+                    "historyRows", history.journeys().items().isEmpty() && !history.refusals().isEmpty()
+                            ? "<p>No journey or balance entries for this period.</p>"
+                            : historyRowsFragment(history.journeys()),
+                    "refusals", refusalSection(history.refusals())
             ));
         } catch (IllegalArgumentException exception) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND, exception.getMessage());
@@ -10612,6 +10616,25 @@ public final class WebTicketingServlet extends HttpServlet {
             html.append(">").append(HtmlTemplateRenderer.escape(period.label())).append("</option>");
         }
         return html.toString();
+    }
+
+    static String refusalSection(List<AdminCardHistory.Refusal> refusals) {
+        if (refusals.isEmpty()) {
+            return "";
+        }
+        StringBuilder html = new StringBuilder("""
+                <section class="panel card-refusals" aria-labelledby="card-refusals-title">
+                    <h2 id="card-refusals-title">Refused taps</h2>
+                    <p>These taps are listed separately for reconciliation. Unknown means the record does not give a reason.</p>
+                    <ul>
+                """);
+        for (var refusal : refusals) {
+            html.append("<li><strong>").append(UkDateDisplay.dateTime(refusal.time()))
+                    .append("</strong> · ").append(HtmlTemplateRenderer.escape(refusal.device()).replace("{", "&#123;"))
+                    .append("<br>Code ").append(refusal.code()).append(" — ")
+                    .append(HtmlTemplateRenderer.escape(refusal.reason())).append("</li>");
+        }
+        return html.append("</ul></section>").toString();
     }
 
     private static String historyRowsFragment(BackOfficeHistoryView history) {

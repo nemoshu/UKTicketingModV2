@@ -50,6 +50,14 @@ final class ResultPresentationTest {
         assertEquals(text, ValidationFrontEndPresentation.text(result, device.deviceClass()));
         assertEquals(Optional.of(card), store.find(CARD_1));
         assertEquals(Optional.of(prior), store.lastSuccessfulPresentation(CARD_1));
+        if (logged) {
+            var expected = switch (device.deviceClass()) {
+                case ENTRY_BARRIER -> TapRefusal.Cause.REPEATED_ENTRY;
+                case EXIT_BARRIER -> TapRefusal.Cause.REPEATED_EXIT;
+                default -> TapRefusal.Cause.REPEATED_PRESENTATION;
+            };
+            assertEquals(expected, store.tapRecords().get(0).refusal().orElseThrow().cause());
+        }
         assertEquals(logged ? List.of(code) : List.of(),
                 store.tapRecords().stream().map(FirmwareTapRecord::resultCode).toList());
     }
@@ -64,6 +72,12 @@ final class ResultPresentationTest {
     void repeatedExitKeepsItsSecondLine() {
         repeat(FirmwareFixtures.device(DeviceClass.EXIT_BARRIER, "exit", "A"),
                 OysterTapAction.TOUCH_OUT, 1220, "Seek assistance 1220\nCard Already Used", true);
+    }
+
+    @Test
+    void repeatedValidatorAfterAnExitDoesNotClaimAnotherEntry() {
+        repeat(FirmwareFixtures.device(DeviceClass.STANDALONE_VALIDATOR, "reader", "A"),
+                OysterTapAction.TOUCH_OUT, 1210, "Seek assistance 1210\nCard Already Used", true);
     }
 
     @Test
@@ -83,6 +97,7 @@ final class ResultPresentationTest {
         var unsupported = present(FirmwareFixtures.oysterDisabledDevice(DeviceClass.ENTRY_BARRIER, "entry", "A"));
         assertEquals(new ValidationResult(21, Optional.of("Seek assistance 21")), unsupported);
         assertEquals(21, store.tapRecords().get(0).resultCode());
+        assertEquals(TapRefusal.Cause.UNSUPPORTED_CARD, store.tapRecords().get(0).refusal().orElseThrow().cause());
         var missing = present(FirmwareFixtures.device(DeviceClass.EXIT_BARRIER, "exit", "A"));
         assertEquals(new ValidationResult(22, Optional.of("Seek assistance 22")), missing);
         var bus = present(FirmwareFixtures.bus("bus", "journey"));
@@ -95,6 +110,7 @@ final class ResultPresentationTest {
         var result = present(FirmwareFixtures.device(DeviceClass.ENTRY_BARRIER, "entry", "A"));
         assertEquals(new ValidationResult(136, Optional.of("Seek assistance 136\nPlease Top Up")), result);
         assertEquals(136, store.tapRecords().get(0).resultCode());
+        assertEquals(TapRefusal.Cause.INSUFFICIENT_ENTRY_BALANCE, store.tapRecords().get(0).refusal().orElseThrow().cause());
     }
 
     @Test

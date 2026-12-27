@@ -38,6 +38,11 @@ charging details** expands every rail journey; the same button becomes **Hide
 all charging details** while they are open. Bus journeys and other
 single-interaction events remain ordinary rows and do not expand.
 
+If the period has recorded refusals, **Refused taps** lists the time, device,
+result code and reason for each one. Use the reason to distinguish missing
+fare data from data that failed validation. **Unknown** means the record
+does not establish the reason. Refusals are separate from journey totals.
+
 ## Queue a refund
 
 1. Under **Refund**, enter a positive amount in pounds, such as `£2.50`, `2.50`,

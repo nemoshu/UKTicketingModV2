@@ -7,11 +7,11 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.FulInstructionId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.Money;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.TransportMode;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareFinderCore;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.SnapshotValidationException;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterCardState;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterCore;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstruction;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineProcessingSettings;
-import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterFailureReason;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterInteractionQuery;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterOutcome;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.JourneyFareAssessment;
@@ -247,10 +247,10 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
                     settings
             ));
             return processDelegatedOutcome(cardNumber, device, interaction, cardState, outcome, settings);
-        } catch (IllegalArgumentException exception) {
-            return delegatedFailure(cardNumber, device, interaction, cardState, OysterFailureReason.INVALID_DEVICE_CONTEXT);
+        } catch (SnapshotValidationException exception) {
+            return delegatedFailure(cardNumber, device, interaction, cardState, TapRefusal.Cause.INVALID_FARE_DATA);
         } catch (RuntimeException exception) {
-            return delegatedFailure(cardNumber, device, interaction, cardState, OysterFailureReason.FARE_DATA_UNSUPPORTED);
+            return delegatedFailure(cardNumber, device, interaction, cardState, TapRefusal.Cause.PROCESSING_FAILURE);
         }
     }
 
@@ -279,7 +279,12 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
                         List.of(),
                         Optional.of(cardState.balance()),
                         Optional.of(cardState.internalId()),
-                        FirmwareTapRecordSource.FIRMWARE_REPEAT_RULE
+                        FirmwareTapRecordSource.FIRMWARE_REPEAT_RULE,
+                        switch (device.deviceClass()) {
+                            case ENTRY_BARRIER -> TapRefusal.Cause.REPEATED_ENTRY;
+                            case EXIT_BARRIER -> TapRefusal.Cause.REPEATED_EXIT;
+                            default -> TapRefusal.Cause.REPEATED_PRESENTATION;
+                        }
                 ))
                 : Optional.empty();
         FirmwareTransactionRequest request = new FirmwareTransactionRequest(
@@ -347,7 +352,8 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
                         .filter(trace -> priorCardState.lastTransaction()
                                 .map(prior -> !prior.transactionId().equals(trace.transactionId())).orElse(true))
                         .map(OysterTransactionTrace::transactionId),
-                outcome.fareAssessments()
+                outcome.fareAssessments(),
+                TapRefusal.delegated(device, outcome)
         ));
         FirmwareTransactionRequest request = new FirmwareTransactionRequest(
                 Optional.of(cardNumber),
@@ -369,9 +375,9 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
             DeviceConfiguration device,
             ValidationInteraction interaction,
             OysterCardState cardState,
-            OysterFailureReason failureReason
+            TapRefusal.Cause cause
     ) {
-        OysterResultKind kind = OysterResultCodeMapper.unsupportedKind(failureReason);
+        OysterResultKind kind = OysterResultKind.OYSTER_UNSUPPORTED;
         int resultCode = resultCodeMapper.code(kind);
         FirmwareTransactionRequest request = new FirmwareTransactionRequest(
                 Optional.of(cardNumber),
@@ -388,7 +394,8 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
                         List.of(),
                         Optional.of(cardState.balance()),
                         Optional.of(cardState.internalId()),
-                        FirmwareTapRecordSource.DELEGATED
+                        FirmwareTapRecordSource.DELEGATED,
+                        cause
                 ))
         );
         if (!commit(request)) {
@@ -420,7 +427,8 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
                         List.of(),
                         Optional.empty(),
                         Optional.empty(),
-                        FirmwareTapRecordSource.MEDIUM_FAILURE
+                        FirmwareTapRecordSource.MEDIUM_FAILURE,
+                        TapRefusal.Cause.UNSUPPORTED_CARD
                 ))
         );
         if (!commit(request)) {
@@ -500,7 +508,8 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
             List<uk.co.nemoshu.uk_ticketing_mod.core.oyster.BalanceMovement> balanceMovements,
             Optional<Money> resultingBalance,
             Optional<java.util.UUID> cardStateVersionHint,
-            FirmwareTapRecordSource source
+            FirmwareTapRecordSource source,
+            TapRefusal.Cause cause
     ) {
         return tapRecord(
                 cardNumber,
@@ -516,7 +525,8 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
                 Optional.empty(),
                 List.of(),
                 Optional.empty(),
-                List.of()
+                List.of(),
+                Optional.of(new TapRefusal(cause, device.displayLabel()))
         );
     }
 
@@ -534,7 +544,8 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
             Optional<String> journeyChainId,
             List<ReversalDetail> reversalDetails,
             Optional<java.util.UUID> transactionId,
-            List<JourneyFareAssessment> fareAssessments
+            List<JourneyFareAssessment> fareAssessments,
+            Optional<TapRefusal> refusal
     ) {
         return new FirmwareTapRecord(
                 cardNumber,
@@ -553,7 +564,8 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
                 journeyChainId,
                 reversalDetails,
                 transactionId,
-                fareAssessments
+                fareAssessments,
+                refusal
         );
     }
 
