@@ -5,6 +5,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -128,6 +130,32 @@ final class JsonFareDataSnapshotStoreTest {
 
         assertFalse(Files.exists(directory.resolve("snapshots")));
         assertFalse(Files.exists(directory.resolve("index.json")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{}",
+            "null",
+            "[",
+            "{\"schemaVersion\":null,\"snapshots\":[]}",
+            "{\"schemaVersion\":{},\"snapshots\":[]}",
+            "{\"schemaVersion\":1,\"snapshots\":{}}",
+            "{\"schemaVersion\":1,\"snapshots\":[null]}",
+            "{\"schemaVersion\":1,\"snapshots\":[{\"file\":{}}]}"
+    })
+    void malformedIndexIsAValidationFailureEvenAfterASuccessfulLookup(String data) throws IOException {
+        new JsonFareDataSnapshotStore(directory).publish(FareDataFixtures.BASE_SNAPSHOT);
+        ReloadingFareDataRepository repository = new ReloadingFareDataRepository(directory);
+        LocalDate date = LocalDate.parse("2026-02-01");
+        assertTrue(repository.snapshotFor(date).isPresent());
+        Path index = directory.resolve("index.json");
+        String original = Files.readString(index);
+        Files.writeString(index, data);
+
+        assertThrows(SnapshotValidationException.class, () -> repository.snapshotFor(date));
+        assertEquals(data, Files.readString(index));
+        Files.writeString(index, original);
+        assertTrue(repository.snapshotFor(date).isPresent());
     }
 
     @Test

@@ -2,6 +2,7 @@ package uk.co.nemoshu.uk_ticketing_mod.core.fares;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 import java.io.IOException;
@@ -57,7 +58,7 @@ public final class JsonFareDataRepository implements FareDataRepository {
         if (Files.exists(indexFile)) {
             try (Reader reader = Files.newBufferedReader(indexFile, StandardCharsets.UTF_8)) {
                 JsonObject index = JsonParser.parseReader(reader).getAsJsonObject();
-                if (index.get("schemaVersion").getAsInt() != 1) {
+                if (!index.has("schemaVersion") || index.get("schemaVersion").getAsInt() != 1) {
                     throw new SnapshotValidationException("unsupported fare data index schema version");
                 }
                 JsonArray snapshots = index.getAsJsonArray("snapshots");
@@ -68,6 +69,9 @@ public final class JsonFareDataRepository implements FareDataRepository {
                     JsonObject row = snapshots.get(i).getAsJsonObject();
                     snapshotFiles.add(baseDirectory.resolve(requiredString(row, "file")));
                 }
+            } catch (JsonParseException | IllegalStateException | ClassCastException
+                     | UnsupportedOperationException | IllegalArgumentException exception) {
+                throw new SnapshotValidationException("malformed fare data index " + indexFile, exception);
             }
         } else {
             Path snapshotsDirectory = baseDirectory.resolve("snapshots");
