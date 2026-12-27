@@ -44,6 +44,32 @@ final class WebTicketingServletPassengerZonesTest {
     }
 
     @Test
+    void onlyAdministratorsCanMatchIdenticalFailedLoadsToTheirOriginalReferences() throws Exception {
+        var other = new FulInstruction(new FulInstructionId("rb-2<&>"), INSTRUCTION.cardNumber(),
+                INSTRUCTION.type(), Optional.empty(), Optional.of(TRAVELCARD), INSTRUCTION.issuedAt());
+        var time = Instant.parse("2026-11-01T10:01:00Z");
+        var reason = FulInstructionFailureReason.TRAVELCARD_COVERAGE_NOT_CONTIGUOUS;
+        var pending = List.of(INSTRUCTION, other);
+        var failed = List.of(new FulInstructionFailure(other, time, reason),
+                new FulInstructionFailure(INSTRUCTION, time, reason));
+        Class<?>[] types = {List.class, boolean.class};
+        String first = "rb-1";
+        String second = "rb-2&lt;&amp;&gt;";
+        String issued = fragment("pendingFulFragment", types, pending, true);
+        String rejected = fragment("failedFulFragment", types, failed, true);
+        assertTrue(issued.contains(first) && issued.contains(second));
+        assertTrue(rejected.contains(first) && rejected.contains(second));
+        assertTrue(issued.indexOf(first) < issued.indexOf(second));
+        assertTrue(rejected.indexOf(second) < rejected.indexOf(first));
+        assertFalse(issued.contains("rb-2<") || rejected.contains("rb-2<"));
+
+        String customer = fragment("pendingFulFragment", types, pending, false)
+                + fragment("failedFulFragment", types, failed, false);
+        assertFalse(customer.contains("rb-"));
+        assertFalse(customer.contains("Reference"));
+    }
+
+    @Test
     void selectorAndPublicPricesUsePassengerRangesWithoutChangingProductValues() throws Exception {
         var product = new TravelcardProductConfiguration("weekly-12", "Weekly <Travelcard>",
                 TRAVELCARD.zoneCoverage(), Money.ofPence(4500), 7, true);

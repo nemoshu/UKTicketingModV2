@@ -8453,7 +8453,7 @@ public final class WebTicketingServlet extends HttpServlet {
         StringBuilder html = new StringBuilder("<table><thead><tr><th>Type</th><th>Value</th><th>Issued</th></tr></thead><tbody>");
         for (FulInstruction instruction : instructions) {
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(fulTypeLabel(instruction.type())))
+                    .append(instructionTypeHtml(instruction, administrator))
                     .append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(fulValue(instruction)))
                     .append("</td><td>")
@@ -8472,7 +8472,7 @@ public final class WebTicketingServlet extends HttpServlet {
         StringBuilder html = new StringBuilder("<table><thead><tr><th>Type</th><th>Value</th><th>Failed</th><th>Reason</th></tr></thead><tbody>");
         for (FulInstructionFailure failure : failures) {
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(fulTypeLabel(failure.instruction().type())))
+                    .append(instructionTypeHtml(failure.instruction(), administrator))
                     .append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(fulValue(failure.instruction())))
                     .append("</td><td>")
@@ -8484,6 +8484,15 @@ public final class WebTicketingServlet extends HttpServlet {
                     .append("</td></tr>");
         }
         return html.append("</tbody></table>").toString();
+    }
+
+    private static String instructionTypeHtml(FulInstruction instruction, boolean administrator) {
+        String label = HtmlTemplateRenderer.escape(fulTypeLabel(instruction.type()));
+        if (!administrator) {
+            return label;
+        }
+        return label + "<span class=\"instruction-reference\">Reference "
+                + HtmlTemplateRenderer.escape(instruction.instructionId().value()) + "</span>";
     }
 
     private static String fulFailureReason(FulInstructionFailureReason reason) {
