@@ -47,7 +47,8 @@ public record ValidationDeviceConfiguration(
                 effectiveDeviceClass(),
                 stationId,
                 acceptsOyster ? Set.of(TicketMediumClass.OYSTER) : Set.of(),
-                busJourneyContext
+                busJourneyContext,
+                displayLabel
         );
     }
 }

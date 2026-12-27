@@ -33,8 +33,34 @@ public record FirmwareTapRecord(
         Optional<String> journeyChainId,
         List<ReversalDetail> reversalDetails,
         Optional<UUID> transactionId,
-        List<JourneyFareAssessment> fareAssessments
+        List<JourneyFareAssessment> fareAssessments,
+        Optional<TapRefusal> refusal
 ) {
+    public FirmwareTapRecord(
+            Optional<CardNumber> cardNumber,
+            DeviceId deviceId,
+            DeviceClass deviceClass,
+            Instant interactionTime,
+            int resultCode,
+            OutcomeCategory outcomeCategory,
+            Optional<OysterTapAction> oysterTapAction,
+            Optional<StationId> stationId,
+            Optional<BusJourneyContext> busJourneyContext,
+            List<BalanceMovement> balanceMovements,
+            Optional<Money> resultingBalance,
+            Optional<UUID> cardStateVersionHint,
+            FirmwareTapRecordSource source,
+            Optional<String> journeyChainId,
+            List<ReversalDetail> reversalDetails,
+            Optional<UUID> transactionId,
+            List<JourneyFareAssessment> fareAssessments
+    ) {
+        this(cardNumber, deviceId, deviceClass, interactionTime, resultCode, outcomeCategory,
+                oysterTapAction, stationId, busJourneyContext, balanceMovements, resultingBalance,
+                cardStateVersionHint, source, journeyChainId, reversalDetails, transactionId, fareAssessments,
+                Optional.empty());
+    }
+
     public FirmwareTapRecord(
             Optional<CardNumber> cardNumber,
             DeviceId deviceId,
@@ -97,6 +123,10 @@ public record FirmwareTapRecord(
         }
         if (resultCode < 0) {
             throw new IllegalArgumentException("result code must be non-negative");
+        }
+        refusal = refusal == null ? Optional.empty() : refusal;
+        if (resultCode == 0 && refusal.isPresent()) {
+            throw new IllegalArgumentException("an accepted tap cannot have a refusal");
         }
         cardNumber = cardNumber == null ? Optional.empty() : cardNumber;
         oysterTapAction = oysterTapAction == null ? Optional.empty() : oysterTapAction;

@@ -12,12 +12,19 @@ public record DeviceConfiguration(
         DeviceClass deviceClass,
         Optional<StationId> stationId,
         Set<TicketMediumClass> acceptedMediumClasses,
-        Optional<BusJourneyContext> busJourneyContext
+        Optional<BusJourneyContext> busJourneyContext,
+        String displayLabel
 ) {
+    public DeviceConfiguration(DeviceId deviceId, DeviceClass deviceClass, Optional<StationId> stationId,
+                               Set<TicketMediumClass> acceptedMediumClasses, Optional<BusJourneyContext> busJourneyContext) {
+        this(deviceId, deviceClass, stationId, acceptedMediumClasses, busJourneyContext, "");
+    }
+
     public DeviceConfiguration {
         if (deviceId == null || deviceClass == null) {
             throw new IllegalArgumentException("device configuration required fields must not be null");
         }
+        displayLabel = displayLabel == null ? "" : displayLabel.strip();
         stationId = stationId == null ? Optional.empty() : stationId;
         acceptedMediumClasses = acceptedMediumClasses == null ? Set.of() : Set.copyOf(acceptedMediumClasses);
         busJourneyContext = busJourneyContext == null ? Optional.empty() : busJourneyContext;

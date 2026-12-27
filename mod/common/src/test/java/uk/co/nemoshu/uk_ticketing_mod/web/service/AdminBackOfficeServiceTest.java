@@ -8,6 +8,11 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.RailwayClock;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataRouteCatalogueSummary;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.SnapshotValidationException;
+import uk.co.nemoshu.uk_ticketing_mod.core.firmware.DefaultTicketValidationFirmware;
+import uk.co.nemoshu.uk_ticketing_mod.core.firmware.DeviceConfiguration;
+import uk.co.nemoshu.uk_ticketing_mod.core.firmware.PresentedTicketingMedium;
+import uk.co.nemoshu.uk_ticketing_mod.core.firmware.ValidationInteraction;
+import uk.co.nemoshu.uk_ticketing_mod.core.oyster.DefaultOysterCore;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstruction;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstructionType;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ConcessionClassConfiguration;
@@ -34,6 +39,8 @@ import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -45,6 +52,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class AdminBackOfficeServiceTest {
@@ -287,6 +295,57 @@ final class AdminBackOfficeServiceTest {
 
         assertThrows(SnapshotValidationException.class,
                 () -> fixture.service.publishFareDataSnapshot(FareDataFixtures.BASE_SNAPSHOT));
+    }
+
+    @Test
+    void releasedRefusalStaysUnknownAndDoesNotEnterJourneyHistory() throws IOException {
+        var fixture = fixture();
+        Path log = Files.createDirectories(directory.resolve("tap-records")).resolve("2026-06-17.jsonl");
+        // Written by the released alpha.1 firmware when no applicable fare was available.
+        try (var source = getClass().getResourceAsStream("/taps/alpha-1-refusal.jsonl")) {
+            assertNotNull(source);
+            Files.copy(source, log);
+        }
+        String original = Files.readString(log);
+        var history = fixture.service.cardHistory(CARD_NUMBER.value(), Optional.of("eight-weeks"), NOW);
+        assertEquals(1, history.refusals().size());
+        var refusal = history.refusals().get(0);
+        assertEquals("Unknown", refusal.reason());
+        assertEquals("gate", refusal.device());
+        assertEquals(75, refusal.code());
+        assertTrue(history.journeys().items().isEmpty());
+        assertTrue(history.journeys().dailyTotals().isEmpty());
+        assertTrue(fixture.service.cardHistory(CARD_NUMBER.value(), Optional.of("recent"), NOW).refusals().isEmpty());
+        assertEquals(original, Files.readString(log));
+    }
+
+    @Test
+    void reconciliationKeepsSeparateTapsWithinTheSelectedPeriodOnly() {
+        var fixture = fixture();
+        var period = fixture.service.history(CARD_NUMBER.value(), Optional.of("recent"), NOW).selectedPeriod();
+        var store = new FirmwareFixtures.InMemoryFirmwareStore();
+        store.putCard(FirmwareFixtures.card(CARD_NUMBER, 2500));
+        var firmware = new DefaultTicketValidationFirmware(store, store, store, store, store,
+                new DefaultOysterCore(), FirmwareFixtures.fareFinder());
+        var off = FirmwareFixtures.oysterDisabledDevice(DeviceClass.ENTRY_BARRIER, "gate", "A");
+        var gate = new DeviceConfiguration(off.deviceId(), off.deviceClass(), off.stationId(),
+                off.acceptedMediumClasses(), off.busJourneyContext(), "West gate");
+        var taps = new JsonTapRecordRepository(directory.resolve("tap-records"));
+        for (var time : List.of(period.startInclusive().minusSeconds(1), period.startInclusive(),
+                period.startInclusive(), period.endExclusive().minusSeconds(1), period.endExclusive())) {
+            firmware.processInteraction(new ValidationInteraction(
+                    List.of(PresentedTicketingMedium.oyster(CARD_NUMBER)), gate, time));
+        }
+        store.tapRecords().forEach(taps::append);
+        var history = fixture.service.cardHistory(CARD_NUMBER.value(), Optional.of("recent"), NOW);
+        var rows = history.refusals();
+        assertEquals(3, rows.size());
+        assertEquals(period.endExclusive().minusSeconds(1), rows.get(0).time());
+        assertEquals(period.startInclusive(), rows.get(2).time());
+        assertEquals("West gate (gate)", rows.get(0).device());
+        assertEquals("Device does not support this card", rows.get(0).reason());
+        assertTrue(history.journeys().items().isEmpty());
+        assertTrue(history.journeys().dailyTotals().isEmpty());
     }
 
     private Fixture fixture() {

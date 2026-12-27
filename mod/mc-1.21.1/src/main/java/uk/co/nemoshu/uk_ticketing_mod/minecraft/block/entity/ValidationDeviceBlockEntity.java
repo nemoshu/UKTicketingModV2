@@ -102,7 +102,8 @@ public final class ValidationDeviceBlockEntity extends BlockEntity {
                 deviceClass(),
                 stationId,
                 acceptsOyster ? Set.of(TicketMediumClass.OYSTER) : Set.of(),
-                busJourneyContext
+                busJourneyContext,
+                displayLabel
         );
     }
 

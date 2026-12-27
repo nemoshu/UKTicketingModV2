@@ -30,6 +30,7 @@ import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ValidationDeviceConf
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceForm;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceMode;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.service.PomMoneyFormatter;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminCardHistory;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminCardSummary;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminCustomerAccountSummary;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataSnapshotSummary;
@@ -340,20 +341,22 @@ public final class AdminBackOfficeService {
     }
 
     public BackOfficeHistoryView history(String cardNumberText, Optional<String> selectedPeriodId, Instant now) {
+        return cardHistory(cardNumberText, selectedPeriodId, now).journeys();
+    }
+
+    public AdminCardHistory cardHistory(String cardNumberText, Optional<String> selectedPeriodId, Instant now) {
         CardNumber cardNumber = new CardNumber(required(cardNumberText, "card number"));
         if (cardRepository.find(cardNumber).isEmpty()) {
             throw new IllegalArgumentException("Card number is not recognised.");
         }
         BackOfficeHistoryView emptyView = historyPeriods.emptyView(selectedPeriodId, now);
         BackOfficeHistoryPeriod selectedPeriod = emptyView.selectedPeriod();
-        return BackOfficeHistoryView.fromCompleteHistory(
-                emptyView.periods(),
-                selectedPeriod,
-                historyProjector.project(
-                        pomHistoryEventRepository.recentFor(cardNumber, Integer.MAX_VALUE),
-                        tapRecordRepository.historyFor(cardNumber)
-                )
-        );
+        var taps = tapRecordRepository.historyFor(cardNumber);
+        var refusals = AdminCardHistory.refusalsIn(taps, selectedPeriod);
+        var journeys = BackOfficeHistoryView.fromCompleteHistory(
+                emptyView.periods(), selectedPeriod,
+                historyProjector.project(pomHistoryEventRepository.recentFor(cardNumber, Integer.MAX_VALUE), taps));
+        return new AdminCardHistory(journeys, refusals);
     }
 
     public FulInstruction enqueueRefund(String cardNumberText, String amountText, Instant now) {

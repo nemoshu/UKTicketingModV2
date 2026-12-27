@@ -356,6 +356,14 @@ th {
     font-weight: 700;
 }
 
+.card-refusals li {
+    overflow-wrap: anywhere;
+}
+
+.card-refusals li + li {
+    margin-top: 0.75rem;
+}
+
 .instruction-reference {
     display: block;
     margin-top: 4px;
