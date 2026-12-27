@@ -356,6 +356,13 @@ th {
     font-weight: 700;
 }
 
+.instruction-reference {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
 .date-row th {
     padding-top: 18px;
     background: #f8fafc;
