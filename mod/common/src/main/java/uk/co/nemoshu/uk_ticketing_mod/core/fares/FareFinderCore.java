@@ -7,8 +7,14 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.Set;
 
 public interface FareFinderCore {
+    /** Calendar from the fare snapshot effective on the supplied date. */
+    default Set<LocalDate> publicHolidays(LocalDate date) {
+        return Set.of();
+    }
+
     default Optional<ZoneSet> stationZones(StationId stationId, LocalDate date) {
         return Optional.empty();
     }

@@ -65,6 +65,11 @@ public final class DefaultFareFinderCore implements FareFinderCore {
     }
 
     @Override
+    public Set<java.time.LocalDate> publicHolidays(java.time.LocalDate date) {
+        return repository.snapshotFor(date).map(FareDataSnapshot::publicHolidays).orElse(Set.of());
+    }
+
+    @Override
     public Optional<ZoneSet> stationZones(StationId stationId, java.time.LocalDate date) {
         return repository.snapshotFor(date)
                 .map(snapshot -> snapshot.index().stationsById().get(stationId))

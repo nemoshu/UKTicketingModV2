@@ -53,6 +53,127 @@ class DefaultOysterCoreTest {
 
     @ParameterizedTest
     @CsvSource({
+            "2026-03-29T02:45, 6600",
+            "2026-10-25T02:15, 6600",
+            "2026-06-19T18:59:59, 6000",
+            "2026-06-19T19:00, 6600",
+            "2026-06-21T01:00, 6600",
+            "2026-06-22T01:00, 7200",
+            "2026-06-23T01:00, 6600",
+            "2026-06-23T04:29:59, 6600",
+            "2026-06-23T04:30, 6000",
+            "2026-12-25T10:00, 7200",
+            "2026-12-26T01:00, 7200",
+            "2026-12-26T04:30, 6600"
+    })
+    void maximumJourneyTimeUsesRailwayDayAtExit(String localExit, int allowance) {
+        Instant exit = londonTime(localExit);
+        FareFinderCore finder = fareFinder(FareDataFixtures.snapshot(withBStationCharges()));
+        for (int duration : new int[]{allowance, allowance + 1}) {
+            OysterOutcome entry = oysterCore.process(query(card(5000), device(DeviceClass.ENTRY_BARRIER, "A"),
+                    exit.minusSeconds(duration), finder));
+            assertEquals(OysterTapAction.TOUCH_IN, entry.tapAction());
+            OysterOutcome result = oysterCore.process(query(entry.cardState(),
+                    device(DeviceClass.EXIT_BARRIER, "B"), exit, finder));
+            assertEquals(duration == allowance ? OysterTapAction.TOUCH_OUT : OysterTapAction.INCOMPLETE_EXIT_CHARGE,
+                    result.tapAction());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "2026-12-24T08:00, A, B, 1030, 390",
+            "2026-12-25T08:00, A, B, 695, 300",
+            "2026-12-26T08:00, A, B, 695, 300",
+            "2026-06-18T08:00, B, A, 1030, 390",
+            "2026-06-18T14:00, B, A, 695, 300",
+            "2026-06-18T17:00, B, A, 1030, 300",
+            "2026-06-18T17:00, A, B, 1030, 390",
+            "2026-06-18T16:00, A, B, 695, 300",
+            "2026-06-18T18:55, A, B, 1030, 390"
+    })
+    void railPeakStatusDistinguishesDepositFromThroughFare(
+            String localEntry, String origin, String destination, int deposit, int fare
+    ) {
+        Instant at = londonTime(localEntry);
+        FareFinderCore finder = fareFinder(FareDataFixtures.snapshot(withBStationCharges()));
+        OysterOutcome entry = oysterCore.process(query(card(5000), device(DeviceClass.ENTRY_BARRIER, origin),
+                at, finder));
+        assertEquals(Money.ofPence(5000 - deposit), entry.cardState().balance());
+        OysterOutcome result = oysterCore.process(query(entry.cardState(), device(DeviceClass.EXIT_BARRIER, destination),
+                at.plusSeconds(900), finder));
+        assertEquals(OysterTapAction.TOUCH_OUT, result.tapAction());
+        assertEquals(Money.ofPence(5000 - fare), result.cardState().balance());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "false, true, 300",
+            "true, false, 390",
+            "true, true, 390"
+    })
+    void zoneOneExceptionRequiresAnOriginOutsideZoneOne(boolean dualOrigin, boolean dualDestination, int fare) {
+        var data = JsonParser.parseString(withBStationCharges()).getAsJsonObject();
+        for (var station : data.getAsJsonArray("stations")) {
+            var id = station.getAsJsonObject().get("id").getAsString();
+            if ((dualOrigin && id.equals("B")) || (dualDestination && id.equals("A"))) {
+                station.getAsJsonObject().add("zones", JsonParser.parseString("[1,2]"));
+            }
+        }
+        FareFinderCore finder = fareFinder(FareDataFixtures.snapshot(data.toString()));
+        Instant at = londonTime("2026-06-17T17:00");
+        var entry = oysterCore.process(query(card(5000), device(DeviceClass.ENTRY_BARRIER, "B"), at, finder));
+        var exit = oysterCore.process(query(entry.cardState(), device(DeviceClass.EXIT_BARRIER, "A"),
+                at.plusSeconds(900), finder));
+        assertEquals(OysterTapAction.TOUCH_OUT, exit.tapAction());
+        assertEquals(Money.ofPence(5000 - fare), exit.cardState().balance());
+    }
+
+    @Test
+    void eveningIntoZoneOneAppliesTheSameStatusToFareAndCap() {
+        var data = JsonParser.parseString(withBStationCharges()).getAsJsonObject();
+        data.getAsJsonArray("capLevels").add(JsonParser.parseString("""
+                {"capIdentity":"off_peak","zones":[1,2,3],"discount":"adult","amountPence":590}
+                """));
+        FareFinderCore finder = fareFinder(FareDataFixtures.snapshot(data.toString()));
+        Instant at = londonTime("2026-06-17T17:00");
+        OysterCardState initial = card(2000, List.of(capLedger("off_peak", 580, Optional.of(new Zone(2)))));
+        OysterOutcome entry = oysterCore.process(query(initial, device(DeviceClass.ENTRY_BARRIER, "B"), at, finder));
+        OysterOutcome exit = oysterCore.process(query(entry.cardState(), device(DeviceClass.EXIT_BARRIER, "A"),
+                at.plusSeconds(900), finder));
+        assertEquals(Money.ofPence(300), exit.fareAssessments().get(0).uncappedTotalFare());
+        assertEquals(Money.ofPence(1990), exit.cardState().balance());
+        assertEquals(Money.ofPence(590), ledger(exit.cardState(), "off_peak").spentTotal());
+        assertEquals(Optional.of(new Zone(3)), ledger(exit.cardState(), "off_peak").runningMaximumZone());
+
+        OysterOutcome reverseEntry = oysterCore.process(query(initial, device(DeviceClass.ENTRY_BARRIER, "A"), at, finder));
+        OysterOutcome reverseExit = oysterCore.process(query(reverseEntry.cardState(), device(DeviceClass.EXIT_BARRIER, "B"),
+                at.plusSeconds(900), finder));
+        assertEquals(Money.ofPence(1610), reverseExit.cardState().balance());
+        assertEquals(ledger(initial, "off_peak"), ledger(reverseExit.cardState(), "off_peak"));
+    }
+
+    @Test
+    void holidayThresholdAndNoEntryExitFollowTheEffectiveSnapshot() {
+        var original = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        original.add("publicHolidays", new JsonArray());
+        var later = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        later.addProperty("snapshotId", "2026-12-25");
+        later.addProperty("validFrom", "2026-12-25");
+        var finder = new DefaultFareFinderCore(new JsonFareDataRepository(List.of(
+                FareDataFixtures.snapshot(original.toString()), FareDataFixtures.snapshot(later.toString()))));
+        Instant at = londonTime("2026-12-25T08:00");
+        var entry = device(DeviceClass.ENTRY_BARRIER, "A");
+        assertEquals(OutcomeCategory.INSUFFICIENT_BALANCE,
+                oysterCore.process(query(card(200), entry, at.minus(Duration.ofDays(1)), finder)).category());
+        assertEquals(OysterTapAction.TOUCH_IN, oysterCore.process(query(card(200), entry, at, finder)).tapAction());
+        var exit = oysterCore.process(query(card(1000), device(DeviceClass.EXIT_BARRIER, "A"), at, finder));
+        assertEquals(OysterTapAction.INCOMPLETE_EXIT_CHARGE, exit.tapAction());
+        assertEquals(Money.ofPence(405), exit.cardState().balance());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
             "2026-06-17T00:00, false",
             "2026-06-17T00:01, true",
             "2026-06-17T02:00, true",
