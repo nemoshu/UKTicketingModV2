@@ -4,6 +4,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
 
 import java.time.Duration;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 
@@ -61,6 +62,7 @@ public final class MaximumJourneyTimeCalculator {
 
         int extraChunks = commonExtraChunks(snapshot, origin, destination);
         Map<TimeCategory, Duration> result = new EnumMap<>(TimeCategory.class);
+        EnumSet<TimeCategory> incomplete = EnumSet.noneOf(TimeCategory.class);
         for (FareRouteCandidate route : routes) {
             boolean beyondZoneNine = route.zones().maxNumber() > 9;
             Map<TimeCategory, Duration> generatedDurations = Map.of();
@@ -71,6 +73,7 @@ public final class MaximumJourneyTimeCalculator {
                 Duration duration = route.mjtOverrideByTimeCategory().get(timeCategory);
                 if (duration == null) {
                     if (omitsDerivedBeyondZoneNineValues(policy, beyondZoneNine)) {
+                        incomplete.add(timeCategory);
                         continue;
                     }
                     if (generatedDurations.isEmpty()) {
@@ -81,6 +84,8 @@ public final class MaximumJourneyTimeCalculator {
                 result.merge(timeCategory, duration, MaximumJourneyTimeCalculator::longer);
             }
         }
+        // A maximum over only the covered routes can close a valid journey too early.
+        result.keySet().removeAll(incomplete);
         for (MaximumJourneyTimeOverride override : pairOverrides.values()) {
             result.put(override.timeCategory(), override.duration());
         }
