@@ -1,6 +1,7 @@
 package uk.co.nemoshu.uk_ticketing_mod.core.firmware;
 
 import uk.co.nemoshu.uk_ticketing_mod.core.common.CardNumber;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.DeviceClass;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.DeviceContext;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.FulInstructionId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.Money;
@@ -167,31 +168,31 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
             throw new IllegalArgumentException("validation interaction must not be null");
         }
         DeviceConfiguration device = interaction.deviceConfiguration();
-        if (device.deviceClass() == uk.co.nemoshu.uk_ticketing_mod.core.common.DeviceClass.POM) {
-            return result(device, OysterResultCodeMapper.OYSTER_UNSUPPORTED);
+        if (device.deviceClass() == DeviceClass.POM) {
+            return result(device, OysterResultKind.OYSTER_UNSUPPORTED);
         }
 
         List<PresentedTicketingMedium> media = interaction.presentedMedia();
         if (media.isEmpty()) {
-            return result(device, OysterResultCodeMapper.CARD_COMMUNICATION_FAILURE);
+            return result(device, OysterResultKind.CARD_COMMUNICATION_FAILURE);
         }
         if (media.size() > 1) {
-            return result(device, OysterResultCodeMapper.CARD_COMMUNICATION_FAILURE);
+            return result(device, OysterResultKind.CARD_COMMUNICATION_FAILURE);
         }
 
         PresentedTicketingMedium medium = media.get(0);
         if (medium.presentationFailure().isPresent()) {
-            return result(device, OysterResultCodeMapper.CARD_COMMUNICATION_FAILURE);
+            return result(device, OysterResultKind.CARD_COMMUNICATION_FAILURE);
         }
         if (medium.mediumClass() != TicketMediumClass.OYSTER) {
-            return result(device, OysterResultCodeMapper.OYSTER_UNSUPPORTED);
+            return result(device, OysterResultKind.OYSTER_UNSUPPORTED);
         }
         if (!device.acceptedMediumClasses().contains(TicketMediumClass.OYSTER)) {
             return firmwareTapOnly(
                     medium.cardNumber(),
                     device,
                     interaction,
-                    OysterResultCodeMapper.OYSTER_UNSUPPORTED,
+                    OysterResultKind.OYSTER_UNSUPPORTED,
                     OutcomeCategory.UNSUPPORTED
             );
         }
@@ -202,17 +203,17 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
         try {
             cardState = oysterCardRepository.find(cardNumber).orElse(null);
         } catch (RuntimeException exception) {
-            return result(device, OysterResultCodeMapper.CARD_COMMUNICATION_FAILURE);
+            return result(device, OysterResultKind.CARD_COMMUNICATION_FAILURE);
         }
         if (cardState == null) {
-            return result(device, OysterResultCodeMapper.CARD_COMMUNICATION_FAILURE);
+            return result(device, OysterResultKind.CARD_COMMUNICATION_FAILURE);
         }
 
         Optional<FirmwarePresentationRecord> lastSuccessful;
         try {
             lastSuccessful = firmwareStateRepository.lastSuccessfulPresentation(cardNumber);
         } catch (RuntimeException exception) {
-            return result(device, OysterResultCodeMapper.CARD_COMMUNICATION_FAILURE);
+            return result(device, OysterResultKind.CARD_COMMUNICATION_FAILURE);
         }
 
         Optional<RepeatedPresentationDecision> repeatedDecision = repeatedPresentationPolicy.evaluate(
@@ -224,7 +225,7 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
             try {
                 return processRepeatedDecision(cardNumber, device, interaction, cardState, repeatedDecision.get());
             } catch (RuntimeException exception) {
-                return result(device, OysterResultCodeMapper.OYSTER_UNSUPPORTED);
+                return result(device, OysterResultKind.OYSTER_UNSUPPORTED);
             }
         }
 
@@ -232,7 +233,7 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
         try {
             pendingInstructions = fulInstructionRepository.pendingFor(cardNumber, interaction.interactionTime());
         } catch (RuntimeException exception) {
-            return result(device, OysterResultCodeMapper.CARD_COMMUNICATION_FAILURE);
+            return result(device, OysterResultKind.CARD_COMMUNICATION_FAILURE);
         }
 
         try {
@@ -260,18 +261,19 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
             OysterCardState cardState,
             RepeatedPresentationDecision decision
     ) {
+        int resultCode = resultCodeMapper.code(decision.kind());
         Optional<String> display = !OysterFrontEndDisplay.applies(device)
-                ? decision.displayText()
-                : Optional.of(decision.resultCode() == OysterResultCodeMapper.SUCCESS
+                ? Optional.of(decision.kind().busText)
+                : Optional.of(decision.kind() == OysterResultKind.SUCCESS
                         ? frontEndDisplay.fastPath(device, cardState, interaction.interactionTime(), fareFinder,
                                 gatelineProcessingSettings())
-                        : frontEndDisplay.rejected(device, decision.resultCode(), false));
+                        : frontEndDisplay.rejected(decision.kind(), resultCode));
         Optional<FirmwareTapRecord> tapRecord = decision.tapRecordProduced()
                 ? Optional.of(tapRecord(
                         Optional.of(cardNumber),
                         device,
                         interaction,
-                        decision.resultCode(),
+                        resultCode,
                         OutcomeCategory.REPEATED_PRESENTATION,
                         Optional.empty(),
                         List.of(),
@@ -288,9 +290,9 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
                 tapRecord
         );
         if (!commit(request)) {
-            return result(device, OysterResultCodeMapper.CARD_COMMUNICATION_FAILURE);
+            return result(device, OysterResultKind.CARD_COMMUNICATION_FAILURE);
         }
-        return new ValidationResult(decision.resultCode(), display);
+        return new ValidationResult(resultCode, display);
     }
 
     private ValidationResult processDelegatedOutcome(
@@ -301,14 +303,14 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
             OysterOutcome outcome,
             GatelineProcessingSettings settings
     ) {
-        int resultCode = resultCodeMapper.map(outcome);
+        OysterResultKind kind = resultCodeMapper.classify(outcome);
+        int resultCode = resultCodeMapper.code(kind);
         Optional<String> display = OysterFrontEndDisplay.applies(device)
-                ? Optional.of(resultCode == OysterResultCodeMapper.SUCCESS
+                ? Optional.of(kind == OysterResultKind.SUCCESS
                         ? frontEndDisplay.accepted(device, priorCardState, outcome, interaction.interactionTime(),
                                 fareFinder, settings)
-                        : frontEndDisplay.rejected(device, resultCode,
-                                outcome.category() == OutcomeCategory.INSUFFICIENT_BALANCE))
-                : outcome.emergencyFare() ? Optional.of("EMERGENCY FARE") : resultCodeMapper.displayText(resultCode);
+                        : frontEndDisplay.rejected(kind, resultCode))
+                : outcome.emergencyFare() ? Optional.of("EMERGENCY FARE") : Optional.of(kind.busText);
         Set<FulInstructionId> newlyApplied = difference(
                 outcome.cardState().appliedFulInstructionIds(),
                 priorCardState.appliedFulInstructionIds()
@@ -316,7 +318,7 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
         Optional<OysterCardState> cardWrite = outcome.cardState().equals(priorCardState)
                 ? Optional.empty()
                 : Optional.of(outcome.cardState());
-        Optional<FirmwarePresentationRecord> presentationWrite = resultCode == OysterResultCodeMapper.SUCCESS
+        Optional<FirmwarePresentationRecord> presentationWrite = kind == OysterResultKind.SUCCESS
                 ? Optional.of(presentationRecord(
                         cardNumber,
                         device,
@@ -356,7 +358,7 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
                 outcome.fulInstructionFailures()
         );
         if (!commit(request)) {
-            return result(device, OysterResultCodeMapper.CARD_COMMUNICATION_FAILURE);
+            return result(device, OysterResultKind.CARD_COMMUNICATION_FAILURE);
         }
         return new ValidationResult(resultCode, display,
                 outcome.emergencyFare() ? ValidationCue.EMERGENCY_FARE : ValidationCue.STANDARD);
@@ -369,9 +371,8 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
             OysterCardState cardState,
             OysterFailureReason failureReason
     ) {
-        int resultCode = failureReason == OysterFailureReason.INVALID_DEVICE_CONTEXT
-                ? OysterResultCodeMapper.OYSTER_UNSUPPORTED
-                : OysterResultCodeMapper.OYSTER_UNSUPPORTED;
+        OysterResultKind kind = OysterResultCodeMapper.unsupportedKind(failureReason);
+        int resultCode = resultCodeMapper.code(kind);
         FirmwareTransactionRequest request = new FirmwareTransactionRequest(
                 Optional.of(cardNumber),
                 Optional.empty(),
@@ -391,18 +392,19 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
                 ))
         );
         if (!commit(request)) {
-            return result(device, OysterResultCodeMapper.CARD_COMMUNICATION_FAILURE);
+            return result(device, OysterResultKind.CARD_COMMUNICATION_FAILURE);
         }
-        return result(device, resultCode);
+        return result(device, kind);
     }
 
     private ValidationResult firmwareTapOnly(
             Optional<CardNumber> cardNumber,
             DeviceConfiguration device,
             ValidationInteraction interaction,
-            int resultCode,
+            OysterResultKind kind,
             OutcomeCategory category
     ) {
+        int resultCode = resultCodeMapper.code(kind);
         FirmwareTransactionRequest request = new FirmwareTransactionRequest(
                 cardNumber,
                 Optional.empty(),
@@ -422,9 +424,9 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
                 ))
         );
         if (!commit(request)) {
-            return result(device, OysterResultCodeMapper.CARD_COMMUNICATION_FAILURE);
+            return result(device, OysterResultKind.CARD_COMMUNICATION_FAILURE);
         }
-        return result(device, resultCode);
+        return result(device, kind);
     }
 
     private GatelineProcessingSettings gatelineProcessingSettings() {
@@ -453,16 +455,16 @@ public final class DefaultTicketValidationFirmware implements TicketValidationFi
         }
     }
 
-    private ValidationResult result(int resultCode) {
-        return new ValidationResult(resultCode, resultCodeMapper.displayText(resultCode));
+    @Override
+    public ValidationResult configurationFailure(DeviceClass deviceClass) {
+        return ValidationFrontEndPresentation.configurationFailure(
+                deviceClass, resultCodeMapper.code(OysterResultKind.OYSTER_UNSUPPORTED));
     }
 
-    private ValidationResult result(DeviceConfiguration device, int resultCode) {
-        if (OysterFrontEndDisplay.applies(device)) {
-            return new ValidationResult(resultCode, Optional.of(frontEndDisplay.rejected(device, resultCode,
-                    resultCode == OysterResultCodeMapper.LOW_STORED_VALUE)));
-        }
-        return result(resultCode);
+    private ValidationResult result(DeviceConfiguration device, OysterResultKind kind) {
+        int code = resultCodeMapper.code(kind);
+        String text = OysterFrontEndDisplay.applies(device) ? frontEndDisplay.rejected(kind, code) : kind.busText;
+        return new ValidationResult(code, Optional.of(text));
     }
 
     private FirmwarePresentationRecord presentationRecord(

@@ -1,7 +1,6 @@
 package uk.co.nemoshu.uk_ticketing_mod.minecraft.service;
 
 import uk.co.nemoshu.uk_ticketing_mod.core.common.CardNumber;
-import uk.co.nemoshu.uk_ticketing_mod.core.firmware.OysterResultCodeMapper;
 import uk.co.nemoshu.uk_ticketing_mod.core.firmware.PresentationFailure;
 import uk.co.nemoshu.uk_ticketing_mod.core.firmware.PresentedTicketingMedium;
 import uk.co.nemoshu.uk_ticketing_mod.core.firmware.TicketMediumClass;
@@ -49,9 +48,7 @@ public final class MinecraftValidationDeviceService {
         Instant interactionTime = Instant.now();
         ValidationResult result;
         if (!applyBoundConfiguration(device) || !device.configuredForValidation()) {
-            result = new ValidationResult(OysterResultCodeMapper.OYSTER_UNSUPPORTED,
-                    Optional.of(device.deviceClass() == uk.co.nemoshu.uk_ticketing_mod.core.common.DeviceClass.BUS_READER
-                            ? "DEVICE CFG" : "Seek assistance 75"));
+            result = firmware.configurationFailure(device.deviceClass());
         } else {
             result = firmware.processInteraction(new ValidationInteraction(
                     presentedMedia(stack),

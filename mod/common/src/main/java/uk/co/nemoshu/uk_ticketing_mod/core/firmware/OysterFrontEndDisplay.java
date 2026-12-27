@@ -31,13 +31,12 @@ final class OysterFrontEndDisplay {
         return device.deviceClass() != DeviceClass.BUS_READER && device.deviceClass() != DeviceClass.POM;
     }
 
-    String rejected(DeviceConfiguration device, int resultCode, boolean insufficientBalance) {
+    String rejected(OysterResultKind kind, int resultCode) {
         String heading = "Seek assistance " + resultCode;
-        if (insufficientBalance) {
+        if (kind == OysterResultKind.LOW_STORED_VALUE) {
             return heading + "\nPlease Top Up";
         }
-        if (resultCode == OysterResultCodeMapper.DOUBLE_EXIT
-                || resultCode == OysterResultCodeMapper.DOUBLE_ENTRY) {
+        if (kind == OysterResultKind.DOUBLE_EXIT || kind == OysterResultKind.DOUBLE_ENTRY) {
             return heading + "\nCard Already Used";
         }
         return heading;

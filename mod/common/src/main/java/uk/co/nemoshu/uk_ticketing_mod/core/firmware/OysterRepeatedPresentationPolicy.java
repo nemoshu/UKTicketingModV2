@@ -45,7 +45,7 @@ public final class OysterRepeatedPresentationPolicy {
         if (last.deviceClass() == currentDevice.deviceClass()
                 && currentDevice.deviceId().equals(last.deviceId())
                 && within(last.interactionTime(), interactionTime, SAME_VALIDATOR_LIMIT)) {
-            return Optional.of(RepeatedPresentationDecision.rejected(OysterResultCodeMapper.DOUBLE_ENTRY, true));
+            return Optional.of(RepeatedPresentationDecision.rejected(OysterResultKind.DOUBLE_ENTRY, true));
         }
         if (sameStation(currentDevice, last)
                 && within(last.interactionTime(), interactionTime, VALIDATOR_ENTER_LIMIT)
@@ -64,7 +64,7 @@ public final class OysterRepeatedPresentationPolicy {
                 && sameStation(currentDevice, last)
                 && last.oysterTapAction().filter(action -> action == OysterTapAction.TOUCH_IN).isPresent()
                 && within(last.interactionTime(), interactionTime, BARRIER_REPEAT_LIMIT)) {
-            return Optional.of(RepeatedPresentationDecision.rejected(OysterResultCodeMapper.DOUBLE_ENTRY, true));
+            return Optional.of(RepeatedPresentationDecision.rejected(OysterResultKind.DOUBLE_ENTRY, true));
         }
         return Optional.empty();
     }
@@ -78,7 +78,7 @@ public final class OysterRepeatedPresentationPolicy {
                 && sameStation(currentDevice, last)
                 && last.oysterTapAction().filter(OysterRepeatedPresentationPolicy::exitTouchOutAction).isPresent()
                 && within(last.interactionTime(), interactionTime, BARRIER_REPEAT_LIMIT)) {
-            return Optional.of(RepeatedPresentationDecision.rejected(OysterResultCodeMapper.DOUBLE_EXIT, true));
+            return Optional.of(RepeatedPresentationDecision.rejected(OysterResultKind.DOUBLE_EXIT, true));
         }
         return Optional.empty();
     }
@@ -91,7 +91,7 @@ public final class OysterRepeatedPresentationPolicy {
         if (last.deviceClass() == DeviceClass.TRAM_READER
                 && sameStation(currentDevice, last)
                 && within(last.interactionTime(), interactionTime, TRAM_REPEAT_LIMIT)) {
-            return Optional.of(RepeatedPresentationDecision.rejected(OysterResultCodeMapper.DOUBLE_ENTRY, false));
+            return Optional.of(RepeatedPresentationDecision.rejected(OysterResultKind.DOUBLE_ENTRY, false));
         }
         return Optional.empty();
     }
@@ -102,7 +102,7 @@ public final class OysterRepeatedPresentationPolicy {
                 && last.busJourneyContext().isPresent()
                 && currentDevice.busJourneyContext().get().busId().equals(last.busJourneyContext().get().busId())
                 && currentDevice.busJourneyContext().get().farewiseJourneyId().equals(last.busJourneyContext().get().farewiseJourneyId())) {
-            return Optional.of(RepeatedPresentationDecision.rejected(OysterResultCodeMapper.DOUBLE_ENTRY, false));
+            return Optional.of(RepeatedPresentationDecision.rejected(OysterResultKind.DOUBLE_ENTRY, false));
         }
         return Optional.empty();
     }
@@ -140,32 +140,15 @@ public final class OysterRepeatedPresentationPolicy {
     }
 }
 
-record RepeatedPresentationDecision(
-        int resultCode,
-        Optional<String> displayText,
-        boolean tapRecordProduced
-) {
-    RepeatedPresentationDecision {
-        if (resultCode < 0) {
-            throw new IllegalArgumentException("repeated-presentation decision fields are invalid");
+record RepeatedPresentationDecision(OysterResultKind kind, boolean tapRecordProduced) {
+    static RepeatedPresentationDecision rejected(OysterResultKind kind, boolean tapRecordProduced) {
+        if (kind != OysterResultKind.DOUBLE_ENTRY && kind != OysterResultKind.DOUBLE_EXIT) {
+            throw new IllegalArgumentException("a repeat rejection must identify the repeated operation");
         }
-        displayText = displayText == null ? Optional.empty() : displayText;
-    }
-
-    static RepeatedPresentationDecision rejected(int resultCode, boolean tapRecordProduced) {
-        String text = resultCode == OysterResultCodeMapper.DOUBLE_EXIT ? "DOUBLE EXIT" : "DOUBLE ENTRY";
-        return new RepeatedPresentationDecision(
-                resultCode,
-                Optional.of(text),
-                tapRecordProduced
-        );
+        return new RepeatedPresentationDecision(kind, tapRecordProduced);
     }
 
     static RepeatedPresentationDecision validatorEnterFastPath() {
-        return new RepeatedPresentationDecision(
-                OysterResultCodeMapper.SUCCESS,
-                Optional.of("Enter"),
-                false
-        );
+        return new RepeatedPresentationDecision(OysterResultKind.SUCCESS, false);
     }
 }

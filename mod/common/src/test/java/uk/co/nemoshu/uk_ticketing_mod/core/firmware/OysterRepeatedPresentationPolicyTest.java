@@ -46,7 +46,7 @@ final class OysterRepeatedPresentationPolicyTest {
         DeviceConfiguration device = device(DeviceClass.PINK_READER, "pink-A");
         RepeatedPresentationDecision decision = policy.evaluate(device, TEN_AM,
                 Optional.of(presentation(device, OysterTapAction.TOUCH_IN, TEN_AM.minusSeconds(10)))).orElseThrow();
-        assertEquals(OysterResultCodeMapper.DOUBLE_ENTRY, decision.resultCode());
+        assertEquals(OysterResultKind.DOUBLE_ENTRY, decision.kind());
     }
 
     @Test
@@ -55,7 +55,7 @@ final class OysterRepeatedPresentationPolicyTest {
         DeviceConfiguration current = device(DeviceClass.ENTRY_BARRIER, "current");
         RepeatedPresentationDecision decision = policy.evaluate(current, TEN_AM,
                 Optional.of(presentation(previous, OysterTapAction.TOUCH_IN, TEN_AM.minusSeconds(60)))).orElseThrow();
-        assertEquals(OysterResultCodeMapper.DOUBLE_ENTRY, decision.resultCode());
+        assertEquals(OysterResultKind.DOUBLE_ENTRY, decision.kind());
 
         assertTrue(policy.evaluate(previous, TEN_AM,
                 Optional.of(presentation(current, OysterTapAction.TOUCH_IN, TEN_AM.minusSeconds(60)))).isEmpty());
