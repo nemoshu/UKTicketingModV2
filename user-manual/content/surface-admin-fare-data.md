@@ -261,7 +261,7 @@ Before publishing, return to the draft page and check that **Validation** says
 **Draft validates** and that the route-catalogue preview is plausible.
 
 1. Under **Publish draft**, enter a unique **Target snapshot id**.
-2. Enter **Valid from** in `YYYY-MM-DD` form.
+2. Enter the date in the **Valid from** field.
 3. Select **Publish snapshot**.
 
 Publishing substitutes those two values into the draft, runs strict
