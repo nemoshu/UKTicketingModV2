@@ -57,11 +57,11 @@ public final class PomJourneyHistoryProjector {
                 .limit(MAX_ROWS)
                 .toList();
         List<PomHistoryRow> result = new ArrayList<>();
-        String previousMinute = "";
+        String displayedMinute = "";
         Optional<Instant> previousJourney = Optional.empty();
         for (VisibleRow row : newestFirst) {
             String minute = minuteKey(row.occurredAt());
-            boolean suppressDate = minute.equals(previousMinute)
+            boolean suppressDate = minute.equals(displayedMinute)
                     || row.journeyStart().isPresent() && row.journeyStart().equals(previousJourney);
             result.add(new PomHistoryRow(
                     suppressDate ? "" : date(row.occurredAt()),
@@ -72,7 +72,9 @@ public final class PomJourneyHistoryProjector {
                     row.capReducedCharge(),
                     row.incomplete()
             ));
-            previousMinute = minute;
+            if (!suppressDate) {
+                displayedMinute = minute;
+            }
             previousJourney = row.journeyStart();
         }
         return List.copyOf(result);
