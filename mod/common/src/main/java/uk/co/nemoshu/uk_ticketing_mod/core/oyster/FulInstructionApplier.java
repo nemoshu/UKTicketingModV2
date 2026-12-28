@@ -102,8 +102,8 @@ public final class FulInstructionApplier {
     private static Money positiveAmount(FulInstruction instruction) {
         Money amount = instruction.amount()
                 .orElseThrow(() -> new IllegalArgumentException(instruction.type() + " instruction must carry an amount"));
-        if (amount.isNegative()) {
-            throw new IllegalArgumentException(instruction.type() + " instruction amount must not be negative");
+        if (amount.compareTo(Money.ZERO) <= 0) {
+            throw new IllegalArgumentException(instruction.type() + " instruction amount must be positive");
         }
         return amount;
     }
