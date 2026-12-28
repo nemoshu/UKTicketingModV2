@@ -80,7 +80,7 @@ function renderSearchResults(query) {
     const link = document.createElement("a");
     link.href = `#${result.id}`;
     const heading = document.createElement("strong");
-    heading.textContent = result.title;
+    appendHighlightedText(heading, result.title, query);
     const snippet = document.createElement("span");
     appendHighlightedText(snippet, matchingSnippet(result.text, query), query);
     link.append(heading, snippet);

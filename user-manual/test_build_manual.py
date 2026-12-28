@@ -97,7 +97,8 @@ class ManualLookupNavigationTest(unittest.TestCase):
 
         script = (build_manual.HERE / "site" / "manual.js").read_text(encoding="utf-8")
         self.assertIn('event.key === "Enter"', script)
-        self.assertIn("appendHighlightedText", script)
+        self.assertIn("appendHighlightedText(heading, result.title, query)", script)
+        self.assertIn("appendHighlightedText(snippet, matchingSnippet(result.text, query), query)", script)
         self.assertIn("document.getElementById(result.headingId).focus()", script)
 
 
