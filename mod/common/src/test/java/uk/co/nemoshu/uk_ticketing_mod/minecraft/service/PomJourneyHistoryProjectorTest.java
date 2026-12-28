@@ -81,8 +81,8 @@ final class PomJourneyHistoryProjectorTest {
         ), List.of());
 
         assertEquals(3, rows.size());
-        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:02", "Pay as you go", "+£5.00", "£13.25"), rows.get(0));
-        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:01", "Pay as you go", "+£2.50", "£10.75"), rows.get(1));
+        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:02", "Pay As You Go", "+£5.00", "£13.25"), rows.get(0));
+        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:01", "Pay As You Go", "+£2.50", "£10.75"), rows.get(1));
         assertEquals(new PomHistoryRow("Wed 17 Jun", "10:00", "Bus route 19", "£1.75", "£8.25"), rows.get(2));
     }
 
@@ -103,8 +103,8 @@ final class PomJourneyHistoryProjectorTest {
                 )
         ), List.of());
 
-        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:00", "Pay as you go", "+£5.00", "£15.00"), rows.get(0));
-        assertEquals(new PomHistoryRow("", "", "Pay as you go", "+£2.50", "£12.50"), rows.get(1));
+        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:00", "Pay As You Go", "+£5.00", "£15.00"), rows.get(0));
+        assertEquals(new PomHistoryRow("", "", "Pay As You Go", "+£2.50", "£12.50"), rows.get(1));
     }
 
     @Test
@@ -418,7 +418,7 @@ final class PomJourneyHistoryProjectorTest {
         var topUp = PomHistoryEvent.topUp(CARD_NUMBER, TEN_AM.plusSeconds(900), Money.ofPence(500),
                 Optional.of(Money.ofPence(1200)), new StationId("origin"));
         var rows = projector.project(List.of(topUp), List.of(in, first, last));
-        assertEquals(List.of("origin to destination", "origin to interchange", "Pay as you go"),
+        assertEquals(List.of("origin to destination", "origin to interchange", "Pay As You Go"),
                 rows.stream().map(PomHistoryRow::action).toList());
         assertEquals("", rows.get(1).date());
         assertEquals("", rows.get(1).time());
@@ -446,7 +446,7 @@ final class PomJourneyHistoryProjectorTest {
                 assertEquals("10:20", rows.get(0).time());
                 assertEquals("", rows.get(1).date());
                 assertEquals("", rows.get(1).time());
-                assertEquals(new PomHistoryRow("Wed 17 Jun", "10:10", "Pay as you go", "+£5.00", "£12.00"), rows.get(2));
+                assertEquals(new PomHistoryRow("Wed 17 Jun", "10:10", "Pay As You Go", "+£5.00", "£12.00"), rows.get(2));
             }
         }
     }
@@ -462,7 +462,7 @@ final class PomJourneyHistoryProjectorTest {
                 Optional.of(Money.ofPence(1200)), new StationId("destination"));
         var rows = projector.project(List.of(topUp), List.of(in, out));
         assertEquals("10:10", rows.get(0).time());
-        assertEquals(new PomHistoryRow("", "", "Pay as you go", "+£5.00", "£12.00"), rows.get(1));
+        assertEquals(new PomHistoryRow("", "", "Pay As You Go", "+£5.00", "£12.00"), rows.get(1));
     }
 
     @Test

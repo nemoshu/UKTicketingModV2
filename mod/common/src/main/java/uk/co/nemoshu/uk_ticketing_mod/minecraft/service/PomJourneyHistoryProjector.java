@@ -90,7 +90,7 @@ public final class PomJourneyHistoryProjector {
         return switch (event.eventType()) {
             case POM_TOP_UP, POM_REFUND -> Optional.of(new VisibleRow(
                     event.occurredAt(),
-                    "Pay as you go",
+                    "Pay As You Go",
                     event.charge().map(PomMoneyFormatter::tableCharge).orElse(""),
                     PomMoneyFormatter.balance(event.resultingBalance())
             ));
