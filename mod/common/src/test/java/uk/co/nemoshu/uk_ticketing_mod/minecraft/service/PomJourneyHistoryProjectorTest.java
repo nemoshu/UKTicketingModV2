@@ -427,6 +427,44 @@ final class PomJourneyHistoryProjectorTest {
         assertEquals("10:15", rows.get(2).time());
     }
 
+    @Test
+    void separateCreditKeepsItsTimeWhenOnlyAnUndatedJourneyPartSharesItsMinute() {
+        var in = tapRecord(new DeviceId("in"), DeviceClass.ENTRY_BARRIER, TEN_AM,
+                OysterTapAction.TOUCH_IN, Optional.of(new StationId("origin")),
+                List.of(new BalanceMovement(Money.ofPence(-300), "ENTRY")), Money.ofPence(700));
+        var first = tapRecord(new DeviceId("first"), DeviceClass.EXIT_BARRIER, TEN_AM.plusSeconds(600),
+                OysterTapAction.CONTINUATION_EXIT, Optional.of(new StationId("interchange")), List.of(), Money.ofPence(700));
+        var last = tapRecord(new DeviceId("last"), DeviceClass.EXIT_BARRIER, TEN_AM.plusSeconds(1200),
+                OysterTapAction.CONTINUATION_EXIT, Optional.of(new StationId("destination")), List.of(), Money.ofPence(1200));
+        for (int second : List.of(0, 1, 30, 59)) {
+            Instant time = TEN_AM.plusSeconds(600 + second);
+            var balance = Optional.of(Money.ofPence(1200));
+            var topUp = PomHistoryEvent.topUp(CARD_NUMBER, time, Money.ofPence(500), balance, new StationId("interchange"));
+            var refund = PomHistoryEvent.refund(CARD_NUMBER, time, Money.ofPence(500), balance);
+            for (var credit : List.of(topUp, refund)) {
+                var rows = projector.project(List.of(credit), List.of(in, first, last));
+                assertEquals("10:20", rows.get(0).time());
+                assertEquals("", rows.get(1).date());
+                assertEquals("", rows.get(1).time());
+                assertEquals(new PomHistoryRow("Wed 17 Jun", "10:10", "Pay as you go", "+£5.00", "£12.00"), rows.get(2));
+            }
+        }
+    }
+
+    @Test
+    void creditInTheSameMinuteAsTheDatedJourneyAboveStillOmitsItsTime() {
+        var in = tapRecord(new DeviceId("in"), DeviceClass.ENTRY_BARRIER, TEN_AM,
+                OysterTapAction.TOUCH_IN, Optional.of(new StationId("origin")),
+                List.of(new BalanceMovement(Money.ofPence(-300), "ENTRY")), Money.ofPence(700));
+        var out = tapRecord(new DeviceId("out"), DeviceClass.EXIT_BARRIER, TEN_AM.plusSeconds(640),
+                OysterTapAction.TOUCH_OUT, Optional.of(new StationId("destination")), List.of(), Money.ofPence(1200));
+        var topUp = PomHistoryEvent.topUp(CARD_NUMBER, TEN_AM.plusSeconds(620), Money.ofPence(500),
+                Optional.of(Money.ofPence(1200)), new StationId("destination"));
+        var rows = projector.project(List.of(topUp), List.of(in, out));
+        assertEquals("10:10", rows.get(0).time());
+        assertEquals(new PomHistoryRow("", "", "Pay as you go", "+£5.00", "£12.00"), rows.get(1));
+    }
+
     private static FirmwareTapRecord tapRecord(
             DeviceId deviceId,
             DeviceClass deviceClass,
