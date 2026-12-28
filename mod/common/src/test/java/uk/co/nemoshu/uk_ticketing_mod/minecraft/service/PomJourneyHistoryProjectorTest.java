@@ -525,6 +525,7 @@ final class PomJourneyHistoryProjectorTest {
                 List.of(new BalanceMovement(Money.ofPence(500), "FUL_TOP_UP")),
                 Optional.of(Money.ofPence(50)), Optional.empty(), FirmwareTapRecordSource.DELEGATED);
         var rows = projector.project(List.of(), List.of(refused));
+        assertEquals("Refused, A", rows.get(0).action());
         assertEquals(2, rows.size());
         assertEquals("£0.00", rows.get(0).chargeDisplay());
         assertEquals("£0.50", rows.get(0).balanceDisplay());
@@ -569,6 +570,27 @@ final class PomJourneyHistoryProjectorTest {
                 List.of(new BalanceMovement(Money.ofPence(700), "FUL_REFUND")), Money.ofPence(800));
         assertEquals(List.of(new PomHistoryRow("Wed 17 Jun", "10:00", "Pay As You Go, P", "+£7.00", "£8.00")),
                 projector.project(List.of(), List.of(trace)));
+    }
+
+    @Test
+    void identifiesRefusedRepeatEvenWithoutATapAction() {
+        var repeat = new FirmwareTapRecord(Optional.of(CARD_NUMBER), new DeviceId("internal"),
+                DeviceClass.ENTRY_BARRIER, TEN_AM, 21, OutcomeCategory.REPEATED_PRESENTATION, Optional.empty(),
+                Optional.of(new StationId("A")), Optional.empty(), List.of(), Optional.of(Money.ofPence(4305)),
+                Optional.empty(), FirmwareTapRecordSource.FIRMWARE_REPEAT_RULE);
+
+        assertEquals(List.of(new PomHistoryRow("Wed 17 Jun", "10:00", "Refused, A", "£0.00", "£43.05")),
+                projector.project(List.of(), List.of(repeat)));
+    }
+
+    @Test
+    void missingTapActionAloneDoesNotIdentifyARefusal() {
+        var accepted = new FirmwareTapRecord(Optional.of(CARD_NUMBER), new DeviceId("internal"),
+                DeviceClass.ENTRY_BARRIER, TEN_AM, 0, OutcomeCategory.ACCEPTED, Optional.empty(),
+                Optional.of(new StationId("A")), Optional.empty(), List.of(), Optional.of(Money.ofPence(4305)),
+                Optional.empty(), FirmwareTapRecordSource.DELEGATED);
+
+        assertEquals("A", projector.project(List.of(), List.of(accepted)).get(0).action());
     }
 
     private static FirmwareTapRecord tapRecord(

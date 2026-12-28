@@ -171,7 +171,7 @@ public final class PomJourneyHistoryProjector {
             }
             rows.add(new VisibleRow(
                     record.interactionTime(),
-                    location(record),
+                    record.resultCode() == 0 ? location(record) : "Refused, " + tapLocation(record),
                     PomMoneyFormatter.tableCharge(balanceChange(record)),
                     PomMoneyFormatter.balance(record.resultingBalance())
             ));
