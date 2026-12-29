@@ -118,13 +118,11 @@ public final class PomJourneyHistoryProjector {
         JourneySegment journey = null;
 
         // A refused tram presentation can still produce a successful rail component.
-        // Keep the original interaction once, separately from any settlement it triggered.
+        // Keep credits and reversals from the original tap without displaying the refusal.
         Map<UUID, FirmwareTapRecord> reversals = new HashMap<>();
         for (FirmwareTapRecord tap : tapRecords) {
             addCollectedCredits(rows, tap);
             if (tap.resultCode() != 0) {
-                rows.add(new VisibleRow(tap.interactionTime(), "Refused, " + tapLocation(tap),
-                        PomMoneyFormatter.tableCharge(Money.ZERO), PomMoneyFormatter.balance(tap.resultingBalance())));
                 tap.reversalDetails().forEach(detail -> detail.reversedTransactionId()
                         .ifPresent(id -> reversals.put(id, tap)));
             }

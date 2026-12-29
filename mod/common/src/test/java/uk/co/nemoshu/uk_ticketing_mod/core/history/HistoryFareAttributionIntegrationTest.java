@@ -186,7 +186,7 @@ class HistoryFareAttributionIntegrationTest {
     void refusedReentryReturnsTheDepositToTheEarlierSameStationJourney() {
         Harness run = afterSameStationExit();
         assertEquals(36, run.present(device(DeviceClass.ENTRY_BARRIER, "next", "B"), TEN_AM.plusSeconds(1200)));
-        assertRefusalAfterSettlement(run, "SAME_STATION_REFUND", "Refused, B", "A to A", "£0.00", "£2.00");
+        assertOnlySettledJourney(run, "SAME_STATION_REFUND", "A to A", "£0.00", "£2.00");
     }
 
     @Test
@@ -197,10 +197,10 @@ class HistoryFareAttributionIntegrationTest {
         assertEquals(36, run.present(device(DeviceClass.ENTRY_BARRIER, "next", "B"), TEN_AM.plusSeconds(1200)));
 
         var rows = pom.project(List.of(), persisted(run));
-        assertEquals(List.of("Refused, B", "Pay As You Go, B", "A to A"),
+        assertEquals(List.of("Pay As You Go, B", "A to A"),
                 rows.stream().map(PomHistoryRow::action).toList());
-        assertEquals(List.of("£0.00", "+£0.20", "£0.00"), rows.stream().map(PomHistoryRow::chargeDisplay).toList());
-        assertEquals(List.of("£2.20", "-£4.75", "£2.20"), rows.stream().map(PomHistoryRow::balanceDisplay).toList());
+        assertEquals(List.of("+£0.20", "£0.00"), rows.stream().map(PomHistoryRow::chargeDisplay).toList());
+        assertEquals(List.of("-£4.75", "£2.20"), rows.stream().map(PomHistoryRow::balanceDisplay).toList());
     }
 
     private static Harness afterSameStationExit() {
@@ -219,7 +219,7 @@ class HistoryFareAttributionIntegrationTest {
         Harness run = new Harness(FirmwareFixtures.card(CARD_1, 199, List.of()), linkedAtOrigin());
         run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM);
         assertEquals(36, run.present(device(DeviceClass.PINK_READER, "pink", "A"), TEN_AM.plusSeconds(60)));
-        assertRefusalAfterSettlement(run, "TRAM_TOUCH_REVERSAL", "Refused, A", "No. TRAM Tram", "£0.00", "£1.99");
+        assertOnlySettledJourney(run, "TRAM_TOUCH_REVERSAL", "No. TRAM Tram", "£0.00", "£1.99");
     }
 
     @Test
@@ -227,7 +227,7 @@ class HistoryFareAttributionIntegrationTest {
         Harness run = withoutTramFare(linkedAtOrigin());
         run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
         assertNotEquals(0, run.present(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM.plusSeconds(60)));
-        assertRefusalAfterSettlement(run, "RAIL_ENTRY_REVERSAL", "Refused, P", "A to [No touch-out]", "£0.00", "£50.00");
+        assertOnlySettledJourney(run, "RAIL_ENTRY_REVERSAL", "A to [No touch-out]", "£0.00", "£50.00");
     }
 
     @Test
@@ -236,7 +236,7 @@ class HistoryFareAttributionIntegrationTest {
         run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
         run.tap(device(DeviceClass.PINK_READER, "pink", "Q"), TEN_AM.plusSeconds(300));
         assertNotEquals(0, run.present(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM.plusSeconds(600)));
-        assertRefusalAfterSettlement(run, "RAIL_FARE_ADJUSTMENT", "Refused, P", "A to P", "£2.20", "£47.80");
+        assertOnlySettledJourney(run, "RAIL_FARE_ADJUSTMENT", "A to P", "£2.20", "£47.80");
     }
 
     private static Harness withoutTramFare(GatelineProcessingSettings settings) {
@@ -250,15 +250,15 @@ class HistoryFareAttributionIntegrationTest {
                 new StationId("A"), new StationId("P"), true))), Duration.ZERO);
     }
 
-    private void assertRefusalAfterSettlement(Harness run, String movement, String refusal, String previous,
+    private void assertOnlySettledJourney(Harness run, String movement, String previous,
                                                String fare, String balance) {
         var records = persisted(run);
         var rejected = records.stream().filter(record -> record.resultCode() != 0).findFirst().orElseThrow();
         assertEquals(List.of(movement), rejected.balanceMovements().stream().map(BalanceMovement::reason).toList());
         var rows = pom.project(List.of(), records);
-        assertEquals(List.of(refusal, previous), rows.stream().map(PomHistoryRow::action).toList());
-        assertEquals(List.of("£0.00", fare), rows.stream().map(PomHistoryRow::chargeDisplay).toList());
-        assertEquals(List.of(balance, balance), rows.stream().map(PomHistoryRow::balanceDisplay).toList());
+        assertEquals(List.of(previous), rows.stream().map(PomHistoryRow::action).toList());
+        assertEquals(List.of(fare), rows.stream().map(PomHistoryRow::chargeDisplay).toList());
+        assertEquals(List.of(balance), rows.stream().map(PomHistoryRow::balanceDisplay).toList());
     }
 
     private List<FirmwareTapRecord> persisted(Harness run) {
