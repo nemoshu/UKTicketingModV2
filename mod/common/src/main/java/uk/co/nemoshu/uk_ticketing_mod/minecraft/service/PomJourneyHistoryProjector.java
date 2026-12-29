@@ -18,10 +18,13 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 public final class PomJourneyHistoryProjector {
     public static final int MAX_ROWS = 8;
@@ -114,11 +117,25 @@ public final class PomJourneyHistoryProjector {
         List<VisibleRow> rows = new ArrayList<>();
         JourneySegment journey = null;
 
-        // Read credits once from the original tap, even when it produced two fare components.
+        // A refused tram presentation can still produce a successful rail component.
+        // Keep the original interaction once, separately from any settlement it triggered.
+        Map<UUID, FirmwareTapRecord> reversals = new HashMap<>();
         for (FirmwareTapRecord tap : tapRecords) {
             addCollectedCredits(rows, tap);
+            if (tap.resultCode() != 0) {
+                rows.add(new VisibleRow(tap.interactionTime(), "Refused, " + tapLocation(tap),
+                        PomMoneyFormatter.tableCharge(Money.ZERO), PomMoneyFormatter.balance(tap.resultingBalance())));
+                tap.reversalDetails().forEach(detail -> detail.reversedTransactionId()
+                        .ifPresent(id -> reversals.put(id, tap)));
+            }
         }
         for (FirmwareTapRecord record : chronological) {
+            if (record.resultCode() != 0) {
+                if (journey != null) {
+                    journey.applySettlement(record, "SAME_STATION_REFUND");
+                }
+                continue;
+            }
             OysterTapAction action = record.oysterTapAction().orElse(OysterTapAction.REJECTED);
             if (action == OysterTapAction.ROUTE_TRACE || action == OysterTapAction.FUL_ONLY) {
                 continue;
@@ -127,7 +144,10 @@ public final class PomJourneyHistoryProjector {
                 if (journey != null) {
                     rows.addAll(journey.finish());
                 }
-                journey = JourneySegment.start(record, location(record));
+                JourneySegment entry = JourneySegment.start(record, location(record));
+                record.transactionId().map(reversals::get)
+                        .ifPresent(tap -> entry.applySettlement(tap, "RAIL_ENTRY_REVERSAL"));
+                journey = entry;
                 continue;
             }
             if (action == OysterTapAction.OSI_REENTRY) {
@@ -159,11 +179,16 @@ public final class PomJourneyHistoryProjector {
                     rows.addAll(journey.finish());
                 }
                 journey = null;
+                // A linked rail-out and tram ride share an ID. Only the tram part reverses.
+                Optional<FirmwareTapRecord> reversal = record.transactionId().map(reversals::get)
+                        .filter(tap -> record.deviceClass() == DeviceClass.TRAM_READER);
+                Money change = balanceChange(record).plus(reversal
+                        .map(tap -> movementTotal(tap, "TRAM_TOUCH_REVERSAL")).orElse(Money.ZERO));
                 rows.add(new VisibleRow(
                         record.interactionTime(),
                         busOrTramAction(record),
-                        PomMoneyFormatter.tableCharge(balanceChange(record)),
-                        PomMoneyFormatter.balance(record.resultingBalance()),
+                        PomMoneyFormatter.tableCharge(change),
+                        PomMoneyFormatter.balance(reversal.orElse(record).resultingBalance()),
                         attribution.forRecord(record, record.deviceClass() == DeviceClass.TRAM_READER
                                 ? TransportMode.TRAM : TransportMode.BUS).capReducedCharge()
                 ));
@@ -171,7 +196,7 @@ public final class PomJourneyHistoryProjector {
             }
             rows.add(new VisibleRow(
                     record.interactionTime(),
-                    record.resultCode() == 0 ? location(record) : "Refused, " + tapLocation(record),
+                    location(record),
                     PomMoneyFormatter.tableCharge(balanceChange(record)),
                     PomMoneyFormatter.balance(record.resultingBalance())
             ));
@@ -223,6 +248,11 @@ public final class PomJourneyHistoryProjector {
     private static boolean isCollectedCredit(BalanceMovement movement) {
         return movement.amount().pence() > 0
                 && (movement.reason().equals("FUL_TOP_UP") || movement.reason().equals("FUL_REFUND"));
+    }
+
+    private static Money movementTotal(FirmwareTapRecord record, String reason) {
+        return record.balanceMovements().stream().filter(movement -> movement.reason().equals(reason))
+                .map(BalanceMovement::amount).reduce(Money.ZERO, Money::plus);
     }
 
     private static Money balanceChange(FirmwareTapRecord record) {
@@ -357,6 +387,14 @@ public final class PomJourneyHistoryProjector {
             journeyMovement = journeyMovement.plus(balanceChange(record));
             latestInteractionTime = record.interactionTime();
             latestBalance = record.resultingBalance();
+        }
+
+        void applySettlement(FirmwareTapRecord record, String reason) {
+            Money adjustment = movementTotal(record, reason);
+            if (adjustment.pence() != 0) {
+                journeyMovement = journeyMovement.plus(adjustment);
+                latestBalance = record.resultingBalance();
+            }
         }
 
         void reenter(FirmwareTapRecord record) {
