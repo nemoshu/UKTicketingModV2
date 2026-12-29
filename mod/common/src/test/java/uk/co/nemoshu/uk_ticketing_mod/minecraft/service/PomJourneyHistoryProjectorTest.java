@@ -525,10 +525,7 @@ final class PomJourneyHistoryProjectorTest {
                 List.of(new BalanceMovement(Money.ofPence(500), "FUL_TOP_UP")),
                 Optional.of(Money.ofPence(50)), Optional.empty(), FirmwareTapRecordSource.DELEGATED);
         var rows = projector.project(List.of(), List.of(refused));
-        assertEquals(2, rows.size());
-        assertEquals("£0.00", rows.get(0).chargeDisplay());
-        assertEquals("£0.50", rows.get(0).balanceDisplay());
-        assertEquals(new PomHistoryRow("", "", "Pay As You Go, A", "+£5.00", "£0.50"), rows.get(1));
+        assertEquals(List.of(new PomHistoryRow("Wed 17 Jun", "10:00", "Pay As You Go, A", "+£5.00", "£0.50")), rows);
     }
 
     @Test
@@ -569,6 +566,45 @@ final class PomJourneyHistoryProjectorTest {
                 List.of(new BalanceMovement(Money.ofPence(700), "FUL_REFUND")), Money.ofPence(800));
         assertEquals(List.of(new PomHistoryRow("Wed 17 Jun", "10:00", "Pay As You Go, P", "+£7.00", "£8.00")),
                 projector.project(List.of(), List.of(trace)));
+    }
+
+    @Test
+    void omitsRefusedRepeatEvenWithoutATapAction() {
+        var repeat = new FirmwareTapRecord(Optional.of(CARD_NUMBER), new DeviceId("internal"),
+                DeviceClass.ENTRY_BARRIER, TEN_AM, 21, OutcomeCategory.REPEATED_PRESENTATION, Optional.empty(),
+                Optional.of(new StationId("A")), Optional.empty(), List.of(), Optional.of(Money.ofPence(4305)),
+                Optional.empty(), FirmwareTapRecordSource.FIRMWARE_REPEAT_RULE);
+
+        assertEquals(List.of(), projector.project(List.of(), List.of(repeat)));
+    }
+
+    @Test
+    void refusedPresentationsDoNotDisplaceAnyOfTheEightLatestEntries() {
+        var additions = IntStream.range(0, 9)
+                .mapToObj(i -> PomHistoryEvent.topUp(CARD_NUMBER, TEN_AM.plusSeconds(i * 60L),
+                        Money.ofPence(500 + i), new StationId("A")))
+                .toList();
+        var refusals = IntStream.range(0, 10)
+                .mapToObj(i -> new FirmwareTapRecord(Optional.of(CARD_NUMBER), new DeviceId("in"),
+                        DeviceClass.ENTRY_BARRIER, TEN_AM.plusSeconds(600 + i), 36,
+                        OutcomeCategory.INSUFFICIENT_BALANCE, Optional.of(OysterTapAction.REJECTED),
+                        Optional.of(new StationId("A")), Optional.empty(), List.of(), Optional.of(Money.ZERO),
+                        Optional.empty(), FirmwareTapRecordSource.DELEGATED))
+                .toList();
+
+        var rows = projector.project(additions, refusals);
+        assertEquals(8, rows.size());
+        assertEquals(projector.project(additions, List.of()), rows);
+    }
+
+    @Test
+    void missingTapActionAloneDoesNotIdentifyARefusal() {
+        var accepted = new FirmwareTapRecord(Optional.of(CARD_NUMBER), new DeviceId("internal"),
+                DeviceClass.ENTRY_BARRIER, TEN_AM, 0, OutcomeCategory.ACCEPTED, Optional.empty(),
+                Optional.of(new StationId("A")), Optional.empty(), List.of(), Optional.of(Money.ofPence(4305)),
+                Optional.empty(), FirmwareTapRecordSource.DELEGATED);
+
+        assertEquals("A", projector.project(List.of(), List.of(accepted)).get(0).action());
     }
 
     private static FirmwareTapRecord tapRecord(

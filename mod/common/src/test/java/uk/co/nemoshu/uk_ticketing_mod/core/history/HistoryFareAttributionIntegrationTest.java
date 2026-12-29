@@ -1,6 +1,10 @@
 package uk.co.nemoshu.uk_ticketing_mod.core.history;
 
+import com.google.gson.JsonParser;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.*;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.DefaultFareFinderCore;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.JsonFareDataRepository;
+import uk.co.nemoshu.uk_ticketing_mod.testing.FareDataFixtures;
 import uk.co.nemoshu.uk_ticketing_mod.core.firmware.*;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.*;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonTapRecordRepository;
@@ -178,6 +182,85 @@ class HistoryFareAttributionIntegrationTest {
         assertTrue(view(web.project(events, List.of())).dailyTotals().isEmpty());
     }
 
+    @Test
+    void refusedReentryReturnsTheDepositToTheEarlierSameStationJourney() {
+        Harness run = afterSameStationExit();
+        assertEquals(36, run.present(device(DeviceClass.ENTRY_BARRIER, "next", "B"), TEN_AM.plusSeconds(1200)));
+        assertOnlySettledJourney(run, "SAME_STATION_REFUND", "A to A", "£0.00", "£2.00");
+    }
+
+    @Test
+    void topUpBeforeTheRefundKeepsItsOwnBalanceOnRefusedReentry() {
+        Harness run = afterSameStationExit();
+        run.store.addInstruction(new FulInstruction(new FulInstructionId("credit"), CARD_1,
+                FulInstructionType.TOP_UP, Optional.of(Money.ofPence(20)), Optional.empty(), TEN_AM.plusSeconds(90)));
+        assertEquals(36, run.present(device(DeviceClass.ENTRY_BARRIER, "next", "B"), TEN_AM.plusSeconds(1200)));
+
+        var rows = pom.project(List.of(), persisted(run));
+        assertEquals(List.of("Pay As You Go, B", "A to A"),
+                rows.stream().map(PomHistoryRow::action).toList());
+        assertEquals(List.of("+£0.20", "£0.00"), rows.stream().map(PomHistoryRow::chargeDisplay).toList());
+        assertEquals(List.of("-£4.75", "£2.20"), rows.stream().map(PomHistoryRow::balanceDisplay).toList());
+    }
+
+    private static Harness afterSameStationExit() {
+        var input = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        input.getAsJsonArray("entryCharges").add(JsonParser.parseString("""
+                {"station":"B","discount":"adult","peakStatus":"OFF_PEAK","chargePence":695,"thresholdPence":240}
+                """));
+        Harness run = new Harness(FirmwareFixtures.card(CARD_1, 200, List.of()), linked(), input.toString());
+        run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
+        run.tap(device(DeviceClass.EXIT_BARRIER, "exit", "A"), TEN_AM.plusSeconds(60));
+        return run;
+    }
+
+    @Test
+    void refusedRailEntryReversesTheLinkedTramCharge() {
+        Harness run = new Harness(FirmwareFixtures.card(CARD_1, 199, List.of()), linkedAtOrigin());
+        run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM);
+        assertEquals(36, run.present(device(DeviceClass.PINK_READER, "pink", "A"), TEN_AM.plusSeconds(60)));
+        assertOnlySettledJourney(run, "TRAM_TOUCH_REVERSAL", "No. TRAM Tram", "£0.00", "£1.99");
+    }
+
+    @Test
+    void refusedTramReversesOnlyTheLinkedRailEntry() {
+        Harness run = withoutTramFare(linkedAtOrigin());
+        run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
+        assertNotEquals(0, run.present(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM.plusSeconds(60)));
+        assertOnlySettledJourney(run, "RAIL_ENTRY_REVERSAL", "A to [No touch-out]", "£0.00", "£50.00");
+    }
+
+    @Test
+    void refusedTramStillClosesTheRailJourneyAndKeepsItsFare() {
+        Harness run = withoutTramFare(linked());
+        run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
+        run.tap(device(DeviceClass.PINK_READER, "pink", "Q"), TEN_AM.plusSeconds(300));
+        assertNotEquals(0, run.present(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM.plusSeconds(600)));
+        assertOnlySettledJourney(run, "RAIL_FARE_ADJUSTMENT", "A to P", "£2.20", "£47.80");
+    }
+
+    private static Harness withoutTramFare(GatelineProcessingSettings settings) {
+        var input = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        input.getAsJsonArray("busTramFares").remove(1);
+        return new Harness(initial(List.of(), List.of()), settings, input.toString());
+    }
+
+    private static GatelineProcessingSettings linkedAtOrigin() {
+        return new GatelineProcessingSettings(new GatelineLinkageSet(List.of(new GatelineLinkage("A-P",
+                new StationId("A"), new StationId("P"), true))), Duration.ZERO);
+    }
+
+    private void assertOnlySettledJourney(Harness run, String movement, String previous,
+                                               String fare, String balance) {
+        var records = persisted(run);
+        var rejected = records.stream().filter(record -> record.resultCode() != 0).findFirst().orElseThrow();
+        assertEquals(List.of(movement), rejected.balanceMovements().stream().map(BalanceMovement::reason).toList());
+        var rows = pom.project(List.of(), records);
+        assertEquals(List.of(previous), rows.stream().map(PomHistoryRow::action).toList());
+        assertEquals(List.of(fare), rows.stream().map(PomHistoryRow::chargeDisplay).toList());
+        assertEquals(List.of(balance), rows.stream().map(PomHistoryRow::balanceDisplay).toList());
+    }
+
     private List<FirmwareTapRecord> persisted(Harness run) {
         JsonTapRecordRepository repository = new JsonTapRecordRepository(directory.resolve(UUID.randomUUID().toString()));
         run.store.tapRecords().forEach(repository::append);
@@ -222,9 +305,20 @@ class HistoryFareAttributionIntegrationTest {
                     new DefaultOysterCore(), fareFinder(), () -> settings);
         }
 
+        Harness(OysterCardState initial, GatelineProcessingSettings settings, String snapshot) {
+            store.putCard(initial);
+            var finder = new DefaultFareFinderCore(new JsonFareDataRepository(List.of(FareDataFixtures.snapshot(snapshot))));
+            firmware = new DefaultTicketValidationFirmware(store, store, store, store, store,
+                    new DefaultOysterCore(), finder, () -> settings);
+        }
+
         void tap(DeviceConfiguration device, Instant time) {
-            assertEquals(0, firmware.processInteraction(new ValidationInteraction(
-                    List.of(PresentedTicketingMedium.oyster(CARD_1)), device, time)).resultCode());
+            assertEquals(0, present(device, time));
+        }
+
+        int present(DeviceConfiguration device, Instant time) {
+            return firmware.processInteraction(new ValidationInteraction(
+                    List.of(PresentedTicketingMedium.oyster(CARD_1)), device, time)).resultCode();
         }
     }
 }
