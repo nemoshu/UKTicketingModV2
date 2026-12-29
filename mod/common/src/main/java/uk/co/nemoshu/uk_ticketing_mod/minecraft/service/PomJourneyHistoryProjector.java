@@ -53,6 +53,7 @@ public final class PomJourneyHistoryProjector {
     private List<PomHistoryRow> materialise(List<VisibleRow> rows) {
         List<VisibleRow> newestFirst = rows.stream()
                 .sorted(Comparator.comparing(VisibleRow::groupLatestAt).reversed()
+                        .thenComparing(VisibleRow::collectedCredit)
                         .thenComparing(VisibleRow::occurredAt, Comparator.reverseOrder()))
                 .limit(MAX_ROWS)
                 .toList();
@@ -89,7 +90,7 @@ public final class PomJourneyHistoryProjector {
         return switch (event.eventType()) {
             case POM_TOP_UP, POM_REFUND -> Optional.of(new VisibleRow(
                     event.occurredAt(),
-                    "Pay as you go",
+                    "Pay As You Go",
                     event.charge().map(PomMoneyFormatter::tableCharge).orElse(""),
                     PomMoneyFormatter.balance(event.resultingBalance())
             ));
@@ -113,9 +114,13 @@ public final class PomJourneyHistoryProjector {
         List<VisibleRow> rows = new ArrayList<>();
         JourneySegment journey = null;
 
+        // Read credits once from the original tap, even when it produced two fare components.
+        for (FirmwareTapRecord tap : tapRecords) {
+            addCollectedCredits(rows, tap);
+        }
         for (FirmwareTapRecord record : chronological) {
             OysterTapAction action = record.oysterTapAction().orElse(OysterTapAction.REJECTED);
-            if (action == OysterTapAction.ROUTE_TRACE) {
+            if (action == OysterTapAction.ROUTE_TRACE || action == OysterTapAction.FUL_ONLY) {
                 continue;
             }
             if (action == OysterTapAction.TOUCH_IN) {
@@ -193,10 +198,39 @@ public final class PomJourneyHistoryProjector {
                 || action == OysterTapAction.CONTINUATION_EXIT;
     }
 
+    private void addCollectedCredits(List<VisibleRow> rows, FirmwareTapRecord tap) {
+        List<BalanceMovement> movements = tap.balanceMovements();
+        if (movements.isEmpty() || movements.stream().noneMatch(PomJourneyHistoryProjector::isCollectedCredit)) {
+            return;
+        }
+        // Undo later movements to recover each post-credit balance, newest first.
+        Optional<Money> balance = tap.resultingBalance();
+        for (int index = movements.size() - 1; index >= 0; index--) {
+            BalanceMovement movement = movements.get(index);
+            if (isCollectedCredit(movement)) {
+                rows.add(new VisibleRow(tap.interactionTime(), "Pay As You Go, " + tapLocation(tap),
+                        PomMoneyFormatter.tableCharge(movement.amount()), PomMoneyFormatter.balance(balance),
+                        false, false, Optional.empty(), tap.interactionTime(), true));
+            }
+            balance = balance.map(value -> value.minus(movement.amount()));
+        }
+    }
+
+    private String tapLocation(FirmwareTapRecord tap) {
+        return tap.deviceClass() == DeviceClass.BUS_READER ? busOrTramAction(tap) : location(tap);
+    }
+
+    private static boolean isCollectedCredit(BalanceMovement movement) {
+        return movement.amount().pence() > 0
+                && (movement.reason().equals("FUL_TOP_UP") || movement.reason().equals("FUL_REFUND"));
+    }
+
     private static Money balanceChange(FirmwareTapRecord record) {
         Money total = Money.ZERO;
         for (BalanceMovement movement : record.balanceMovements()) {
-            total = total.plus(movement.amount());
+            if (!isCollectedCredit(movement)) {
+                total = total.plus(movement.amount());
+            }
         }
         return total;
     }
@@ -263,10 +297,11 @@ public final class PomJourneyHistoryProjector {
             boolean capReducedCharge,
             boolean incomplete,
             Optional<Instant> journeyStart,
-            Instant groupLatestAt
+            Instant groupLatestAt,
+            boolean collectedCredit
     ) {
         VisibleRow(Instant occurredAt, String action, String chargeDisplay, String balanceDisplay, boolean capped) {
-            this(occurredAt, action, chargeDisplay, balanceDisplay, capped, false, Optional.empty(), occurredAt);
+            this(occurredAt, action, chargeDisplay, balanceDisplay, capped, false, Optional.empty(), occurredAt, false);
         }
 
         VisibleRow(Instant occurredAt, String action, String chargeDisplay, String balanceDisplay) {
@@ -274,16 +309,18 @@ public final class PomJourneyHistoryProjector {
         }
 
         VisibleRow withCap(boolean capped) {
-            return new VisibleRow(occurredAt, action, chargeDisplay, balanceDisplay, capped, incomplete, journeyStart, groupLatestAt);
+            return new VisibleRow(occurredAt, action, chargeDisplay, balanceDisplay, capped, incomplete,
+                    journeyStart, groupLatestAt, collectedCredit);
         }
 
         VisibleRow withIncomplete(boolean value) {
-            return new VisibleRow(occurredAt, action, chargeDisplay, balanceDisplay, capReducedCharge, value, journeyStart, groupLatestAt);
+            return new VisibleRow(occurredAt, action, chargeDisplay, balanceDisplay, capReducedCharge, value,
+                    journeyStart, groupLatestAt, collectedCredit);
         }
 
         VisibleRow inJourney(Instant start, Instant latest) {
             return new VisibleRow(occurredAt, action, chargeDisplay, balanceDisplay, capReducedCharge, incomplete,
-                    Optional.of(start), latest);
+                    Optional.of(start), latest, collectedCredit);
         }
     }
 

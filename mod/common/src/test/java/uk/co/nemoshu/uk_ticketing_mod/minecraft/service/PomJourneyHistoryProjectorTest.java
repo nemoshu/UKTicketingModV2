@@ -81,8 +81,8 @@ final class PomJourneyHistoryProjectorTest {
         ), List.of());
 
         assertEquals(3, rows.size());
-        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:02", "Pay as you go", "+£5.00", "£13.25"), rows.get(0));
-        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:01", "Pay as you go", "+£2.50", "£10.75"), rows.get(1));
+        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:02", "Pay As You Go", "+£5.00", "£13.25"), rows.get(0));
+        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:01", "Pay As You Go", "+£2.50", "£10.75"), rows.get(1));
         assertEquals(new PomHistoryRow("Wed 17 Jun", "10:00", "Bus route 19", "£1.75", "£8.25"), rows.get(2));
     }
 
@@ -103,8 +103,8 @@ final class PomJourneyHistoryProjectorTest {
                 )
         ), List.of());
 
-        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:00", "Pay as you go", "+£5.00", "£15.00"), rows.get(0));
-        assertEquals(new PomHistoryRow("", "", "Pay as you go", "+£2.50", "£12.50"), rows.get(1));
+        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:00", "Pay As You Go", "+£5.00", "£15.00"), rows.get(0));
+        assertEquals(new PomHistoryRow("", "", "Pay As You Go", "+£2.50", "£12.50"), rows.get(1));
     }
 
     @Test
@@ -418,7 +418,7 @@ final class PomJourneyHistoryProjectorTest {
         var topUp = PomHistoryEvent.topUp(CARD_NUMBER, TEN_AM.plusSeconds(900), Money.ofPence(500),
                 Optional.of(Money.ofPence(1200)), new StationId("origin"));
         var rows = projector.project(List.of(topUp), List.of(in, first, last));
-        assertEquals(List.of("origin to destination", "origin to interchange", "Pay as you go"),
+        assertEquals(List.of("origin to destination", "origin to interchange", "Pay As You Go"),
                 rows.stream().map(PomHistoryRow::action).toList());
         assertEquals("", rows.get(1).date());
         assertEquals("", rows.get(1).time());
@@ -446,7 +446,7 @@ final class PomJourneyHistoryProjectorTest {
                 assertEquals("10:20", rows.get(0).time());
                 assertEquals("", rows.get(1).date());
                 assertEquals("", rows.get(1).time());
-                assertEquals(new PomHistoryRow("Wed 17 Jun", "10:10", "Pay as you go", "+£5.00", "£12.00"), rows.get(2));
+                assertEquals(new PomHistoryRow("Wed 17 Jun", "10:10", "Pay As You Go", "+£5.00", "£12.00"), rows.get(2));
             }
         }
     }
@@ -462,7 +462,113 @@ final class PomJourneyHistoryProjectorTest {
                 Optional.of(Money.ofPence(1200)), new StationId("destination"));
         var rows = projector.project(List.of(topUp), List.of(in, out));
         assertEquals("10:10", rows.get(0).time());
-        assertEquals(new PomHistoryRow("", "", "Pay as you go", "+£5.00", "£12.00"), rows.get(1));
+        assertEquals(new PomHistoryRow("", "", "Pay As You Go", "+£5.00", "£12.00"), rows.get(1));
+    }
+
+    @Test
+    void separatesMultipleCreditsAtEntryFromTheJourneyAndShowsSuccessiveBalances() {
+        var in = tapRecord(new DeviceId("in"), DeviceClass.ENTRY_BARRIER, TEN_AM,
+                OysterTapAction.TOUCH_IN, Optional.of(new StationId("A")),
+                List.of(new BalanceMovement(Money.ofPence(500), "FUL_TOP_UP"),
+                        new BalanceMovement(Money.ofPence(200), "FUL_REFUND"),
+                        new BalanceMovement(Money.ofPence(-695), "ENTRY_CHARGE")), Money.ofPence(5005));
+        var out = tapRecord(new DeviceId("out"), DeviceClass.EXIT_BARRIER, TEN_AM.plusSeconds(1200),
+                OysterTapAction.TOUCH_OUT, Optional.of(new StationId("P")),
+                List.of(new BalanceMovement(Money.ofPence(475), "RAIL_FARE_ADJUSTMENT")), Money.ofPence(5480));
+        assertEquals(List.of(
+                new PomHistoryRow("Wed 17 Jun", "10:20", "A to P", "£2.20", "£54.80"),
+                new PomHistoryRow("Wed 17 Jun", "10:00", "Pay As You Go, A", "+£2.00", "£57.00"),
+                new PomHistoryRow("", "", "Pay As You Go, A", "+£5.00", "£55.00")
+        ), projector.project(List.of(), List.of(out, in)));
+    }
+
+    @Test
+    void creditAtFinalExitDoesNotBreakTheJourneyGroupOrTurnFreeTravelIntoACredit() {
+        var in = tapRecord(new DeviceId("in"), DeviceClass.ENTRY_BARRIER, TEN_AM,
+                OysterTapAction.TOUCH_IN, Optional.of(new StationId("A")),
+                List.of(new BalanceMovement(Money.ofPence(-300), "ENTRY_CHARGE")), Money.ofPence(700));
+        var via = tapRecord(new DeviceId("via"), DeviceClass.EXIT_BARRIER, TEN_AM.plusSeconds(600),
+                OysterTapAction.CONTINUATION_EXIT, Optional.of(new StationId("B")), List.of(), Money.ofPence(700));
+        var out = tapRecord(new DeviceId("out"), DeviceClass.EXIT_BARRIER, TEN_AM.plusSeconds(1200),
+                OysterTapAction.TOUCH_OUT, Optional.of(new StationId("P")),
+                List.of(new BalanceMovement(Money.ofPence(500), "FUL_REFUND"),
+                        new BalanceMovement(Money.ofPence(300), "RAIL_FARE_ADJUSTMENT")), Money.ofPence(1500));
+        assertEquals(List.of(
+                new PomHistoryRow("Wed 17 Jun", "10:20", "A to P", "£0.00", "£15.00"),
+                new PomHistoryRow("", "", "A to B", "£0.00", "£10.00"),
+                new PomHistoryRow("", "", "Pay As You Go, P", "+£5.00", "£12.00")
+        ), projector.project(List.of(), List.of(in, via, out)));
+    }
+
+    @Test
+    void creditAtInterchangeUsesItsOwnMinuteAndLeavesTheFareOnTheLastPart() {
+        var in = tapRecord(new DeviceId("in"), DeviceClass.ENTRY_BARRIER, TEN_AM,
+                OysterTapAction.TOUCH_IN, Optional.of(new StationId("A")),
+                List.of(new BalanceMovement(Money.ofPence(-300), "ENTRY_CHARGE")), Money.ofPence(700));
+        var via = tapRecord(new DeviceId("via"), DeviceClass.EXIT_BARRIER, TEN_AM.plusSeconds(600),
+                OysterTapAction.CONTINUATION_EXIT, Optional.of(new StationId("B")),
+                List.of(new BalanceMovement(Money.ofPence(500), "FUL_TOP_UP")), Money.ofPence(1200));
+        var out = tapRecord(new DeviceId("out"), DeviceClass.EXIT_BARRIER, TEN_AM.plusSeconds(1200),
+                OysterTapAction.TOUCH_OUT, Optional.of(new StationId("P")), List.of(), Money.ofPence(1200));
+        assertEquals(List.of(
+                new PomHistoryRow("Wed 17 Jun", "10:20", "A to P", "£3.00", "£12.00"),
+                new PomHistoryRow("", "", "A to B", "£0.00", "£10.00"),
+                new PomHistoryRow("Wed 17 Jun", "10:10", "Pay As You Go, B", "+£5.00", "£12.00")
+        ), projector.project(List.of(), List.of(in, via, out)));
+    }
+
+    @Test
+    void creditSurvivesRefusedTravelAndTheRefusalHasNoFare() {
+        var refused = new FirmwareTapRecord(Optional.of(CARD_NUMBER), new DeviceId("in"), DeviceClass.ENTRY_BARRIER,
+                TEN_AM, 11, OutcomeCategory.INSUFFICIENT_BALANCE, Optional.of(OysterTapAction.REJECTED),
+                Optional.of(new StationId("A")), Optional.empty(),
+                List.of(new BalanceMovement(Money.ofPence(500), "FUL_TOP_UP")),
+                Optional.of(Money.ofPence(50)), Optional.empty(), FirmwareTapRecordSource.DELEGATED);
+        var rows = projector.project(List.of(), List.of(refused));
+        assertEquals(2, rows.size());
+        assertEquals("£0.00", rows.get(0).chargeDisplay());
+        assertEquals("£0.50", rows.get(0).balanceDisplay());
+        assertEquals(new PomHistoryRow("", "", "Pay As You Go, A", "+£5.00", "£0.50"), rows.get(1));
+    }
+
+    @Test
+    void combinedRailAndTramPresentationShowsOneCreditAtItsOriginalBalance() {
+        var in = tapRecord(new DeviceId("in"), DeviceClass.ENTRY_BARRIER, TEN_AM,
+                OysterTapAction.TOUCH_IN, Optional.of(new StationId("A")),
+                List.of(new BalanceMovement(Money.ofPence(-300), "ENTRY_CHARGE")), Money.ofPence(700));
+        var combined = tapRecord(new DeviceId("reader"), DeviceClass.TRAM_READER, TEN_AM.plusSeconds(600),
+                OysterTapAction.GATELINE_RAIL_TOUCH_OUT_AND_TRAM_TOUCH, Optional.of(new StationId("P")),
+                List.of(new BalanceMovement(Money.ofPence(500), "FUL_TOP_UP"),
+                        new BalanceMovement(Money.ofPence(80), "RAIL_FARE_ADJUSTMENT"),
+                        new BalanceMovement(Money.ofPence(-175), "TRAM_FARE")), Money.ofPence(1105));
+        var rows = projector.project(List.of(), List.of(in, combined));
+        assertEquals(3, rows.size());
+        assertEquals(List.of("A to P", "No. TRAM Tram", "Pay As You Go, P"),
+                rows.stream().map(PomHistoryRow::action).sorted().toList());
+        assertEquals(List.of("£2.20"), rows.stream().filter(row -> row.action().equals("A to P"))
+                .map(PomHistoryRow::chargeDisplay).toList());
+        assertEquals(new PomHistoryRow("", "", "Pay As You Go, P", "+£5.00", "£12.00"), rows.get(2));
+    }
+
+    @Test
+    void keepsOnlyEightNewestCreditsAndDoesNotInventAnExtraInteractionForLoadOnly() {
+        var movements = IntStream.range(0, 9)
+                .mapToObj(i -> new BalanceMovement(Money.ofPence(100), "FUL_TOP_UP")).toList();
+        var load = tapRecord(new DeviceId("reader"), DeviceClass.ENTRY_BARRIER, TEN_AM,
+                OysterTapAction.FUL_ONLY, Optional.of(new StationId("A")), movements, Money.ofPence(900));
+        var rows = projector.project(List.of(), List.of(load));
+        assertEquals(8, rows.size());
+        assertEquals(new PomHistoryRow("Wed 17 Jun", "10:00", "Pay As You Go, A", "+£1.00", "£9.00"), rows.get(0));
+        assertEquals(new PomHistoryRow("", "", "Pay As You Go, A", "+£1.00", "£2.00"), rows.get(7));
+    }
+
+    @Test
+    void aPinkReaderCreditIsVisibleEvenThoughTheRouteTraceIsHidden() {
+        var trace = tapRecord(new DeviceId("reader"), DeviceClass.PINK_READER, TEN_AM,
+                OysterTapAction.ROUTE_TRACE, Optional.of(new StationId("P")),
+                List.of(new BalanceMovement(Money.ofPence(700), "FUL_REFUND")), Money.ofPence(800));
+        assertEquals(List.of(new PomHistoryRow("Wed 17 Jun", "10:00", "Pay As You Go, P", "+£7.00", "£8.00")),
+                projector.project(List.of(), List.of(trace)));
     }
 
     private static FirmwareTapRecord tapRecord(

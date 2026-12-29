@@ -23,8 +23,8 @@ final class PomHistoryLabelFormatterTest {
     @Test
     void retainsMissingTouchTextAndUsesTwoLinesForConfiguredBusRoutes() {
         assertEquals(List.of("Origin\nto [No touch-out]", "[No touch-in]\nto Destination",
-                        "Pay as you go", "Bus journey,\nroute N19"),
-                format("Origin to [No touch-out]", "[No touch-in] to Destination", "Pay as you go", "Bus journey, route N19"));
+                        "Pay As You Go", "Bus journey,\nroute N19"),
+                format("Origin to [No touch-out]", "[No touch-in] to Destination", "Pay As You Go", "Bus journey, route N19"));
     }
 
     @Test
