@@ -183,6 +183,122 @@ class HistoryFareAttributionIntegrationTest {
     }
 
     @Test
+    void freshEntrySeparatesTheCreditReturnedDepositAndNewDebit() {
+        Harness run = new Harness(initial(List.of(), List.of()));
+        run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
+        run.tap(device(DeviceClass.EXIT_BARRIER, "exit", "A"), TEN_AM.plusSeconds(60));
+        addFivePounds(run);
+        run.tap(device(DeviceClass.ENTRY_BARRIER, "fresh", "A"), TEN_AM.plusSeconds(120));
+
+        assertMachine(run, List.of("A", "Pay As You Go, A", "A to A"),
+                List.of("£6.95", "+£5.00", "£0.00"), List.of("£48.05", "£48.05", "£55.00"),
+                List.of("10:02", "", "10:01"));
+    }
+
+    @Test
+    void freshJourneySettlesAtItsOwnFareAfterReturningThePreviousDeposit() {
+        Harness run = new Harness(initial(List.of(), List.of()));
+        run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
+        run.tap(device(DeviceClass.EXIT_BARRIER, "exit", "A"), TEN_AM.plusSeconds(60));
+        run.tap(device(DeviceClass.ENTRY_BARRIER, "fresh", "A"), TEN_AM.plusSeconds(120));
+        run.tap(device(DeviceClass.PINK_READER, "trace", "Q"), TEN_AM.plusSeconds(180));
+        run.tap(device(DeviceClass.EXIT_BARRIER, "destination", "P"), TEN_AM.plusSeconds(240));
+
+        assertMachine(run, List.of("A to P", "A to A"), List.of("£2.20", "£0.00"),
+                List.of("£47.80", "£50.00"), List.of("10:04", "10:01"));
+    }
+
+    @Test
+    void linkedTramReplacesTheEntryChargeWithoutAnIncompleteRailJourney() {
+        Harness run = new Harness(initial(List.of(), List.of()), linkedAtOrigin());
+        run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
+        run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM.plusSeconds(300));
+
+        assertMachine(run, List.of("No. TRAM Tram", "A"), List.of("£1.75", "£0.00"),
+                List.of("£48.25", "£50.00"), List.of("10:05", ""));
+    }
+
+    @Test
+    void linkedRailExitIncludesTheReversedTramInTheSameJourney() {
+        Harness run = new Harness(initial(List.of(), List.of()), linkedAtOrigin());
+        run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM);
+        run.tap(device(DeviceClass.PINK_READER, "pink", "A"), TEN_AM.plusSeconds(60));
+        run.tap(device(DeviceClass.PINK_READER, "trace", "Q"), TEN_AM.plusSeconds(120));
+        run.tap(device(DeviceClass.EXIT_BARRIER, "exit", "P"), TEN_AM.plusSeconds(180));
+
+        assertMachine(run, List.of("A to P", "No. TRAM Tram"), List.of("£2.20", "£0.00"),
+                List.of("£47.80", "£50.00"), List.of("10:03", ""));
+    }
+
+    @Test
+    void linkedFreeTramUsesTheReversalReferenceEvenWithoutAMoneyMovement() {
+        Harness run = new Harness(initial(List.of(), List.of()), linkedAtOrigin());
+        run.tap(bus("bus", "route"), TEN_AM);
+        run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM.plusSeconds(300));
+        run.tap(device(DeviceClass.PINK_READER, "pink", "A"), TEN_AM.plusSeconds(600));
+
+        assertMachine(run, List.of("A", "No. TRAM Tram", "Bus journey, route route-1"),
+                List.of("£6.95", "£0.00", "£1.75"), List.of("£41.30", "£48.25", "£48.25"),
+                List.of("10:10", "", "10:00"));
+    }
+
+    @Test
+    void collectedCreditBetweenTramAndRailLeavesTheJourneysSeparate() {
+        Harness run = new Harness(initial(List.of(), List.of()), linkedAtOrigin());
+        run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM);
+        addFivePounds(run);
+        run.tap(device(DeviceClass.PINK_READER, "pink", "A"), TEN_AM.plusSeconds(300));
+
+        assertMachine(run, List.of("A", "Pay As You Go, A", "No. TRAM Tram"),
+                List.of("£6.95", "+£5.00", "£1.75"), List.of("£46.30", "£53.25", "£48.25"),
+                List.of("10:05", "", "10:00"));
+    }
+
+    @Test
+    void combinedExitKeepsTheEarlierRailPartsTogetherBeforeTheSeparateTramFare() {
+        Harness run = new Harness(initial(List.of(), List.of()), linkedAtOrigin());
+        run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
+        run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM.plusSeconds(300));
+        run.tap(device(DeviceClass.PINK_READER, "pink", "A"), TEN_AM.plusSeconds(600));
+        run.tap(device(DeviceClass.TRAM_READER, "combined", "P"), TEN_AM.plusSeconds(900));
+
+        assertMachine(run, List.of("A to P", "No. TRAM Tram", "A", "No. TRAM Tram"),
+                List.of("£2.00", "£0.00", "£0.00", "£1.75"),
+                List.of("£48.00", "£50.00", "£50.00", "£46.25"),
+                List.of("10:15", "", "", ""));
+    }
+
+    @Test
+    void successiveReversalsKeepTheTwoPartsOfACombinedTouchInDifferentJourneys() {
+        Harness run = new Harness(initial(List.of(), List.of()), linkedAtOrigin());
+        run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
+        run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM.plusSeconds(300));
+        run.tap(device(DeviceClass.PINK_READER, "pink", "A"), TEN_AM.plusSeconds(600));
+        run.tap(device(DeviceClass.TRAM_READER, "combined", "P"), TEN_AM.plusSeconds(900));
+        run.tap(device(DeviceClass.PINK_READER, "next", "A"), TEN_AM.plusSeconds(1200));
+
+        assertMachine(run, List.of("A", "No. TRAM Tram", "A to P", "No. TRAM Tram", "A"),
+                List.of("£6.95", "£0.00", "£2.00", "£0.00", "£0.00"),
+                List.of("£41.05", "£48.00", "£48.00", "£50.00", "£50.00"),
+                List.of("10:20", "", "10:15", "", ""));
+    }
+
+    private static void addFivePounds(Harness run) {
+        run.store.addInstruction(new FulInstruction(new FulInstructionId("credit"), CARD_1,
+                FulInstructionType.TOP_UP, Optional.of(Money.ofPence(500)), Optional.empty(), TEN_AM.plusSeconds(90)));
+    }
+
+    private void assertMachine(Harness run, List<String> actions, List<String> charges,
+                               List<String> balances, List<String> times) {
+        var rows = pom.project(List.of(), persisted(run), run.store.find(CARD_1).orElseThrow().journeyState());
+        assertEquals(actions, rows.stream().map(PomHistoryRow::action).toList());
+        assertEquals(charges, rows.stream().map(PomHistoryRow::chargeDisplay).toList());
+        assertEquals(balances, rows.stream().map(PomHistoryRow::balanceDisplay).toList());
+        assertEquals(times, rows.stream().map(PomHistoryRow::time).toList());
+        assertFalse(rows.stream().anyMatch(PomHistoryRow::incomplete));
+    }
+
+    @Test
     void refusedReentryReturnsTheDepositToTheEarlierSameStationJourney() {
         Harness run = afterSameStationExit();
         assertEquals(36, run.present(device(DeviceClass.ENTRY_BARRIER, "next", "B"), TEN_AM.plusSeconds(1200)));
