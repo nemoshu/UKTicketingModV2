@@ -113,7 +113,11 @@ public final class BackOfficeJourneyHistoryProjector {
                         : TransportMode.RAIL;
                 var status = attribution.forRecord(record, component);
                 Instant startedAt = status.latest().map(a -> a.journeyStartedAt()).orElse(record.interactionTime());
-                standalone = withJourney(standalone, startedAt, effectiveChanges.get(record), status,
+                Money netChange = effectiveChanges.get(record);
+                // A later cancellation has its own credit row. Only the daily total uses the net tram fare.
+                String chargeDisplay = component == TransportMode.TRAM
+                        ? standalone.chargeDisplay() : PomMoneyFormatter.tableCharge(netChange);
+                standalone = withJourney(standalone, startedAt, netChange, chargeDisplay, status,
                         List.of(record.interactionTime()));
             }
             items.add(standalone);
@@ -207,10 +211,15 @@ public final class BackOfficeJourneyHistoryProjector {
 
     private BackOfficeHistoryItem withJourney(BackOfficeHistoryItem item, Instant startedAt, Money change,
             JourneyFareAssessmentResolver.Attribution attribution, List<Instant> interactionTimes) {
+        return withJourney(item, startedAt, change, PomMoneyFormatter.tableCharge(change), attribution, interactionTimes);
+    }
+
+    private BackOfficeHistoryItem withJourney(BackOfficeHistoryItem item, Instant startedAt, Money netChange,
+            String chargeDisplay, JourneyFareAssessmentResolver.Attribution attribution, List<Instant> interactionTimes) {
         LocalDate railwayDate = clock.railwayDate(startedAt);
         return new BackOfficeHistoryItem(item.itemId(), item.occurredAt(), railwayDate, DATE_FORMAT.format(railwayDate),
-                item.timeDisplay(), item.action(), PomMoneyFormatter.tableCharge(change), item.balanceDisplay(),
-                item.details(), Optional.of(Money.ZERO.minus(change)), attribution.capReducedCharge(),
+                item.timeDisplay(), item.action(), chargeDisplay, item.balanceDisplay(),
+                item.details(), Optional.of(Money.ZERO.minus(netChange)), attribution.capReducedCharge(),
                 attribution.travelcardExtensionCharged(), interactionTimes);
     }
 
