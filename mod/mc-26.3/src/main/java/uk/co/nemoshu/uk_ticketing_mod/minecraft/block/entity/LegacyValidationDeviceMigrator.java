@@ -13,7 +13,8 @@ public final class LegacyValidationDeviceMigrator {
     private LegacyValidationDeviceMigrator() {
     }
 
-    public static void migrateIfNeeded(
+    /** Returns true when a legacy replacement was attempted and the caller must refresh the tick inputs. */
+    public static boolean migrateIfNeeded(
             ServerLevel world,
             BlockPos pos,
             BlockState state,
@@ -21,7 +22,7 @@ public final class LegacyValidationDeviceMigrator {
     ) {
         Optional<Block> replacement = replacementBlock(state.getBlock());
         if (replacement.isEmpty()) {
-            return;
+            return false;
         }
 
         CompoundTag snapshot = entity.saveWithoutMetadata(world.registryAccess());
@@ -32,6 +33,7 @@ public final class LegacyValidationDeviceMigrator {
                     net.minecraft.util.ProblemReporter.DISCARDING, world.registryAccess(), snapshot));
             replacementEntity.setChanged();
         }
+        return true;
     }
 
     private static Optional<Block> replacementBlock(Block block) {

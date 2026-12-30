@@ -92,7 +92,16 @@ public abstract class AbstractValidationDeviceBlock extends BaseEntityBlock {
             return null;
         }
         return createTickerHelper(type, ModBlockEntities.VALIDATION_DEVICE, (serverWorld, pos, blockState, blockEntity) -> {
-            LegacyValidationDeviceMigrator.migrateIfNeeded((ServerLevel) serverWorld, pos, blockState, blockEntity);
+            if (LegacyValidationDeviceMigrator.migrateIfNeeded((ServerLevel) serverWorld, pos, blockState, blockEntity)) {
+                // Closing with the incoming state would put the legacy barrier back.
+                blockState = serverWorld.getBlockState(pos);
+                if (!(blockState.getBlock() instanceof AbstractValidationDeviceBlock currentBlock)
+                        || currentBlock.deviceForm() != deviceForm
+                        || !(serverWorld.getBlockEntity(pos) instanceof ValidationDeviceBlockEntity currentEntity)) {
+                    return;
+                }
+                blockEntity = currentEntity;
+            }
             blockEntity.synchronizeAppearance();
             if (requiresUpperTarget()) {
                 BarrierUpperTargetBlock.ensurePresent((ServerLevel) serverWorld, pos, blockState);
