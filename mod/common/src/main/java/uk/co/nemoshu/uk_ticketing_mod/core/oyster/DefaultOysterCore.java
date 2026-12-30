@@ -522,7 +522,8 @@ public final class DefaultOysterCore implements OysterCore {
             return processIncompleteExit(query, cardState, movements, station);
         }
         JourneyState journey = activeJourney.get();
-        LocalDate date = clock.railwayDate(query.tapTime());
+        LocalDate fareDate = clock.railwayDate(journey.originalTouchInTime());
+        LocalDate tapDate = clock.railwayDate(query.tapTime());
         Duration elapsedFromTouchIn = Duration.between(journey.originalTouchInTime(), query.tapTime());
 
         if (journey.origin().equals(station) && elapsedFromTouchIn.compareTo(SAME_STATION_CONTINUATION_LIMIT) < 0) {
@@ -558,8 +559,8 @@ public final class DefaultOysterCore implements OysterCore {
             Optional<SelectedFare> selectedFare = fareCalculator.minimumSingleFareAsSelected(
                     query.fareFinder(),
                     station,
-                    date,
-                    discount(cardState, date),
+                    fareDate,
+                    discount(cardState, fareDate),
                     travelcardContext(cardState, journey.originalTouchInTime()),
                     farePeak
             );
@@ -572,7 +573,7 @@ public final class DefaultOysterCore implements OysterCore {
             );
         }
 
-        Optional<Duration> maximumJourneyTime = maximumJourneyTime(query.fareFinder(), journey.origin(), station, date, query.tapTime());
+        Optional<Duration> maximumJourneyTime = maximumJourneyTime(query.fareFinder(), journey.origin(), station, tapDate, query.tapTime());
         if (maximumJourneyTime.isEmpty()) {
             return finish(query, OutcomeCategory.UNSUPPORTED, cardState, movements, OysterFailureReason.FARE_DATA_UNSUPPORTED);
         }
@@ -585,8 +586,8 @@ public final class DefaultOysterCore implements OysterCore {
                 query.fareFinder(),
                 journey,
                 station,
-                date,
-                discount(cardState, date),
+                fareDate,
+                discount(cardState, fareDate),
                 travelcardContext(cardState, journey.originalTouchInTime()),
                 farePeak
         );
