@@ -339,6 +339,8 @@ public final class BackOfficeJourneyHistoryProjector {
                 ));
             }
         }
+        // Compute balances in application order, then show the last credit at this touch first.
+        Collections.reverse(items);
         return items;
     }
 

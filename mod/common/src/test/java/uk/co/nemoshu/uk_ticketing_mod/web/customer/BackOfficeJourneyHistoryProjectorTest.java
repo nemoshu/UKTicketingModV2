@@ -140,15 +140,55 @@ final class BackOfficeJourneyHistoryProjectorTest {
                         new BalanceMovement(Money.ofPence(200), "FUL_REFUND")),
                 Optional.of(Money.ofPence(1700)), Optional.empty(), FirmwareTapRecordSource.DELEGATED);
         List<BackOfficeHistoryItem> unknown = projector.project(List.of(), List.of(bus));
-        assertEquals(List.of("Topped-up on touch in", "Nautilus helpline refund"),
+        assertEquals(List.of("Nautilus helpline refund", "Topped-up on touch in"),
                 unknown.stream().map(BackOfficeHistoryItem::action).toList());
-        assertEquals(List.of("£15.00", "£17.00"), unknown.stream().map(BackOfficeHistoryItem::balanceDisplay).toList());
+        assertEquals(List.of("£17.00", "£15.00"), unknown.stream().map(BackOfficeHistoryItem::balanceDisplay).toList());
         var known = projector.project(List.of(), List.of(tap(DeviceClass.STANDALONE_VALIDATOR,
                 OysterTapAction.FUL_ONLY, "gate", "A", TEN_AM,
                 List.of(new BalanceMovement(Money.ofPence(200), "FUL_REFUND")), Money.ofPence(1700)))).get(0);
         assertEquals("Nautilus helpline refund, A", known.action());
         assertEquals("+£2.00", known.chargeDisplay());
         assertTrue(known.journeyCharge().isEmpty());
+    }
+
+    @Test
+    void refusedTravelKeepsCreditsLastAppliedFirstWithTheirOwnBalances() {
+        var projector = new BackOfficeJourneyHistoryProjector(new RailwayClock());
+        var refused = new FirmwareTapRecord(Optional.of(CARD_NUMBER), new DeviceId("gate"),
+                DeviceClass.ENTRY_BARRIER, TEN_AM, 36, OutcomeCategory.INSUFFICIENT_BALANCE,
+                Optional.of(OysterTapAction.REJECTED), Optional.of(new StationId("A")), Optional.empty(),
+                List.of(new BalanceMovement(Money.ofPence(500), "FUL_TOP_UP"),
+                        new BalanceMovement(Money.ofPence(250), "FUL_REFUND")),
+                Optional.of(Money.ofPence(50)), Optional.empty(), FirmwareTapRecordSource.DELEGATED);
+
+        var items = projector.project(List.of(), List.of(refused));
+
+        assertEquals(List.of("Nautilus helpline refund, A", "Topped-up on touch in, A"),
+                items.stream().map(BackOfficeHistoryItem::action).toList());
+        assertEquals(List.of("+£2.50", "+£5.00"), items.stream().map(BackOfficeHistoryItem::chargeDisplay).toList());
+        assertEquals(List.of("£0.50", "-£2.00"), items.stream().map(BackOfficeHistoryItem::balanceDisplay).toList());
+        assertTrue(items.stream().allMatch(item -> item.occurredAt().equals(TEN_AM)
+                && item.journeyCharge().isEmpty() && item.details().isEmpty()));
+    }
+
+    @Test
+    void collectedRefundThenTopUpAtExitRetainTheirBalancesBeforeFareAdjustment() {
+        var projector = new BackOfficeJourneyHistoryProjector(new RailwayClock());
+        var entry = tap(OysterTapAction.TOUCH_IN, "entry", "A", TEN_AM,
+                Money.ofPence(-695), Money.ofPence(4305));
+        var exit = tap(DeviceClass.EXIT_BARRIER, OysterTapAction.TOUCH_OUT, "exit", "P", TEN_AM.plusSeconds(1200),
+                List.of(new BalanceMovement(Money.ofPence(250), "FUL_REFUND"),
+                        new BalanceMovement(Money.ofPence(500), "FUL_TOP_UP"),
+                        new BalanceMovement(Money.ofPence(475), "RAIL_FARE_ADJUSTMENT")), Money.ofPence(5530));
+
+        var items = projector.project(List.of(), List.of(entry, exit));
+
+        assertEquals(List.of("A to P", "Topped-up on touch in, P", "Nautilus helpline refund, P"),
+                items.stream().map(BackOfficeHistoryItem::action).toList());
+        assertEquals(List.of("£2.20", "+£5.00", "+£2.50"),
+                items.stream().map(BackOfficeHistoryItem::chargeDisplay).toList());
+        assertEquals(List.of("£55.30", "£50.55", "£45.55"),
+                items.stream().map(BackOfficeHistoryItem::balanceDisplay).toList());
     }
 
     @Test
