@@ -137,6 +137,11 @@ class HistoryFareAttributionIntegrationTest {
         run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM);
         run.tap(device(DeviceClass.PINK_READER, "pink", "A"), TEN_AM.plusSeconds(60));
         List<BackOfficeHistoryItem> items = web.project(List.of(), persisted(run));
+        var tram = items.stream().filter(item -> item.action().equals("Entered P tram stop"))
+                .findFirst().orElseThrow();
+        assertEquals("£1.75", tram.chargeDisplay());
+        assertEquals("£48.25", tram.balanceDisplay());
+        assertEquals(Optional.of(Money.ZERO), tram.journeyCharge());
         var cancelled = items.stream().filter(item -> item.action().startsWith("Previous touch in cancelled"))
                 .findFirst().orElseThrow();
         assertEquals("Previous touch in cancelled, A", cancelled.action());
