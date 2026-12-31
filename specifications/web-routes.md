@@ -22,13 +22,17 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
 (3) An identifier that a segment names must be no longer than —
 
-  (a) 32,767 characters, where it is the configuration number of a device named by `{item}` in a `devices` route of section 3(6), and
+  (a) 32,767 characters, where it is the configuration number of a device named by `{item}` in a `devices` route of section 3(6),
 
-  (b) 256 UTF-16 code units, where it is any other identifier that the mod stores.
+  (b) 250 characters, where it is the identifier of a fare data snapshot or of a fare data draft,
 
-(4) Where a segment encodes several values, as `{item}` does for a fare data draft collection under section 3(10), subsection (3)(b) applies to each value that is an identifier, and not to the segment.
+  (c) 187 bytes when encoded in UTF-8, where it is a card number, and
 
-(5) An administrator form that would store an identifier longer than its bound under subsection (3) must be refused, with a message to the administrator, and must change no stored data. The identifier must not be shortened or rewritten. Consumers: the creation and edit handlers of `WebTicketingServlet` and the services they call.
+  (d) 256 UTF-16 code units, where it is any other identifier that the mod stores.
+
+(4) Where a segment encodes several values, as `{item}` does for a fare data draft collection under section 3(10), subsection (3) applies to each value that is an identifier, and not to the segment.
+
+(5) A submission of an administrator form that would store an identifier longer than its bound under subsection (3) must be refused, with a message to the administrator, and must change no stored data. The identifier must not be shortened or rewritten. Consumers: the creation and edit handlers of `WebTicketingServlet` and the services they call.
 
 (6) For data used with `v0.1.0-alpha.1` (section 3(5) of the Technical Specifications Act), subsections (3) to (5) have these effects —
 
@@ -38,7 +42,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
   (c) a record whose identifier is longer than its bound stays stored and can be read, but a route that names it need not be served until the record is created again with an identifier within the bound.
 
-  [Explanatory Note: the bound in subsection (3)(a) is the limit on configuration numbers entered in the game. Other identifiers are not entered in the game, and real operator identifiers are short. A configuration number only contains characters that need no percent-encoding, so its route is no longer than the characters it holds. Other identifiers can contain any characters, and an identifier of 256 units is at most 2,304 bytes when percent-encoded. A fare data draft item is the Base64 encoding of its values. Import of identifiers is governed by the configuration import specification (area 3).]
+  [Explanatory Note: the bound in subsection (3)(a) is the limit on configuration numbers entered in the game. Other identifiers are not entered in the game, and real operator identifiers are short. A snapshot or draft is stored in a file named by its identifier followed by `.json`, and a card in a file named by the Base64 encoding of its number followed by `.json`; the bounds in subsection (3)(b) and (c) are the longest identifiers whose file name fits the limit of 255 bytes that file systems commonly set. A configuration number only contains characters that need no percent-encoding, so its route is no longer than the characters it holds. Other identifiers can contain any characters, and an identifier of 256 units is at most 2,304 bytes when percent-encoded. A fare data draft item is the Base64 encoding of its values. Import of identifiers is governed by the configuration import specification (area 3).]
 
 ## Section 2 - Web server configuration
 
@@ -293,7 +297,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | Section 3(2) and (2A) | **Not yet implemented.** Appendix 1 allows the departure. The rows for `/`, `/fare-finder` and `/fare-finder/single` are unchanged and were assessed with the rest of section 3 |
 | Section 3, except as above | **Inspection** of `doGet`, `doPost` and the path parsers of `WebTicketingServlet`. The tables were compiled from the parsers' literal segments by a script and checked against each dispatch branch. **Result of performing the check:** for `/`, `/admin/login` and the manual routes, the smoke's first boot |
 | Section 1(3)–(5) and section 2(8A)–(8C) | **Not yet implemented.** Appendix 1(2A) allows the departure from section 1(5) and section 2(8A). **Inspection** of `main` at `9f390cf`: `WebTicketingServer.start()` constructs `new Server(InetSocketAddress)`, whose connector has the default `HttpConfiguration` and a request header size of 8,192 bytes; travelcard, concession, tram-stop, card, linkage and route candidate identifiers are checked only for being blank; configuration numbers, bus routes and draft identifiers match `[A-Za-z0-9_.-]+` with no length bound. A request over the limit is refused by the server library before the servlet runs, so it changes no stored data |
-| Section 1(6) | **Not yet checked.** The Implementation Secretary is to confirm that no identifier in the shipped and example data is longer than its bound |
+| Section 1(6) | **Result of performing the check:** the Implementation Secretary matched the four jars and the published example of `v0.1.0-alpha.1` against the release, and checked the migrated bundle and the dated example at `9f390cf`. Every identifier is 43 UTF-16 code units or fewer. The only strings longer than 256 units are two explanatory passages in the network report, which are not identifiers. The check makes no assumption about identifiers chosen in existing worlds, which subsection (6)(c) covers |
 | Section 3(1A) | **Inspection** of `main` at `1451a62`: no further route is served, so nothing on `main` relies on it |
 | Section 3(12), stored data | **Result of performing the check:** conforms at `main` `1451a62`. At `5aa6f9cd` a request with a valid administrator session for an unlisted route below an existing fare data draft received 404 Not Found but updated the session's stored `lastSeenAt`; a session record is stored data. #52, merged as `1451a62`, recognises the route and method before a session is renewed. `WebTicketingServletSessionRouteTest` compares the stored session bytes before and after unlisted requests and passed in build matrix run 51989565660 on the reviewed head, whose tree is the merged tree |
 
