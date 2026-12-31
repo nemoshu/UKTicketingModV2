@@ -2,7 +2,7 @@
 
 ## Explanatory Note
 
-**Area:** area 2 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: local server configuration, address and route map. **Edition:** fourth edition. It inserts section 3(1A), which lets a build serve a further route that another specification of the project, or an implementation plan that governs the work, requires of that build, and changes sections 3(1) and 3(12) to refer to it. It adds rows to Appendix 2. The third edition recast the opening words of section 2(10) and section 3(2) to (11), and paragraphs (a) and (b) of section 3(3), without changing any requirement. **Takes effect:** when laid. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `5c0960a4e1f7efe906a950440cbd8c655b1e0801`; for the provisions this edition inserts or changes, and the Appendix 2 rows it adds, `main` at `1451a62`.
+**Area:** area 2 of the [specification programme](https://github.com/nemoshu/secretariat/blob/main/programmes/uk-ticketing-mod.md), designated by the developer on 15 December 2026: local server configuration, address and route map. **Edition:** fifth edition. It inserts section 1(3) to (6), which bound the length of an identifier that a segment names, and section 2(8A) to (8C), which require the web server to accept a request for every route it generates for identifiers within those bounds. It adds a departure to Appendix 1 and rows to Appendix 2. The fourth edition inserted section 3(1A), which lets a build serve a further route that another specification of the project, or an implementation plan that governs the work, requires of that build, changed sections 3(1) and 3(12) to refer to it, and added rows to Appendix 2. The third edition recast the opening words of section 2(10) and section 3(2) to (11), and paragraphs (a) and (b) of section 3(3), without changing any requirement. **Takes effect:** when laid. **Made by:** the Secretary of Programming, acting as the Infrastructure Secretary. **Verified against:** `main` at `5c0960a4e1f7efe906a950440cbd8c655b1e0801`; for the provisions the fourth edition inserted or changed, and the Appendix 2 rows it added, `main` at `1451a62`; for the provisions this edition inserts, its Appendix 1 departure and its Appendix 2 rows, `main` at `9f390cf08839b47201b53359d4584ca60030c63a`.
 
 This specification states where the web server listens, how its configuration file is read, and which routes it serves with which methods. It does not specify what a page shows or does: the Fare Finder, Back-office, Admin Back-office and Audience and Interaction Standards Orders specify that, with the configuration import specification (area 3) for the import workflow. Access to a route (sign-in, session and request checks) is governed by those Orders and is not specified here. The location of the world's ticketing directory and the stored formats are area 4. The content of the user manual is area 7.
 
@@ -19,6 +19,30 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
   "**web configuration file**" means `web/config.json` in the world's ticketing directory. Consumer: `WorldTicketingDirectory.webConfigFile()`.
 
 (2) This specification applies to every target listed under `implemented` in `ci/targets.json`. The web server is in the shared module `common`; the start and stop of the server are in each target's `MinecraftWebServerLifecycle`.
+
+(3) An identifier that a segment names must be no longer than —
+
+  (a) 32,767 characters, where it is the configuration number of a device named by `{item}` in a `devices` route of section 3(6),
+
+  (b) 250 characters, where it is the identifier of a fare data snapshot or of a fare data draft,
+
+  (c) 187 bytes when encoded in UTF-8, where it is a card number, and
+
+  (d) 256 UTF-16 code units, where it is any other identifier that the mod stores.
+
+(4) Where a segment encodes several values, as `{item}` does for a fare data draft collection under section 3(10), subsection (3) applies to each value that is an identifier, and not to the segment.
+
+(5) A submission of an administrator form that would store an identifier longer than its bound under subsection (3) must be refused, with a message to the administrator, and must change no stored data. The identifier must not be shortened or rewritten. Consumers: the creation and edit handlers of `WebTicketingServlet` and the services they call.
+
+(6) For data used with `v0.1.0-alpha.1` (section 3(5) of the Technical Specifications Act), subsections (3) to (5) have these effects —
+
+  (a) an identifier within its bound is unaffected,
+
+  (b) no identifier is shortened or rewritten, and
+
+  (c) a record whose identifier is longer than its bound stays stored and can be read, but a route that names it need not be served until the record is created again with an identifier within the bound.
+
+  [Explanatory Note: the bound in subsection (3)(a) is the limit on configuration numbers entered in the game. Other identifiers are not entered in the game, and real operator identifiers are short. A snapshot or draft is stored in a file named by its identifier followed by `.json`, and a card in a file named by the Base64 encoding of its number followed by `.json`; the bounds in subsection (3)(b) and (c) are the longest identifiers whose file name fits the limit of 255 bytes that file systems commonly set. The mod only generates card numbers, of ten digits, when a card is issued; every other input of a card number refers to a card that is already stored, and is refused if there is none, so no other input can store a card number longer than its bound. A configuration number only contains characters that need no percent-encoding, so its route is no longer than the characters it holds. Other identifiers can contain any characters, and an identifier of 256 units is at most 2,304 bytes when percent-encoded. A fare data draft item is the Base64 encoding of its values. Import of identifiers is governed by the configuration import specification (area 3).]
 
 ## Section 2 - Web server configuration
 
@@ -51,6 +75,14 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 (8) Where `enabled` is true, the web server must listen on `host` and `port`, and on no other address or port, and serve the routes of section 3 from the root path. Consumer: `WebTicketingServer.start()`.
 
   [Explanatory Note: `basePath` is kept in the file so that a later edition can allow serving the pages below another path. The pages link to absolute routes, so no other value works at present.]
+
+(8A) The web server must accept a request whose request line and header fields together are no more than 65,536 bytes. Consumer: `WebTicketingServer.start()`.
+
+(8B) A route that the web server generates, in a link, a form or a redirect, for identifiers within their bounds under section 1(3) must be no more than 49,152 bytes after percent-encoding.
+
+(8C) A request that the web server does not accept because of its size must change no stored data.
+
+  [Explanatory Note: subsection (8B) leaves 16,384 bytes of the limit in subsection (8A) for the method, the protocol version and the header fields of an ordinary request. The longest route generated within the bounds is a device route of section 3(6), at about 32,800 bytes. The default limit of the server library, 8,192 bytes, does not meet subsection (8A).]
 
 (9) The web server must stop when the game server stops. Consumer: the `SERVER_STOPPING` handler of `MinecraftWebServerLifecycle`.
 
@@ -227,7 +259,7 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 
 ## Appendix 1 - Conformity of existing work
 
-(1) Existing work must conform to section 3(2) and (2A) by the end of 8 January 2027. It must conform to every other requirement of this specification when the requirement takes effect.
+(1) Existing work must conform to section 3(2) and (2A) by the end of 8 January 2027, and to section 1(5) and section 2(8A) by the end of 14 January 2027. It must conform to every other requirement of this specification when the requirement takes effect.
 
 (2) This departure is allowed for each of the four routes until a change that serves that route as section 3(2) requires is merged, and in any case no later than the end of 8 January 2027 (section 9(3) of the Technical Specifications Act) —
 
@@ -239,6 +271,17 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | Who must remedy it | The Implementation Secretary |
 | Work required | Serve the two new pages and the two redirects, and point the links of the Fare Finder at the new pages. The combined page and the redirects must be merged in the same change |
 | Evidence required | A test that requests each of the four routes from a running web server and checks its status, and its `Location` where it is a redirect; and the assessment under section 7(4) of the Technical Specifications Act on the pull request |
+
+(2A) This departure is allowed until a change that meets section 1(5) and section 2(8A) is merged, and in any case no later than the end of 14 January 2027 (section 9(3) of the Technical Specifications Act) —
+
+| Matter | Allowance |
+|---|---|
+| Provisions affected | Section 1(5) and section 2(8A) |
+| Revision | `main` at `9f390cf08839b47201b53359d4584ca60030c63a`, and later revisions so far as they keep the same connector and creation handlers |
+| Departure | The web server keeps the server library's default limit of 8,192 bytes for the request line and header fields, and administrator forms store identifiers of any length that is not blank |
+| Who must remedy it | The Implementation Secretary |
+| Work required | Set the limit in section 2(8A) on the connector, and refuse an identifier over its bound in every administrator form that stores one, as section 1(5) requires |
+| Evidence required | A test that requests a device route for a configuration number of 32,767 characters from a running web server and receives the page; a test of each refusal under section 1(5) that compares the stored data before and after; and the assessment under section 7(4) of the Technical Specifications Act on the pull request |
 
 (3) No other departure is allowed.
 
@@ -253,6 +296,8 @@ Text in square brackets marked "Explanatory Note" explains and does not bind. A 
 | Section 2(5)–(9) | **Inspection** of `WebTicketingServer` and `MinecraftWebServerLifecycle` in each of the four targets, which are the same in the provisions concerned. The started case is also shown by the smoke's log line `UK Ticketing web server listening at http://127.0.0.1:8765/` |
 | Section 3(2) and (2A) | **Not yet implemented.** Appendix 1 allows the departure. The rows for `/`, `/fare-finder` and `/fare-finder/single` are unchanged and were assessed with the rest of section 3 |
 | Section 3, except as above | **Inspection** of `doGet`, `doPost` and the path parsers of `WebTicketingServlet`. The tables were compiled from the parsers' literal segments by a script and checked against each dispatch branch. **Result of performing the check:** for `/`, `/admin/login` and the manual routes, the smoke's first boot |
+| Section 1(3)–(5) and section 2(8A)–(8C) | **Not yet implemented.** Appendix 1(2A) allows the departure from section 1(5) and section 2(8A). **Inspection** of `main` at `9f390cf`: `WebTicketingServer.start()` constructs `new Server(InetSocketAddress)`, whose connector has the default `HttpConfiguration` and a request header size of 8,192 bytes; travelcard, concession, tram-stop, card, linkage and route candidate identifiers are checked only for being blank; configuration numbers, bus routes and draft identifiers match `[A-Za-z0-9_.-]+` with no length bound. A request over the limit is refused by the server library before the servlet runs, so it changes no stored data |
+| Section 1(6) | **Result of performing the check:** the Implementation Secretary matched the four jars and the published example of `v0.1.0-alpha.1` against the release, and checked the migrated bundle and the dated example at `9f390cf`. Every identifier is 43 UTF-16 code units or fewer. The only strings longer than 256 units are two explanatory passages in the network report, which are not identifiers. The check makes no assumption about identifiers chosen in existing worlds, which subsection (6)(c) covers |
 | Section 3(1A) | **Inspection** of `main` at `1451a62`: no further route is served, so nothing on `main` relies on it |
 | Section 3(12), stored data | **Result of performing the check:** conforms at `main` `1451a62`. At `5aa6f9cd` a request with a valid administrator session for an unlisted route below an existing fare data draft received 404 Not Found but updated the session's stored `lastSeenAt`; a session record is stored data. #52, merged as `1451a62`, recognises the route and method before a session is renewed. `WebTicketingServletSessionRouteTest` compares the stored session bytes before and after unlisted requests and passed in build matrix run 51989565660 on the reviewed head, whose tree is the merged tree |
 
