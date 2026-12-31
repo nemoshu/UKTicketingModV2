@@ -399,7 +399,7 @@ public final class AdminBackOfficeService {
     }
 
     public AdminCardSummary card(String cardNumberText, Instant now) {
-        CardNumber cardNumber = new CardNumber(required(cardNumberText, "card number"));
+        CardNumber cardNumber = new CardNumber(requiredIdentifier(cardNumberText, "card number"));
         OysterCardState cardState = cardRepository.find(cardNumber)
                 .orElseThrow(() -> new IllegalArgumentException("Card number is not recognised."));
         return new AdminCardSummary(
@@ -414,7 +414,7 @@ public final class AdminBackOfficeService {
     }
 
     public AdminCardHistory cardHistory(String cardNumberText, Optional<String> selectedPeriodId, Instant now) {
-        CardNumber cardNumber = new CardNumber(required(cardNumberText, "card number"));
+        CardNumber cardNumber = new CardNumber(requiredIdentifier(cardNumberText, "card number"));
         if (cardRepository.find(cardNumber).isEmpty()) {
             throw new IllegalArgumentException("Card number is not recognised.");
         }
@@ -499,7 +499,7 @@ public final class AdminBackOfficeService {
     }
 
     private CardNumber requireExistingCard(String cardNumberText) {
-        CardNumber cardNumber = new CardNumber(required(cardNumberText, "card number"));
+        CardNumber cardNumber = new CardNumber(requiredIdentifier(cardNumberText, "card number"));
         if (cardRepository.find(cardNumber).isEmpty()) {
             throw new IllegalArgumentException("Card number is not recognised.");
         }

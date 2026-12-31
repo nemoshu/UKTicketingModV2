@@ -573,7 +573,7 @@ public final class WebTicketingServlet extends HttpServlet {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
-        String cardNumber = param(request, "cardNumber");
+        String cardNumber = identifierParam(request, "cardNumber");
         try {
             services.customerBackOfficeService().associateCard(
                     context.get().account().customerId(),
@@ -638,7 +638,8 @@ public final class WebTicketingServlet extends HttpServlet {
                     Instant.now()
             );
             renderHtml(response, "customer-card.html", Map.of(
-                    "cardNumber", cardNumber.get().value(),
+                    "cardNumber", AdminIdentifierList.label(cardNumber.get().value()),
+                    "cardUrlPart", urlPart(cardNumber.get().value()),
                     "message", message,
                     "balance", PomMoneyFormatter.pounds(summary.cardState().balance()),
                     "status", summary.cardState().terminated() ? "Terminated" : "Active",
@@ -671,7 +672,8 @@ public final class WebTicketingServlet extends HttpServlet {
         try {
             services.customerBackOfficeService().summary(context.get().account().customerId(), cardNumber.get(), Instant.now());
             renderHtml(response, "customer-top-up.html", Map.of(
-                    "cardNumber", cardNumber.get().value(),
+                    "cardNumber", AdminIdentifierList.label(cardNumber.get().value()),
+                    "cardUrlPart", urlPart(cardNumber.get().value()),
                     "csrf", context.get().session().csrfToken(),
                     "message", message
             ), Map.of(
@@ -730,7 +732,8 @@ public final class WebTicketingServlet extends HttpServlet {
             services.customerBackOfficeService().summary(context.get().account().customerId(), cardNumber.get(), Instant.now());
             String submittedStartDate = param(request, "startDate");
             renderHtml(response, "customer-travelcards.html", Map.of(
-                    "cardNumber", cardNumber.get().value(),
+                    "cardNumber", AdminIdentifierList.label(cardNumber.get().value()),
+                    "cardUrlPart", urlPart(cardNumber.get().value()),
                     "csrf", context.get().session().csrfToken(),
                     "message", message,
                     "startDate", submittedStartDate.isBlank()
@@ -824,7 +827,8 @@ public final class WebTicketingServlet extends HttpServlet {
             BackOfficeHistoryPeriod available = history.periods().stream()
                     .filter(period -> period.periodId().equals("eight-weeks")).findFirst().orElseThrow();
             renderHtml(response, "customer-history.html", Map.of(
-                    "cardNumber", cardNumber.get().value(),
+                    "cardNumber", AdminIdentifierList.label(cardNumber.get().value()),
+                    "cardUrlPart", urlPart(cardNumber.get().value()),
                     "message", message,
                     "fromDate", request.getParameter("from") == null
                             ? historyDate(history.selectedPeriod().startInclusive()) : param(request, "from"),
@@ -6889,7 +6893,7 @@ public final class WebTicketingServlet extends HttpServlet {
         if (context.isEmpty()) {
             return;
         }
-        String cardNumber = param(request, "cardNumber");
+        String cardNumber = identifierParam(request, "cardNumber");
         if (!cardNumber.isBlank()) {
             redirect(request, response, "/admin/cards/" + urlPart(cardNumber));
             return;
@@ -6939,7 +6943,7 @@ public final class WebTicketingServlet extends HttpServlet {
                     context.get(),
                     "Disable Card",
                     "Nautilus Card",
-                    cardNumber.get().value(),
+                    AdminIdentifierList.label(cardNumber.get().value()),
                     "The card will be permanently disabled when next presented.",
                     cardPath + "/disable",
                     cardPath,
@@ -7002,7 +7006,7 @@ public final class WebTicketingServlet extends HttpServlet {
         try {
             AdminCardSummary summary = services.adminBackOfficeService().card(cardNumber.get().value(), Instant.now());
             renderHtml(response, "admin-card.html", Map.of(
-                    "cardNumber", cardNumber.get().value(),
+                    "cardNumber", AdminIdentifierList.label(cardNumber.get().value()),
                     "cardUrlPart", urlPart(cardNumber.get().value()),
                     "csrf", context.get().session().csrfToken(),
                     "message", message,
@@ -7044,7 +7048,7 @@ public final class WebTicketingServlet extends HttpServlet {
                     Instant.now()
             );
             renderHtml(response, "admin-card-history.html", Map.of(
-                    "cardNumber", cardNumber.get().value(),
+                    "cardNumber", AdminIdentifierList.label(cardNumber.get().value()),
                     "cardUrlPart", urlPart(cardNumber.get().value())
             ), Map.of(
                     "periodOptions", periodOptionsFragment(history.journeys()),
@@ -7081,7 +7085,7 @@ public final class WebTicketingServlet extends HttpServlet {
             redirect(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()));
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            adminCardSummary(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()),
+            adminCardSummary(request, response, "/admin/cards/" + cardNumber.get().value(),
                     exception.getMessage(), AdminFormValues.submittedBuilder()
                             .value("amount", param(request, "amount")).build());
         }
@@ -7115,7 +7119,7 @@ public final class WebTicketingServlet extends HttpServlet {
             redirect(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()));
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            adminCardSummary(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()),
+            adminCardSummary(request, response, "/admin/cards/" + cardNumber.get().value(),
                     exception.getMessage(), AdminFormValues.submittedBuilder()
                             .value("concessionClassId", identifierParam(request, "concessionClassId"))
                             .value("validFrom", param(request, "validFrom")).build());
@@ -7155,7 +7159,7 @@ public final class WebTicketingServlet extends HttpServlet {
             redirect(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()));
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            adminCardSummary(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()), exception.getMessage());
+            adminCardSummary(request, response, "/admin/cards/" + cardNumber.get().value(), exception.getMessage());
         }
     }
 
@@ -8386,7 +8390,7 @@ public final class WebTicketingServlet extends HttpServlet {
         StringBuilder html = new StringBuilder("<table><thead><tr><th>Card number</th><th></th></tr></thead><tbody>");
         for (CardNumber card : cards) {
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(card.value()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(card.value())))
                     .append("</td><td><a href=\"/customer/cards/")
                     .append(urlPart(card.value()))
                     .append("\">Open</a></td></tr>");
@@ -10569,7 +10573,7 @@ public final class WebTicketingServlet extends HttpServlet {
             html.append("<a href=\"/admin/cards/")
                     .append(urlPart(card.value()))
                     .append("\">")
-                    .append(HtmlTemplateRenderer.escape(card.value()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(card.value())))
                     .append("</a>");
         }
         return html.toString();

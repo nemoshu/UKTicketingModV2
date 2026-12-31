@@ -8,7 +8,7 @@
 </head>
 <body>
 <main class="shell wide">
-    <p><a href="/customer/cards/{{cardNumber}}">Card {{cardNumber}}</a></p>
+    <p><a href="/customer/cards/{{cardUrlPart}}">Card {{cardNumber}}</a></p>
     <header class="bar">
         <h1>History</h1>
         <button class="secondary history-toggle-all" type="button" id="toggle-details" aria-expanded="false">Show all charging detail</button>
@@ -16,7 +16,7 @@
     <p>Your journey history details are available for a maximum of eight weeks.</p>
     <p>To view more than seven days worth of data, please select 'custom date range'.</p>
     <p class="message" role="status" aria-live="polite">{{message}}</p>
-    <form class="form inline-form history-range-form" method="get" action="/customer/cards/{{cardNumber}}/history">
+    <form class="form inline-form history-range-form" method="get" action="/customer/cards/{{cardUrlPart}}/history">
         <label>Date range
             <select name="period" id="history-period">
                 {{periodOptions}}

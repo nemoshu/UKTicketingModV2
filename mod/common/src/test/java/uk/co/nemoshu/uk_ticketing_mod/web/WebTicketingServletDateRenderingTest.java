@@ -55,7 +55,8 @@ final class WebTicketingServletDateRenderingTest {
         assertFalse(failedHtml.contains("11:30:00 BST"));
 
         String form = new HtmlTemplateRenderer().renderWithTrustedHtml("customer-travelcards.html",
-                Map.of("cardNumber", "1234567890", "csrf", "token", "message", "",
+                Map.of("cardNumber", "1234567890", "cardUrlPart", "1234567890",
+                "csrf", "token", "message", "",
                         "startDate", "2026-10-19"),
                 Map.of("productOptions", "<option value=\"weekly\">Weekly</option>"));
         assertTrue(form.contains("type=\"date\" name=\"startDate\" value=\"2026-10-19\""));
