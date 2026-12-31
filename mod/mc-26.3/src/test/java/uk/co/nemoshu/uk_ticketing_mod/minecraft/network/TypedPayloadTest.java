@@ -16,6 +16,63 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TypedPayloadTest {
     @Test
+    void managedIdentifiersRoundTripAtFieldBoundaries() {
+        for (int units : new int[]{127, 128, 129, 32_767}) {
+            String number = "N".repeat(units);
+            String suffix = "😀".repeat((units - 1) / 2) + "x".repeat((units - 1) % 2);
+            var effective = new DeviceConfigurationPayloads.EffectiveConfiguration(
+                    "BUS", "S" + suffix, "B" + suffix, "R" + suffix);
+            String message = DeviceConfigurationPayloads.bindingConfirmation(number);
+            roundTrip(DeviceConfigurationPayloads.Save.CODEC, new DeviceConfigurationPayloads.Save(
+                    BlockPos.ZERO, "BUS", "", "", true, "", "", "", "", number));
+            roundTrip(DeviceConfigurationPayloads.Result.CODEC,
+                    new DeviceConfigurationPayloads.Result(true, message, Optional.of(effective)));
+        }
+    }
+
+    @Test
+    void saveLimitCountsTheWholeEncodedPacketInBytes() {
+        for (int units : new int[]{32_745, 32_746, 32_767}) {
+            var save = new DeviceConfigurationPayloads.Save(BlockPos.ZERO, "BUS", "", "", true,
+                    "", "", "", "", "N".repeat(units));
+            var buf = buffer();
+            try {
+                DeviceConfigurationPayloads.Save.CODEC.encode(buf, save);
+                // BUS with the six local fields empty uses 22 bytes including the number prefix.
+                assertEquals(units + 22, buf.readableBytes());
+                assertEquals(units == 32_745, save.fitsSavePacket());
+                assertEquals("N".repeat(units), save.configurationNumber());
+            } finally {
+                buf.release();
+            }
+        }
+    }
+
+    @Test
+    void localFieldsAndResultModeKeepTheirLimits() {
+        String ok = "x".repeat(128);
+        roundTrip(DeviceConfigurationPayloads.Save.CODEC, new DeviceConfigurationPayloads.Save(
+                BlockPos.ZERO, ok, ok, ok, true, ok, ok, ok, ok, ""));
+        var buf = buffer();
+        try {
+            for (int field = 0; field < 7; field++) {
+                buf.clear();
+                String[] fields = {"BUS", "", "", "", "", "", ""};
+                fields[field] = "x".repeat(129);
+                var save = new DeviceConfigurationPayloads.Save(BlockPos.ZERO, fields[0], fields[1],
+                        fields[2], true, fields[3], fields[4], fields[5], fields[6], "");
+                assertThrows(RuntimeException.class, () -> DeviceConfigurationPayloads.Save.CODEC.encode(buf, save));
+            }
+            buf.clear();
+            DeviceConfigurationPayloads.writeEffectiveConfiguration(buf,
+                    new DeviceConfigurationPayloads.EffectiveConfiguration("M".repeat(129), "", "", ""));
+            assertThrows(RuntimeException.class, () -> DeviceConfigurationPayloads.readEffectiveConfiguration(buf));
+        } finally {
+            buf.release();
+        }
+    }
+
+    @Test
     void catalogueSelectionsReturnTheEntireKey() {
         for (String action : List.of("preview_travelcard", "concession")) {
             roundTrip(PomPayloads.Command.CODEC, new PomPayloads.Command(BlockPos.ZERO, action, "é".repeat(129)));

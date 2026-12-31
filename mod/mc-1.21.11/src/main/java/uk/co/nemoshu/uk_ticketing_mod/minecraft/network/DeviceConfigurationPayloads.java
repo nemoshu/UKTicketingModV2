@@ -13,7 +13,9 @@ import uk.co.nemoshu.uk_ticketing_mod.minecraft.service.ValidationDeviceBindingR
 import uk.co.nemoshu.uk_ticketing_mod.web.service.AdminPublishedFareDataReferences;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -27,6 +29,7 @@ import java.util.Optional;
 
 public final class DeviceConfigurationPayloads {
     public static final int MAX_TEXT_LENGTH = 128;
+    public static final int MAX_IDENTIFIER_LENGTH = 32_767;
     public static final CustomPacketPayload.Type<Save> SAVE = new CustomPacketPayload.Type<>(UKTicketingMod.id("device_config_save"));
     public static final CustomPacketPayload.Type<Result> RESULT = new CustomPacketPayload.Type<>(UKTicketingMod.id("device_config_result"));
 
@@ -44,11 +47,23 @@ public final class DeviceConfigurationPayloads {
                     buf.writeUtf(value.routeId(), MAX_TEXT_LENGTH);
                     buf.writeUtf(value.driverSessionId(), MAX_TEXT_LENGTH);
                     buf.writeUtf(value.farewiseJourneyId(), MAX_TEXT_LENGTH);
-                    buf.writeUtf(value.configurationNumber(), MAX_TEXT_LENGTH);
+                    buf.writeUtf(value.configurationNumber(), MAX_IDENTIFIER_LENGTH);
                 }, buf -> new Save(buf.readBlockPos(), buf.readUtf(MAX_TEXT_LENGTH),
                         buf.readUtf(MAX_TEXT_LENGTH), buf.readUtf(MAX_TEXT_LENGTH), buf.readBoolean(),
                         buf.readUtf(MAX_TEXT_LENGTH), buf.readUtf(MAX_TEXT_LENGTH), buf.readUtf(MAX_TEXT_LENGTH),
-                        buf.readUtf(MAX_TEXT_LENGTH), buf.readUtf(MAX_TEXT_LENGTH)));
+                        buf.readUtf(MAX_TEXT_LENGTH), buf.readUtf(MAX_IDENTIFIER_LENGTH)));
+
+        public boolean fitsSavePacket() {
+            // Measure the full encoded body, including UTF-8 bytes and length prefixes.
+            // This codec uses only positions, strings and a flag, with no registry lookups.
+            var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+            try {
+                CODEC.encode(buf, this);
+                return buf.readableBytes() <= 32_767;
+            } finally {
+                buf.release();
+            }
+        }
 
         @Override
         public Type<Save> type() { return SAVE; }
@@ -114,7 +129,7 @@ public final class DeviceConfigurationPayloads {
                 new ValidationDeviceBindingResolver(
                         ServerTicketingServices.forServer(player.level().getServer()).validationDeviceConfigurationRepository()
                 ).bind(device.form(), bindingNumber.get(), device::applyConfiguration);
-                sendResult(player, true, "Device bound to configuration " + bindingNumber.get() + ".", device);
+                sendResult(player, true, bindingConfirmation(bindingNumber.get()), device);
             } catch (IllegalArgumentException exception) {
                 sendResult(player, false, exception.getMessage());
             }
@@ -209,6 +224,13 @@ public final class DeviceConfigurationPayloads {
         }
     }
 
+    static String bindingConfirmation(String number) {
+        // Keep the confirmation within the message limit even for a full-length identifier.
+        return number.length() <= MAX_TEXT_LENGTH
+                ? "Device bound to configuration " + number + "."
+                : "Device bound to configuration.";
+    }
+
     public static void writeEffectiveConfiguration(FriendlyByteBuf buf, EffectiveConfiguration value) {
         buf.writeUtf(value.mode());
         buf.writeUtf(value.stationId());
@@ -219,9 +241,9 @@ public final class DeviceConfigurationPayloads {
     public static EffectiveConfiguration readEffectiveConfiguration(FriendlyByteBuf buf) {
         return new EffectiveConfiguration(
                 buf.readUtf(MAX_TEXT_LENGTH),
-                buf.readUtf(MAX_TEXT_LENGTH),
-                buf.readUtf(MAX_TEXT_LENGTH),
-                buf.readUtf(MAX_TEXT_LENGTH)
+                buf.readUtf(MAX_IDENTIFIER_LENGTH),
+                buf.readUtf(MAX_IDENTIFIER_LENGTH),
+                buf.readUtf(MAX_IDENTIFIER_LENGTH)
         );
     }
 

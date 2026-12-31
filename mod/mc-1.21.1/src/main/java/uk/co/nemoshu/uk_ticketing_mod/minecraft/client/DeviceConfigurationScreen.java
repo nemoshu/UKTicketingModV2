@@ -115,7 +115,8 @@ public final class DeviceConfigurationScreen extends AbstractContainerScreen<Dev
                     y + DeviceConfigurationPresentation.ROW_ONE_FIELD_Y,
                     DeviceConfigurationPresentation.FULL_WIDTH,
                     configurationNumber,
-                    "Configuration number"
+                    "Configuration number",
+                    DeviceConfigurationPayloads.MAX_IDENTIFIER_LENGTH
             );
         }
         if (fields.label()) {
@@ -207,8 +208,12 @@ public final class DeviceConfigurationScreen extends AbstractContainerScreen<Dev
     }
 
     private EditBox field(int x, int y, int width, String text, String label) {
+        return field(x, y, width, text, label, DeviceConfigurationPayloads.MAX_TEXT_LENGTH);
+    }
+
+    private EditBox field(int x, int y, int width, String text, String label, int maxLength) {
         EditBox field = new EditBox(font, x, y, width, 20, Component.literal(label));
-        field.setMaxLength(DeviceConfigurationPayloads.MAX_TEXT_LENGTH);
+        field.setMaxLength(maxLength);
         field.setValue(text == null ? "" : text);
         addRenderableWidget(field);
         return field;
@@ -285,12 +290,17 @@ public final class DeviceConfigurationScreen extends AbstractContainerScreen<Dev
             setStatus(false, validationMessage.get());
             return;
         }
-        setStatus(true, "Applying setup...");
-        ClientPlayNetworking.send(new DeviceConfigurationPayloads.Save(menu.pos(), selectedMode,
+        var request = new DeviceConfigurationPayloads.Save(menu.pos(), selectedMode,
                 managedBinding ? "" : stationId, managedBinding ? "" : displayLabel, acceptsOyster,
                 managedBinding ? "" : busId, managedBinding ? "" : routeId,
                 managedBinding ? "" : driverSessionId, managedBinding ? "" : farewiseJourneyId,
-                managedBinding ? configurationNumber : ""));
+                managedBinding ? configurationNumber : "");
+        if (!request.fitsSavePacket()) {
+            setStatus(false, "Configuration number too long to send.");
+            return;
+        }
+        setStatus(true, "Applying setup...");
+        ClientPlayNetworking.send(request);
     }
 
     private static String text(String value) {
