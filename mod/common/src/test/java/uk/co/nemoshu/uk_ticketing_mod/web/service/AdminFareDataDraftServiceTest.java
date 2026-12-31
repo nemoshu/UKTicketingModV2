@@ -165,6 +165,72 @@ final class AdminFareDataDraftServiceTest {
     }
 
     @Test
+    void reportsUnknownStationsAlongsideMissingGroupDetails() {
+        var service = new AdminFareDataDraftService(directory, new RailwayClock());
+        var draft = service.createBlankDraft("Groups", NOW);
+        var result = service.upsertStationGroup(draft.draftId(), "", "", "missing", NOW);
+        assertFalse(result.accepted());
+        assertEquals(List.of("groupId", "purpose", "stationIds"),
+                result.messages().stream().map(message -> message.path()).toList());
+        assertEquals("missing", result.preservedFormValues().value("stationIds"));
+        assertEquals(draft.snapshotCopy(), service.draft(draft.draftId()).orElseThrow().snapshotCopy());
+    }
+
+    @Test
+    void checksTheOriginalCapAndDuplicateKeyEvenWhenTheAmountIsInvalid() {
+        new JsonFareDataSnapshotStore(directory).publishStrictAdminSubmission(adminSnapshot());
+        var service = new AdminFareDataDraftService(directory, new RailwayClock());
+        var draft = service.createDraftFromSnapshot("2026-01-01", "Caps", NOW);
+        var result = service.upsertCapLevel(draft.draftId(), "removed", "all_day", "1-2", "adult", "bad", NOW);
+
+        assertFalse(result.accepted());
+        assertEquals(List.of("amountPence", "originalRowKey", "capIdentityId"),
+                result.messages().stream().map(message -> message.path()).toList());
+        assertEquals("removed", result.preservedFormValues().value("originalRowKey"));
+        assertEquals(draft.snapshotCopy(), service.draft(draft.draftId()).orElseThrow().snapshotCopy());
+    }
+
+    @Test
+    void checksEachCandidateReferenceWithAnInvalidZone() {
+        new JsonFareDataSnapshotStore(directory).publishStrictAdminSubmission(adminSnapshotWithNestedCandidateData());
+        var service = new AdminFareDataDraftService(directory, new RailwayClock());
+        var draft = service.createDraftFromSnapshot("2026-01-01", "Routes", NOW);
+        var result = service.upsertRouteCandidate(
+                draft.draftId(), "", "new", "gone-a", "gone-b", "gone-route", "DEFAULT",
+                "", "bad", "", "", "", "gone-scale", "", "", "", "MANUAL", "", "", NOW
+        );
+        assertFalse(result.accepted());
+        assertEquals(List.of("originStationId", "destinationStationId", "routeId", "fareScaleId", "zones"),
+                result.messages().stream().map(message -> message.path()).toList());
+        assertEquals("gone-route", result.preservedFormValues().value("routeId"));
+        assertEquals(draft.snapshotCopy(), service.draft(draft.draftId()).orElseThrow().snapshotCopy());
+    }
+
+    @Test
+    void checksEvidenceDestinationOriginalAndMethodsTogetherBeforeMovingARequirement() {
+        new JsonFareDataSnapshotStore(directory).publishStrictAdminSubmission(adminSnapshotWithAlternativeEvidence());
+        var service = new AdminFareDataDraftService(directory, new RailwayClock());
+        var draft = service.createDraftFromSnapshot("2026-01-01", "Evidence", NOW);
+        for (String target : List.of("bad", "99")) {
+            var result = service.upsertRouteEvidenceRequirement(
+                    draft.draftId(), "A-B-alternative", target, "0", "99", "off-route",
+                    false, false, false, true, false, NOW
+            );
+            assertFalse(result.accepted());
+            assertEquals(List.of("stationId", "stationId", "methods", "requirementGroupIndex", "originalRequirementIndex"),
+                    result.messages().stream().map(message -> message.path()).toList());
+            assertEquals(target, result.preservedFormValues().value("requirementGroupIndex"));
+            assertEquals("99", result.preservedFormValues().value("originalRequirementIndex"));
+        }
+        var group = service.createRouteEvidenceGroup(
+                draft.draftId(), "A-B-alternative", "group", "off-route", false, false, false, false, NOW
+        );
+        assertEquals(List.of("evidenceStationId", "evidenceStationId", "evidenceMethods"),
+                group.messages().stream().map(message -> message.path()).toList());
+        assertEquals(draft.snapshotCopy(), service.draft(draft.draftId()).orElseThrow().snapshotCopy());
+    }
+
+    @Test
     void rejectsDraftPublishWithPreservedInvalidFields() {
         Path fareDataDirectory = directory.resolve("fare-data");
         JsonFareDataSnapshotStore store = new JsonFareDataSnapshotStore(fareDataDirectory);

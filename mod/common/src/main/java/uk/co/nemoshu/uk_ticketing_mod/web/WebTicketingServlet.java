@@ -3030,29 +3030,11 @@ public final class WebTicketingServlet extends HttpServlet {
             AdminFareDataDraftRouteCandidate candidate,
             DraftRouteEvidenceEditorPath editorPath
     ) throws IOException {
-        int groupIndex;
-        try {
-            groupIndex = nonNegativeIndex(param(request, "requirementGroupIndex"));
-        } catch (IllegalArgumentException exception) {
-            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            renderAdminFareDataDraftRouteEvidence(
-                    response,
-                    context,
-                    draft,
-                    candidate,
-                    List.of(AdminValidationMessage.error(
-                            "requirementGroupIndex", "Evidence group is required.", param(request, "requirementGroupIndex")
-                    )),
-                    AdminFormValues.empty(),
-                    routeEvidenceRequirementFormValues(request)
-            );
-            return;
-        }
         AdminSubmissionResult<AdminFareDataDraftRouteEvidenceRequirement> result = services.adminFareDataDraftService()
                 .upsertRouteEvidenceRequirement(
                         editorPath.draftId(),
                         editorPath.candidateId(),
-                        groupIndex,
+                        param(request, "requirementGroupIndex"),
                         param(request, "originalRequirementGroupIndex"),
                         param(request, "originalRequirementIndex"),
                         param(request, "stationId"),
@@ -5080,7 +5062,7 @@ public final class WebTicketingServlet extends HttpServlet {
         String targetSnapshotId = formValues.submitted()
                 ? formValues.value("targetSnapshotId")
                 : services.adminFareDataDraftService().suggestedTargetSnapshotId(draft);
-        String validFrom = formValues.submitted() && !formValues.value("validFrom").isBlank()
+        String validFrom = formValues.submitted()
                 ? formValues.value("validFrom")
                 : summary.validFrom();
         String[] fields = {"targetSnapshotId", "validFrom"};
@@ -5350,6 +5332,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("railwayDaySelected", window.isBlank() || window.equals("RAILWAY_DAY") ? "selected" : ""),
                 Map.entry("railwayWeekSelected", window.equals("RAILWAY_WEEK") ? "selected" : "")
         ), trustedWithFieldErrors(Map.of(
+                "previousAccountingWindow", previousOption(window, "RAILWAY_DAY", "RAILWAY_WEEK"),
                 "capRules", adminCapRulesFragment(
                         draft.draftId(), context.session().csrfToken(),
                         services.adminFareDataDraftService().draftCapRules(draft.draftId())
@@ -5638,6 +5621,9 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("fixedAmountOverrideSelected",
                         formValues.selectedAttribute("pricingType", "FIXED_AMOUNT_OVERRIDE"))
         ), trustedWithFieldErrors(Map.of(
+                "previousPeakStatus", previousOption(formValues.value("peakStatus"), "PEAK", "OFF_PEAK"),
+                "previousPricingType", previousOption(
+                        formValues.value("pricingType"), "FARE_TABLE_REFERENCE", "FIXED_AMOUNT_OVERRIDE"),
                 "routePricingRows", adminFareDataDraftRoutePricingFragment(
                         draft.draftId(), services.adminFareDataDraftService().draftRoutePricing(draft.draftId())
                 ),
@@ -5689,6 +5675,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("generatedSelected", formValues.selectedAttribute("source", "GENERATED")),
                 Map.entry("manualSelected", formValues.selectedAttribute("source", "MANUAL"))
         ), trustedWithFieldErrors(Map.of(
+                "previousRoutingType", previousOption(formValues.value("routingType"), "DEFAULT", "ALTERNATIVE"),
+                "previousSource", previousOption(formValues.value("source"), "OPERATOR_TABLE", "GENERATED", "MANUAL"),
                 "routeCandidates", adminFareDataDraftRouteCandidatesFragment(
                         draft.draftId(),
                         services.adminFareDataDraftService().draftRouteCandidates(draft.draftId())
@@ -5770,6 +5758,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("tramEligibleTravelcardZones",
                         policyFormValues.value("tramEligibleTravelcardZones"))
         ), trustedWithFieldErrors(Map.of(
+                "previousMode", previousOption(fareFormValues.value("mode"), "BUS", "TRAM"),
                 "busTramFares", adminFareDataDraftBusTramFaresFragment(
                         draft.draftId(), services.adminFareDataDraftService().draftBusTramFares(draft.draftId())
                 )
@@ -5796,6 +5785,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("sundayHolidaySelected",
                         formValues.selectedAttribute("timeCategory", "SUNDAY_PUBLIC_HOLIDAY"))
         ), trustedWithFieldErrors(Map.of(
+                "previousTimeCategory", previousOption(
+                        formValues.value("timeCategory"), "WEEKDAY_DAYTIME", "WEEKDAY_EVENING_SATURDAY", "SUNDAY_PUBLIC_HOLIDAY"),
                 "overrides", adminFareDataDraftMjtOverridesFragment(
                         draft.draftId(), services.adminFareDataDraftService().draftMjtOverrides(draft.draftId())),
                 "originStationOptions", adminFareDataDraftStationOptionsFragment(
@@ -5871,7 +5862,13 @@ public final class WebTicketingServlet extends HttpServlet {
                         formValues.checkedAttribute("requireObservableEvidenceForAlternativeFare", true)),
                 Map.entry("collapseEquivalentChecked",
                         formValues.checkedAttribute("collapseEquivalentFareCandidates", true))
-        ), trustedWithFieldErrors(Map.of(), errors, fields));
+        ), trustedWithFieldErrors(Map.of(
+                "previousDefaultPathStrategy", previousOption(formValues.value("defaultPathStrategy"), "LOWEST_WEIGHT"),
+                "previousAlternativePathStrategy", previousOption(
+                        formValues.value("alternativePathStrategy"), "BOUNDED_K_SHORTEST"),
+                "previousReasonablenessStrategy", previousOption(
+                        formValues.value("reasonablenessStrategy"), "CONFIGURED_BOUNDS")
+        ), errors, fields));
     }
 
     private void renderAdminFareDataDraftMjtExtraChunks(
@@ -5929,6 +5926,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("peakSelected", formValues.selectedAttribute("peakStatus", "PEAK")),
                 Map.entry("offPeakSelected", formValues.selectedAttribute("peakStatus", "OFF_PEAK"))
         ), trustedWithFieldErrors(Map.of(
+                "previousPeakStatus", previousOption(formValues.value("peakStatus"), "PEAK", "OFF_PEAK"),
                 "stationCharges", adminFareDataDraftStationChargesFragment(draft.draftId(), charges, editor),
                 "stationOptions", adminFareDataDraftStationOptionsFragment(
                         stations, formValues.value("stationId")
@@ -5961,6 +5959,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("peakSelected", formValues.selectedAttribute("peakStatus", "PEAK")),
                 Map.entry("offPeakSelected", formValues.selectedAttribute("peakStatus", "OFF_PEAK"))
         ), trustedWithFieldErrors(Map.of(
+                "previousPeakStatus", previousOption(formValues.value("peakStatus"), "PEAK", "OFF_PEAK"),
                 "stationPairFares", adminFareDataDraftStationPairFaresFragment(
                         draft.draftId(), services.adminFareDataDraftService().draftStationPairFares(draft.draftId())
                 ),
@@ -7998,20 +7997,6 @@ public final class WebTicketingServlet extends HttpServlet {
                 .build();
     }
 
-    private static AdminFormValues routeEvidenceRequirementFormValues(HttpServletRequest request) {
-        return AdminFormValues.submittedBuilder()
-                .value("requirementGroupIndex", param(request, "requirementGroupIndex"))
-                .value("originalRequirementGroupIndex", param(request, "originalRequirementGroupIndex"))
-                .value("originalRequirementIndex", param(request, "originalRequirementIndex"))
-                .value("stationId", param(request, "stationId"))
-                .checked("osi", checkbox(request, "osi"))
-                .checked("continuationEntryAsOsi", checkbox(request, "continuationEntryAsOsi"))
-                .checked("pinkReader", checkbox(request, "pinkReader"))
-                .checked("requiredEvidence", checkbox(request, "requiredEvidence"))
-                .checked("pinkCountsForHigherFare", checkbox(request, "pinkCountsForHigherFare"))
-                .build();
-    }
-
     private static AdminFormValues routeEvidenceRequirementFormValues(
             int groupIndex,
             AdminFareDataDraftRouteEvidenceRequirement requirement
@@ -8964,6 +8949,8 @@ public final class WebTicketingServlet extends HttpServlet {
                     .append(HtmlTemplateRenderer.escape(node.nodeId() + " (" + node.stationId() + ")"))
                     .append("</option>");
         }
+        appendPreservedUnknownOption(html, selectedNodeId,
+                nodes.stream().anyMatch(node -> node.nodeId().equals(selectedNodeId)));
         return html.toString();
     }
 
@@ -9116,6 +9103,10 @@ public final class WebTicketingServlet extends HttpServlet {
                     .append("/delete\">Delete</a></td></tr>");
         }
         return html.append("</tbody></table>").toString();
+    }
+
+    private static String previousOption(String value, String... choices) {
+        return value.isBlank() || List.of(choices).contains(value) ? "" : unavailableOption(value);
     }
 
     private static String unavailableOption(String value) {
@@ -9383,7 +9374,8 @@ public final class WebTicketingServlet extends HttpServlet {
             String selectedIdentityId
     ) {
         if (identities == null || identities.isEmpty()) {
-            return "<option value=\"\" disabled>No cap identities configured</option>";
+            return (selectedIdentityId == null || selectedIdentityId.isBlank() ? "" : unavailableOption(selectedIdentityId))
+                    + "<option value=\"\" disabled>No cap identities configured</option>";
         }
         StringBuilder html = new StringBuilder();
         for (AdminFareDataDraftCapIdentityOption identity : identities) {
@@ -9398,6 +9390,8 @@ public final class WebTicketingServlet extends HttpServlet {
                     .append(identity.zonal() ? " (zonal)" : " (non-zonal)")
                     .append("</option>");
         }
+        appendPreservedUnknownOption(html, selectedIdentityId,
+                identities.stream().anyMatch(identity -> identity.capIdentityId().equals(selectedIdentityId)));
         return html.toString();
     }
 
@@ -9673,6 +9667,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 .append("<option value=\"\"")
                 .append(method.isBlank() ? " selected" : "")
                 .append(">No initial evidence</option>")
+                .append(previousOption(method, "OSI", "CONTINUATION_ENTRY_AS_OSI", "PINK_READER"))
                 .append("<option value=\"OSI\"")
                 .append("OSI".equals(method) ? " selected" : "")
                 .append(">OSI</option>")

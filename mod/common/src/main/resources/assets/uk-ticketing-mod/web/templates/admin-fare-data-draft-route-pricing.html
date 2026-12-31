@@ -32,14 +32,14 @@
                 {{discountError}}
             </label>
             <label>Peak status
-                <select id="route-pricing-peak-status" name="peakStatus" {{peakStatusAttributes}} required>
+                <select id="route-pricing-peak-status" name="peakStatus" {{peakStatusAttributes}} required>{{previousPeakStatus}}
                     <option value="PEAK" {{peakSelected}}>PEAK</option>
                     <option value="OFF_PEAK" {{offPeakSelected}}>OFF_PEAK</option>
                 </select>
                 {{peakStatusError}}
             </label>
             <label>Pricing type
-                <select id="route-pricing-pricing-type" name="pricingType" {{pricingTypeAttributes}} required>
+                <select id="route-pricing-pricing-type" name="pricingType" {{pricingTypeAttributes}} required>{{previousPricingType}}
                     <option value="FARE_TABLE_REFERENCE" {{fareTableReferenceSelected}}>FARE_TABLE_REFERENCE</option>
                     <option value="FIXED_AMOUNT_OVERRIDE" {{fixedAmountOverrideSelected}}>FIXED_AMOUNT_OVERRIDE</option>
                 </select>

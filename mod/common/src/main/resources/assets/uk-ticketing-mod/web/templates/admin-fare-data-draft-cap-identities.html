@@ -20,7 +20,7 @@
         <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/cap-identities">
             <input type="hidden" name="_csrf" value="{{csrf}}">
             <label>Cap identity id<input id="cap-identity-identity-id" name="identityId" value="{{identityId}}" {{identityIdAttributes}} required>{{identityIdError}}</label>
-            <label>Accounting window<select id="cap-identity-accounting-window" name="accountingWindow" {{accountingWindowAttributes}} required><option value="RAILWAY_DAY" {{railwayDaySelected}}>Railway day</option><option value="RAILWAY_WEEK" {{railwayWeekSelected}}>Railway week</option></select>{{accountingWindowError}}</label>
+            <label>Accounting window<select id="cap-identity-accounting-window" name="accountingWindow" {{accountingWindowAttributes}} required>{{previousAccountingWindow}}<option value="RAILWAY_DAY" {{railwayDaySelected}}>Railway day</option><option value="RAILWAY_WEEK" {{railwayWeekSelected}}>Railway week</option></select>{{accountingWindowError}}</label>
             <label><input type="checkbox" name="zonal" {{zonalChecked}}> Zonal identity</label>
             <label>Rule id<input id="cap-identity-rule-id" name="ruleId" value="{{ruleId}}" {{ruleIdAttributes}} required>{{ruleIdError}}</label>
             <label>Date override<input id="cap-identity-override-date" type="date" name="overrideDate" value="{{overrideDate}}" {{overrideDateAttributes}}>{{overrideDateError}}</label>

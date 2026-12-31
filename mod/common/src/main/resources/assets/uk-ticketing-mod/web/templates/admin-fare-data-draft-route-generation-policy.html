@@ -17,17 +17,17 @@
         <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/route-generation-policy">
             <input type="hidden" name="_csrf" value="{{csrf}}">
             <label for="route-policy-default-path-strategy">Default path strategy</label>
-                <select id="route-policy-default-path-strategy" name="defaultPathStrategy" required {{defaultPathStrategyAttributes}}>
+                <select id="route-policy-default-path-strategy" name="defaultPathStrategy" required {{defaultPathStrategyAttributes}}>{{previousDefaultPathStrategy}}
                     <option value="LOWEST_WEIGHT" {{lowestWeightSelected}}>Lowest weight</option>
                 </select>
             {{defaultPathStrategyError}}
             <label for="route-policy-alternative-path-strategy">Alternative path strategy</label>
-                <select id="route-policy-alternative-path-strategy" name="alternativePathStrategy" required {{alternativePathStrategyAttributes}}>
+                <select id="route-policy-alternative-path-strategy" name="alternativePathStrategy" required {{alternativePathStrategyAttributes}}>{{previousAlternativePathStrategy}}
                     <option value="BOUNDED_K_SHORTEST" {{boundedShortestSelected}}>Bounded shortest paths</option>
                 </select>
             {{alternativePathStrategyError}}
             <label for="route-policy-reasonableness-strategy">Reasonableness strategy</label>
-                <select id="route-policy-reasonableness-strategy" name="reasonablenessStrategy" required {{reasonablenessStrategyAttributes}}>
+                <select id="route-policy-reasonableness-strategy" name="reasonablenessStrategy" required {{reasonablenessStrategyAttributes}}>{{previousReasonablenessStrategy}}
                     <option value="CONFIGURED_BOUNDS" {{configuredBoundsSelected}}>Configured bounds</option>
                 </select>
             {{reasonablenessStrategyError}}

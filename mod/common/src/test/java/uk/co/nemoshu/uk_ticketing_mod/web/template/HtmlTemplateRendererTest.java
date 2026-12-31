@@ -17,6 +17,18 @@ final class HtmlTemplateRendererTest {
     }
 
     @Test
+    void retainsInvalidAdministratorValuesThatNativeInputsWouldClear() {
+        String amounts = renderer.render("admin-fare-data-draft-cap-levels.html", Map.of("amountPence", "1<2"));
+        assertTrue(amounts.contains("type=\"text\" name=\"amountPence\" value=\"1&lt;2\""));
+        String date = renderer.render("admin-fare-data-draft.html", Map.of("validFrom", "2026-02-29"));
+        assertTrue(date.contains("type=\"text\" name=\"validFrom\" value=\"2026-02-29\""));
+        assertTrue(renderer.render("admin-fare-data-draft.html", Map.of("validFrom", "2028-02-29"))
+                .contains("type=\"date\" name=\"validFrom\" value=\"2028-02-29\""));
+        assertTrue(renderer.render("admin-fare-data-draft-cap-levels.html", Map.of("amountPence", "0"))
+                .contains("type=\"number\" min=\"0\" name=\"amountPence\" value=\"0\""));
+    }
+
+    @Test
     void rendersExplicitTrustedHtmlFragments() {
         String html = renderer.renderWithTrustedHtml(
                 "customer-cards.html",

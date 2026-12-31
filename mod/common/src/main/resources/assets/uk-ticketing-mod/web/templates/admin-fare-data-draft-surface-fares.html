@@ -40,7 +40,7 @@
             <input type="hidden" name="_csrf" value="{{csrf}}">
             <input type="hidden" name="rowKey" value="{{rowKey}}">
             <label>Mode
-                <select id="surface-fare-mode" name="mode" {{modeAttributes}} required>
+                <select id="surface-fare-mode" name="mode" {{modeAttributes}} required>{{previousMode}}
                     <option value="BUS" {{busSelected}}>BUS</option>
                     <option value="TRAM" {{tramSelected}}>TRAM</option>
                 </select>
