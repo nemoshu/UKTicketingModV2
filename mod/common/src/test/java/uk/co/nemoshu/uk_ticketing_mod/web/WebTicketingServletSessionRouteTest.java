@@ -24,15 +24,118 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.HexFormat;
+import java.security.MessageDigest;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class WebTicketingServletSessionRouteTest {
 
     @TempDir
     Path folder;
+
+    private Map<Path, String> storedFiles() throws Exception {
+        Map<Path, String> files = new TreeMap<>();
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (var paths = Files.walk(folder)) {
+            for (Path file : paths.filter(Files::isRegularFile).toList()) {
+                files.put(folder.relativize(file), HexFormat.of().formatHex(digest.digest(Files.readAllBytes(file))));
+            }
+        }
+        return files;
+    }
+
+    @Test
+    void identifierRefusalsKeepAllFilesIncludingSessionAndSuccessfulRetryRenews() throws Exception {
+        WorldTicketingDirectory world = new WorldTicketingDirectory(folder);
+        new JsonFareDataSnapshotStore(world.fareDataDirectory()).publish(FareDataFixtures.BASE_SNAPSHOT);
+        var services = new WebTicketingServices(world);
+        var draft = services.adminFareDataDraftService().createBlankDraft("Bounds", Instant.now());
+        var account = services.adminAccountManagementService().createAdminAccount("root", "test-passphrase", Instant.now());
+        var session = services.sessionService().create(PrincipalType.ADMIN, account.adminId(), Instant.now().minusSeconds(60));
+        String cookie = WebSessionService.COOKIE_NAME + "=" + session.sessionId();
+        String csrf = "_csrf=" + session.csrfToken();
+        Server server = WebTicketingServer.createServer(new InetSocketAddress("127.0.0.1", 0));
+        var context = new ServletContextHandler(ServletContextHandler.NO_SESSIONS);
+        WebTicketingServer.configureFormHandling(context);
+        context.addServlet(new ServletHolder(new WebTicketingServlet(services)), "/*");
+        server.setHandler(context);
+        try {
+            server.start();
+            String base = "http://127.0.0.1:" + ((ServerConnector) server.getConnectors()[0]).getLocalPort();
+            String root = base + "/admin/fare-data/drafts/" + draft.draftId() + "/";
+            HttpClient client = HttpClient.newHttpClient();
+            var before = storedFiles();
+            String cases = """
+                    /admin/devices configurationNumber
+                    /admin/travelcards productId
+                    /admin/concessions concessionClassId
+                    /admin/bus-routes routeId
+                    /admin/tram-stops stopId
+                    /admin/gateline-linkages linkageId
+                    publish targetSnapshotId
+                    stations stationId
+                    station-groups groupId
+                    network-nodes nodeId
+                    osi-links osiId
+                    fare-scales fareScaleId
+                    fare-scale-rules ruleId
+                    fare-table fareScaleId newDiscountId
+                    station-pair-fares originStationId destinationStationId discount
+                    route-descriptions routeId
+                    route-candidates candidateId
+                    route-pricing candidateId discount
+                    cap-identities identityId
+                    cap-levels capIdentityId discount
+                    entry-charges stationId discount
+                    no-entry-exit-charges stationId discount
+                    surface-fares discount
+                    mjt-overrides originStationId destinationStationId
+                    mjt-extra-chunks originStationId destinationStationId
+                    """;
+            for (String line : cases.lines().toList()) {
+                String[] fields = line.split(" ");
+                String url = fields[0].startsWith("/") ? base + fields[0] : root + fields[0];
+                for (int i = 1; i < fields.length; i++) {
+                    String field = fields[i];
+                    int limit = switch (field) {
+                        case "configurationNumber" -> 32_767;
+                        case "targetSnapshotId" -> 250;
+                        default -> 256;
+                    };
+                    String extra = switch (fields[0]) {
+                        case "fare-table" -> "&zone=1&amountPounds=1.23&peakStatus=PEAK&discountMode=new"
+                                + (field.equals("newDiscountId") ? "&fareScaleId=scale" : "&newDiscountId=adult");
+                        case "/admin/devices" -> "&form=ENTRY_BARRIER&mode=STANDARD_ENTRY&stationId=A";
+                        case "/admin/travelcards" -> "&zones=1&fare=3.50&validityDays=7&displayName=Example";
+                        case "/admin/concessions" -> "&discountEntitlement=adult&displayName=Example";
+                        case "/admin/gateline-linkages" -> "&railStationId=A&tramStopId=B";
+                        case "publish" -> "&validFrom=2026-12-31";
+                        default -> "";
+                    };
+                    String form = csrf + "&" + field + "=" + "Z".repeat(limit + 1) + extra;
+                    var result = request(client, url, cookie, form);
+                    assertEquals(400, result.statusCode(), line);
+                    assertTrue(result.body().contains("at most " + (limit == 32767 ? "32,767" : limit)), line);
+                    assertEquals(before, storedFiles(), line + " " + field);
+                }
+            }
+            String form = "&routeId=valid&displayName=Example&available=on";
+            assertEquals(403, request(client, base + "/admin/bus-routes", cookie, form).statusCode());
+            assertEquals(before, storedFiles());
+            assertEquals(303, request(client, base + "/admin/bus-routes", cookie, csrf + form).statusCode());
+            var current = services.sessionService().readValid(session.sessionId(), Instant.now()).orElseThrow();
+            assertTrue(current.lastSeenAt().isAfter(session.lastSeenAt()));
+        } finally {
+            server.stop();
+            server.destroy();
+        }
+    }
 
     @Test
     void unlistedRoutesCannotRenewOrDeleteSessions() throws Exception {

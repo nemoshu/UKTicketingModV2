@@ -29,12 +29,21 @@ public final class WebSessionService {
         return session;
     }
 
-    public Optional<WebSession> findValid(String sessionId, Instant now) {
+    public Optional<WebSession> readValid(String sessionId, Instant now) {
+        return repository.find(sessionId)
+                .filter(session -> !expired(session, now));
+    }
+
+    private static boolean expired(WebSession session, Instant now) {
+        return session.lastSeenAt().plus(SESSION_LIFETIME).isBefore(now);
+    }
+
+    public synchronized Optional<WebSession> findValid(String sessionId, Instant now) {
         Optional<WebSession> session = repository.find(sessionId);
         if (session.isEmpty()) {
             return Optional.empty();
         }
-        if (session.get().lastSeenAt().plus(SESSION_LIFETIME).isBefore(now)) {
+        if (expired(session.get(), now)) {
             repository.delete(sessionId);
             return Optional.empty();
         }
@@ -43,7 +52,14 @@ public final class WebSessionService {
         return Optional.of(touched);
     }
 
-    public void delete(String sessionId) {
+    // A submission may finish after a concurrent sign-out or a newer request.
+    public synchronized void renewIfCurrent(WebSession original, Instant now) {
+        if (readValid(original.sessionId(), now).filter(original::equals).isPresent()) {
+            repository.save(original.seenAt(now));
+        }
+    }
+
+    public synchronized void delete(String sessionId) {
         repository.delete(sessionId);
     }
 

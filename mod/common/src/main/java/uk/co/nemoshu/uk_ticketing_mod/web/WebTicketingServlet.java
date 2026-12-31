@@ -103,6 +103,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
@@ -256,6 +257,33 @@ public final class WebTicketingServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         String path = path(request);
+        // A rejected identifier must leave the session file unchanged, including when
+        // rendering the error page performs another administrator lookup.
+        if (path.startsWith("/admin/fare-data/drafts/") || switch (path) {
+            case "/admin/travelcards", "/admin/concessions", "/admin/bus-routes", "/admin/tram-stops",
+                    "/admin/devices", "/admin/gateline-linkages", "/admin/configuration/import" -> true;
+            default -> false;
+        }) {
+            AdminSubmission submission = new AdminSubmission(request);
+            dispatchPost(submission, response, path);
+            if (submission.authenticated != null && response.getStatus() < 400) {
+                services.sessionService().renewIfCurrent(submission.authenticated, Instant.now());
+            }
+            return;
+        }
+        dispatchPost(request, response, path);
+    }
+
+    private static final class AdminSubmission extends HttpServletRequestWrapper {
+        private WebSession authenticated;
+
+        private AdminSubmission(HttpServletRequest request) {
+            super(request);
+        }
+    }
+
+    private void dispatchPost(HttpServletRequest request, HttpServletResponse response, String path)
+            throws ServletException, IOException {
         switch (path) {
             case "/customer/register" -> registerCustomer(request, response);
             case "/customer/login" -> loginCustomer(request, response);
@@ -8050,6 +8078,9 @@ public final class WebTicketingServlet extends HttpServlet {
             redirect(request, response, "/admin/login");
             return Optional.empty();
         }
+        if (request instanceof AdminSubmission submission) {
+            submission.authenticated = session.get();
+        }
         return Optional.of(new AdminContext(session.get(), account.get()));
     }
 
@@ -10768,6 +10799,10 @@ public final class WebTicketingServlet extends HttpServlet {
         Optional<String> token = sessionCookie(request);
         if (token.isEmpty()) {
             return Optional.empty();
+        }
+        if (request instanceof AdminSubmission) {
+            return services.sessionService().readValid(token.get(), Instant.now())
+                    .filter(session -> session.principalType() == principalType);
         }
         return services.sessionService().findValid(token.get(), Instant.now())
                 .filter(session -> session.principalType() == principalType);
