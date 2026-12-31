@@ -5,6 +5,8 @@ import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineLinkage;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineLinkageSet;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineProcessingSettings;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.GatelineProcessingSettingsRepository;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFormValues;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminSubmissionResult;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminRouteIdentifiers;
 
 import java.time.Duration;
@@ -50,6 +52,25 @@ public final class GatelineAdminService {
 
     public List<GatelineLinkage> linkages() {
         return settings().linkages().linkages();
+    }
+
+    public AdminSubmissionResult<AdminFormValues> checkLinkage(AdminFormValues form, Optional<String> editing) {
+        var checks = new AdminInputChecks(form);
+        if (editing.isPresent()) {
+            if (find(editing.get()).isEmpty()) {
+                checks.error("linkageId", "Gateline linkage is not recognised.");
+            }
+        } else {
+            checks.check("linkageId", id -> AdminRouteIdentifiers.checked("linkageId", "Identifier", id));
+            checks.required("linkageId", "Linkage id", String::trim).ifPresent(id -> {
+                if (find(id).isPresent()) {
+                    checks.error("linkageId", "Gateline linkage id is already configured.");
+                }
+            });
+        }
+        checks.required("railStationId", "Rail station id", this::railStation);
+        checks.required("tramStopId", "Tram stop id", this::tramStop);
+        return checks.result();
     }
 
     public GatelineLinkage create(String linkageId, String railStationId, String tramStopId, boolean enabled) {
@@ -122,18 +143,21 @@ public final class GatelineAdminService {
     }
 
     private GatelineLinkage linkage(String linkageId, String railStationId, String tramStopId, boolean enabled) {
-        String tramStop = normalise(tramStopId, "tram stop id");
-        surfaceTransportReferences.requireKnownTramStop(tramStop);
-        String railStation = normalise(railStationId, "rail station id");
+        return new GatelineLinkage(linkageId, railStation(railStationId), tramStop(tramStopId), enabled);
+    }
+
+    private StationId tramStop(String value) {
+        String stop = normalise(value, "tram stop id");
+        surfaceTransportReferences.requireKnownTramStop(stop);
+        return new StationId(stop);
+    }
+
+    private StationId railStation(String value) {
+        String station = normalise(value, "rail station id");
         if (publishedFareDataReferences != null) {
-            publishedFareDataReferences.references(java.time.Instant.now()).requireStation(railStation);
+            publishedFareDataReferences.references(java.time.Instant.now()).requireStation(station);
         }
-        return new GatelineLinkage(
-                linkageId,
-                new StationId(railStation),
-                new StationId(tramStop),
-                enabled
-        );
+        return new StationId(station);
     }
 
     private void save(List<GatelineLinkage> linkages, Duration absorptionWindow) {

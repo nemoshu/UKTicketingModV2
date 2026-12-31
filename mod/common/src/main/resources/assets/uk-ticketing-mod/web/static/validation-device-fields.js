@@ -6,10 +6,11 @@ function markerIncludes(element, marker, value) {
     return values.length === 0 || values.includes(value);
 }
 
-function updateDeviceFields() {
+function updateDeviceFields(keepSubmittedMode = false) {
     const form = deviceForm.value;
     for (const option of deviceMode.options) {
-        const applicable = markerIncludes(option, "applicableForms", form);
+        // Keep a rejected pair visible until the administrator changes a selection.
+        const applicable = (keepSubmittedMode && option.selected) || markerIncludes(option, "applicableForms", form);
         option.hidden = !applicable;
         option.disabled = !applicable;
     }
@@ -32,8 +33,8 @@ function updateDeviceFields() {
     }
 }
 
-deviceForm?.addEventListener("change", updateDeviceFields);
-deviceMode?.addEventListener("change", updateDeviceFields);
+deviceForm?.addEventListener("change", () => updateDeviceFields());
+deviceMode?.addEventListener("change", () => updateDeviceFields());
 if (deviceForm && deviceMode) {
-    updateDeviceFields();
+    updateDeviceFields(Boolean(document.querySelector("[data-error-summary]")));
 }

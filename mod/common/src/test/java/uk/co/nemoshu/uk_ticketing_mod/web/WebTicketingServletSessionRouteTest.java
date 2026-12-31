@@ -58,6 +58,110 @@ final class WebTicketingServletSessionRouteTest {
     }
 
     @Test
+    void catalogueSubmissionsReportIndependentErrorsWithoutChangingStoredFiles() throws Exception {
+        var world = new WorldTicketingDirectory(folder);
+        new JsonFareDataSnapshotStore(world.fareDataDirectory()).publish(FareDataFixtures.BASE_SNAPSHOT);
+        var services = new WebTicketingServices(world);
+        services.surfaceTransportAdminService().upsertTramStop("tram-a", "Tram A", true);
+        var account = services.adminAccountManagementService().createAdminAccount("root", "test-passphrase", Instant.now());
+        var session = services.sessionService().create(PrincipalType.ADMIN, account.adminId(), Instant.now());
+        String cookie = WebSessionService.COOKIE_NAME + "=" + session.sessionId();
+        var server = WebTicketingServer.createServer(new InetSocketAddress("127.0.0.1", 0));
+        var context = new ServletContextHandler(ServletContextHandler.NO_SESSIONS);
+        WebTicketingServer.configureFormHandling(context);
+        context.addServlet(new ServletHolder(new WebTicketingServlet(services)), "/*");
+        server.setHandler(context);
+        try {
+            server.start();
+            String base = "http://127.0.0.1:" + ((ServerConnector) server.getConnectors()[0]).getLocalPort() + "/admin/";
+            var client = HttpClient.newHttpClient();
+            String csrf = "_csrf=" + session.csrfToken();
+            String longId = "x".repeat(257);
+            record Field(String key, String good, String bad, String error) {}
+            var validity = new Field("validityDays", "7", "0", "validity days must be positive");
+            var forms = Map.of(
+                    "travelcards", List.of(new Field("productId", "valid", longId, "at most 256"),
+                            new Field("zones", "1,2", "16", "zone must be between 1 and 15"),
+                            new Field("fare", "3.50", "3.999", "Amount must use pounds"), validity),
+                    "concessions", List.of(new Field("concessionClassId", "special", longId, "at most 256"),
+                            new Field("discountEntitlement", "adult", "unknown", "discount entitlement is not recognised"),
+                            validity),
+                    "gateline-linkages", List.of(new Field("linkageId", "link", longId, "at most 256"),
+                            new Field("railStationId", "A", "old-rail", "rail station is not recognised"),
+                            new Field("tramStopId", "tram-a", "old-tram", "Tram stop id is not recognised")),
+                    "devices", List.of(new Field("configurationNumber", "device", "", "Configuration number is required"),
+                            new Field("form", "ENTRY_BARRIER", "OLD_FORM", "device form is invalid"),
+                            new Field("mode", "STANDARD_ENTRY", "OLD_MODE", "device mode is invalid")));
+            for (var entry : forms.entrySet()) {
+                var fields = entry.getValue();
+                var before = storedFiles();
+                for (int mask = (1 << fields.size()) - 1; mask >= 0; mask--) {
+                    var body = new StringBuilder(csrf).append("&displayName=Test&stationId=A");
+                    for (int i = 0; i < fields.size(); i++) {
+                        Field field = fields.get(i);
+                        body.append("&").append(field.key()).append("=").append(
+                                (mask & (1 << i)) == 0 ? field.good() : field.bad());
+                    }
+                    var response = request(client, base + entry.getKey(), cookie, body.toString());
+                    assertEquals(mask == 0 ? 303 : 400, response.statusCode(), entry.getKey());
+                    if (mask == 0) break;
+                    assertEquals(before, storedFiles());
+                    for (int i = 0; i < fields.size(); i++) {
+                        Field field = fields.get(i);
+                        boolean invalid = (mask & (1 << i)) != 0;
+                        assertEquals(invalid, response.body().contains(field.error()), entry.getKey() + " " + field.key());
+                        if (invalid && List.of("discountEntitlement", "railStationId", "tramStopId", "form", "mode")
+                                .contains(field.key())) {
+                            assertTrue(response.body().contains("value=\"" + field.bad() + "\" selected"), field.key());
+                        }
+                    }
+                }
+            }
+            var before = storedFiles();
+            for (String endpoint : List.of("bus-routes", "tram-stops")) {
+                String key = endpoint.equals("bus-routes") ? "routeId" : "stopId";
+                var invalidId = request(client, base + endpoint, cookie, csrf + "&" + key + "=" + longId + "!");
+                assertEquals(400, invalidId.statusCode());
+                assertTrue(invalidId.body().contains("at most 256"));
+                assertTrue(invalidId.body().contains("must contain only letters"));
+            }
+            var badBus = request(client, base + "devices", cookie, csrf + "&form=BUS_READER&mode=BUS"
+                    + "&configurationNumber=number&routeId=missing&stationId=ignored");
+            assertEquals(400, badBus.statusCode());
+            for (String problem : List.of("bus id must not be blank", "Bus route id is not recognised",
+                    "driver session id must not be blank", "farewise journey id must not be blank")) {
+                assertTrue(badBus.body().contains(problem), problem);
+            }
+            assertTrue(badBus.body().contains("value=\"missing\" selected"));
+            assertFalse(badBus.body().contains("rail station is not recognised"));
+            var incomplete = request(client, base + "travelcards", cookie,
+                    csrf + "&productId=test&zones=1&fare=92233720368547759&validityDays=bad");
+            assertEquals(400, incomplete.statusCode());
+            assertTrue(incomplete.body().contains("two adjacent zones"));
+            assertTrue(incomplete.body().contains("Amount is too large"));
+            assertTrue(incomplete.body().contains("validity days must be a whole number"));
+            String path = base + "gateline-linkages/link";
+            String invalid = csrf + "&railStationId=old-rail&tramStopId=old-tram";
+            var update = request(client, path, cookie, invalid);
+            assertEquals(400, update.statusCode());
+            assertTrue(update.body().contains("rail station is not recognised"));
+            assertTrue(update.body().contains("Tram stop id is not recognised"));
+            assertTrue(update.body().contains("value=\"old-rail\" selected"));
+            assertTrue(update.body().contains("value=\"old-tram\" selected"));
+            var duplicate = request(client, base + "gateline-linkages", cookie, invalid + "&linkageId=link");
+            assertEquals(400, duplicate.statusCode());
+            assertTrue(duplicate.body().contains("already configured"));
+            assertTrue(duplicate.body().contains("rail station is not recognised"));
+            assertTrue(duplicate.body().contains("Tram stop id is not recognised"));
+            assertEquals(before, storedFiles());
+            assertEquals(303, request(client, path, cookie, csrf + "&railStationId=A&tramStopId=tram-a").statusCode());
+        } finally {
+            server.stop();
+            server.destroy();
+        }
+    }
+
+    @Test
     void fareTableReportsEveryIndependentErrorAndKeepsWithdrawnScaleForCorrection() throws Exception {
         var world = new WorldTicketingDirectory(folder);
         new JsonFareDataSnapshotStore(world.fareDataDirectory()).publish(FareDataFixtures.BASE_SNAPSHOT);

@@ -271,11 +271,11 @@ public final class WebTicketingServlet extends HttpServlet {
     }
 
     private static boolean deferSessionRenewal(String path) {
-        if (path.startsWith("/admin/fare-data/drafts/")) {
+        if (path.startsWith("/admin/fare-data/drafts/") || path.startsWith("/admin/gateline-linkages/")) {
             return true;
         }
         if (path.endsWith("/delete")) {
-            return path.startsWith("/admin/devices/") || path.startsWith("/admin/gateline-linkages/")
+            return path.startsWith("/admin/devices/")
                     || path.startsWith("/admin/bus-routes/") || path.startsWith("/admin/tram-stops/");
         }
         return switch (path) {
@@ -6182,12 +6182,7 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         AdminFormValues formValues = travelcardFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "productId", "Product id",
-                "zones", "Zones",
-                "fare", "Fare",
-                "validityDays", "Validity days"
-        ), "productId");
+        var validation = services.adminBackOfficeService().checkTravelcard(formValues);
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminTravelcards(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6333,10 +6328,7 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         AdminFormValues formValues = concessionFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "concessionClassId", "Class id",
-                "discountEntitlement", "Discount entitlement"
-        ), "concessionClassId");
+        var validation = services.adminBackOfficeService().checkConcession(formValues);
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminConcessions(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6473,9 +6465,7 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         AdminFormValues formValues = busRouteFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "routeId", "Route id"
-        ), "routeId");
+        var validation = services.surfaceTransportAdminService().checkBusRoute(formValues);
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminBusRoutes(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6610,9 +6600,7 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         AdminFormValues formValues = tramStopFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "stopId", "Stop id"
-        ), "stopId");
+        var validation = services.surfaceTransportAdminService().checkTramStop(formValues);
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminTramStops(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6790,11 +6778,7 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         AdminFormValues formValues = deviceFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "configurationNumber", "Configuration number",
-                "form", "Form",
-                "mode", "Operational mode"
-        ), "configurationNumber");
+        var validation = services.adminBackOfficeService().checkDevice(formValues);
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminDevices(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -7274,11 +7258,7 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         AdminFormValues formValues = gatelineLinkageFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "linkageId", "Linkage id",
-                "railStationId", "Rail station id",
-                "tramStopId", "Tram stop id"
-        ), "linkageId");
+        var validation = services.gatelineAdminService().checkLinkage(formValues, Optional.empty());
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminGatelineLinkages(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -7358,6 +7338,15 @@ public final class WebTicketingServlet extends HttpServlet {
         String railStationId = param(request, "railStationId");
         String tramStopId = param(request, "tramStopId");
         boolean enabled = checkbox(request, "enabled");
+        var validation = services.gatelineAdminService().checkLinkage(gatelineLinkageFormValues(request), linkageId);
+        if (!validation.accepted()) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            String problems = validation.messages().stream().map(AdminValidationMessage::message)
+                    .collect(java.util.stream.Collectors.joining(" "));
+            renderAdminGatelineLinkageEdit(response, context.get(), linkageId.get(), railStationId, tramStopId,
+                    enabled, problems);
+            return;
+        }
         try {
             services.gatelineAdminService().update(linkageId.get(), railStationId, tramStopId, enabled);
             redirect(request, response, "/admin/gateline-linkages");
@@ -7484,7 +7473,7 @@ public final class WebTicketingServlet extends HttpServlet {
         ), Map.of(
                 "railStationOptions", adminReferenceOptionsFragment(
                         services.adminPublishedFareDataReferences().references(Instant.now()).stations(),
-                        railStationId, false
+                        railStationId, true
                 ),
                 "tramStopOptions", tramStopOptionsFragment(services.surfaceTransportAdminService().tramStops(), tramStopId, true)
         ));
@@ -10205,6 +10194,10 @@ public final class WebTicketingServlet extends HttpServlet {
         if (includeBlank) {
             html.append("<option value=\"\"></option>");
         }
+        if (includeBlank && !selected.isEmpty()
+                && options.stream().noneMatch(option -> option.value().equals(selected))) {
+            html.append(unavailableOption(selected));
+        }
         for (AdminPublishedFareDataReferences.Option option : options) {
             html.append("<option value=\"")
                     .append(HtmlTemplateRenderer.escape(option.value()))
@@ -10226,7 +10219,11 @@ public final class WebTicketingServlet extends HttpServlet {
             List<TramStopConfiguration> tramStops,
             String selectedValue
     ) {
-        return "<option value=\"\"></option><optgroup label=\"Rail stations\">"
+        boolean unavailable = !selectedValue.isBlank()
+                && railStations.stream().noneMatch(station -> station.value().equals(selectedValue))
+                && tramStops.stream().noneMatch(stop -> stop.stopId().equals(selectedValue));
+        return (unavailable ? unavailableOption(selectedValue) : "")
+                + "<option value=\"\"></option><optgroup label=\"Rail stations\">"
                 + adminReferenceOptionsFragment(railStations, selectedValue, false)
                 + "</optgroup><optgroup label=\"Tram stops\">"
                 + tramStopOptionsFragment(tramStops, selectedValue, false)
@@ -10467,6 +10464,9 @@ public final class WebTicketingServlet extends HttpServlet {
         if (includeBlank) {
             html.append("<option value=\"\"></option>");
         }
+        if (!selectedRouteId.isBlank() && routes.stream().noneMatch(route -> route.routeId().equals(selectedRouteId))) {
+            html.append(unavailableOption(selectedRouteId));
+        }
         for (BusRouteConfiguration route : routes) {
             html.append("<option value=\"")
                     .append(HtmlTemplateRenderer.escape(route.routeId()))
@@ -10492,6 +10492,10 @@ public final class WebTicketingServlet extends HttpServlet {
         StringBuilder html = new StringBuilder();
         if (includeBlank) {
             html.append("<option value=\"\"></option>");
+        }
+        if (includeBlank && !selectedStopId.isBlank()
+                && stops.stream().noneMatch(stop -> stop.stopId().equals(selectedStopId))) {
+            html.append(unavailableOption(selectedStopId));
         }
         for (TramStopConfiguration stop : stops) {
             html.append("<option value=\"")
@@ -10548,6 +10552,10 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static String validationDeviceFormOptionsFragment(String selectedForm) {
         StringBuilder html = new StringBuilder();
+        if (!selectedForm.isBlank() && java.util.Arrays.stream(ValidationDeviceForm.values())
+                .noneMatch(form -> form.name().equals(selectedForm))) {
+            html.append(unavailableOption(selectedForm));
+        }
         for (ValidationDeviceForm form : ValidationDeviceForm.values()) {
             html.append("<option value=\"")
                     .append(form.name())
@@ -10564,6 +10572,9 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static String validationDeviceModeOptionsFragment(String selectedMode) {
         StringBuilder html = new StringBuilder();
+        if (!selectedMode.isBlank() && ValidationDeviceMode.parse(selectedMode).isEmpty()) {
+            html.append(unavailableOption(selectedMode));
+        }
         for (ValidationDeviceMode mode : ValidationDeviceMode.values()) {
             html.append("<option value=\"")
                     .append(mode.name())

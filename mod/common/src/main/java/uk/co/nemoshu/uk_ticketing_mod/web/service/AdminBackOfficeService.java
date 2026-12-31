@@ -8,6 +8,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.Money;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.RailwayClock;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.RouteId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.Zone;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
 import uk.co.nemoshu.uk_ticketing_mod.core.firmware.BusJourneyContext;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataRouteCatalogueSummary;
@@ -41,6 +42,8 @@ import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeHistoryView;
 import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeJourneyHistoryProjector;
 import uk.co.nemoshu.uk_ticketing_mod.web.display.DisplaySurface;
 import uk.co.nemoshu.uk_ticketing_mod.web.display.LocationDisplayNameResolver;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFormValues;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminSubmissionResult;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminRouteIdentifiers;
 
 import java.nio.file.Path;
@@ -225,6 +228,31 @@ public final class AdminBackOfficeService {
                 .toList();
     }
 
+    public AdminSubmissionResult<AdminFormValues> checkTravelcard(AdminFormValues form) {
+        var checks = new AdminInputChecks(form, "productId");
+        checks.required("productId", "Product id", String::trim);
+        checks.required("zones", "Zones", AdminBackOfficeService::parseProductZones);
+        checks.required("fare", "Fare", AdminBackOfficeService::parseProductFare);
+        checks.required("validityDays", "Validity days", value -> positiveInt(value, "validity days"));
+        return checks.result();
+    }
+
+    private static ZoneSet parseProductZones(String text) {
+        ZoneSet zones = parseZoneSet(text);
+        if (zones.zones().size() < 2 || !zones.isContiguous()) {
+            throw new IllegalArgumentException("Travelcard product zones must contain at least two adjacent zones");
+        }
+        return zones;
+    }
+
+    private static Money parseProductFare(String text) {
+        try {
+            return PomMoneyFormatter.parseDecimalPounds(text);
+        } catch (ArithmeticException | NumberFormatException overflow) {
+            throw new IllegalArgumentException("Amount is too large.", overflow);
+        }
+    }
+
     public TravelcardProductConfiguration upsertTravelcardProduct(
             String id,
             String displayName,
@@ -236,8 +264,8 @@ public final class AdminBackOfficeService {
         TravelcardProductConfiguration product = new TravelcardProductConfiguration(
                 AdminRouteIdentifiers.checked("productId", "Product id", required(id, "Travelcard product id")),
                 displayName,
-                parseZoneSet(zonesText),
-                PomMoneyFormatter.parseDecimalPounds(fareText),
+                parseProductZones(zonesText),
+                parseProductFare(fareText),
                 positiveInt(validityDaysText, "validity days"),
                 available
         );
@@ -263,6 +291,29 @@ public final class AdminBackOfficeService {
         return concessionClassRepository.availableClasses();
     }
 
+    public AdminSubmissionResult<AdminFormValues> checkConcession(AdminFormValues form) {
+        var checks = new AdminInputChecks(form, "concessionClassId");
+        checks.required("concessionClassId", "Class id", AdminBackOfficeService::editableClassId);
+        checks.required("discountEntitlement", "Discount entitlement", this::configuredDiscount);
+        checks.check("validityDays", value -> optionalPositiveInt(value, "validity days"));
+        return checks.result();
+    }
+
+    private static String editableClassId(String id) {
+        String classId = AdminRouteIdentifiers.checked("concessionClassId", "Class id", required(id, "concession class id"));
+        if (classId.equals(DiscountEntitlement.ADULT.value())) {
+            throw new IllegalArgumentException("the standard adult concession class cannot be edited");
+        }
+        return classId;
+    }
+
+    private DiscountEntitlement configuredDiscount(String value) {
+        if (publishedFareDataReferences != null) {
+            publishedFareDataReferences.references(Instant.now()).requireDiscount(value);
+        }
+        return new DiscountEntitlement(required(value, "discount entitlement"));
+    }
+
     public ConcessionClassConfiguration upsertConcessionClass(
             String id,
             String displayName,
@@ -270,17 +321,10 @@ public final class AdminBackOfficeService {
             String validityDaysText,
             boolean available
     ) {
-        String classId = AdminRouteIdentifiers.checked("concessionClassId", "Class id", required(id, "concession class id"));
-        if (classId.equals(DiscountEntitlement.ADULT.value())) {
-            throw new IllegalArgumentException("the standard adult concession class cannot be edited");
-        }
-        if (publishedFareDataReferences != null) {
-            publishedFareDataReferences.references(Instant.now()).requireDiscount(discountEntitlement);
-        }
         ConcessionClassConfiguration concessionClass = new ConcessionClassConfiguration(
-                classId,
+                editableClassId(id),
                 displayName,
-                new DiscountEntitlement(required(discountEntitlement, "discount entitlement")),
+                configuredDiscount(discountEntitlement),
                 optionalPositiveInt(validityDaysText, "validity days"),
                 available
         );
@@ -294,6 +338,29 @@ public final class AdminBackOfficeService {
 
     public List<ValidationDeviceConfiguration> validationDeviceConfigurations() {
         return validationDeviceConfigurationRepository.all();
+    }
+
+    public AdminSubmissionResult<AdminFormValues> checkDevice(AdminFormValues fields) {
+        var checks = new AdminInputChecks(fields, "configurationNumber");
+        checks.required("configurationNumber", "Configuration number", ValidationDeviceConfiguration::normaliseNumber);
+        var form = checks.required("form", "Form", AdminBackOfficeService::parseForm);
+        var mode = checks.required("mode", "Operational mode", AdminBackOfficeService::parseMode);
+        if (mode.isEmpty()) {
+            return checks.result();
+        }
+        if (form.isPresent() && !mode.get().isAllowedFor(form.get())) {
+            checks.error("mode", "mode is not valid for the selected device form");
+        }
+        if (mode.get() == ValidationDeviceMode.BUS) {
+            checks.check("busId", value -> required(value, "bus id"));
+            checks.check("routeId", value -> surfaceTransportReferences.requireKnownBusRoute(required(value, "route id")));
+            checks.check("driverSessionId", value -> required(value, "driver session id"));
+            checks.check("farewiseJourneyId", value -> required(value, "farewise journey id"));
+        } else {
+            checks.check("stationId", value ->
+                    validateSurfaceTransportReferences(mode.get(), optionalStation(value), Optional.empty()));
+        }
+        return checks.result();
     }
 
     public ValidationDeviceConfiguration upsertValidationDeviceConfiguration(
@@ -434,7 +501,7 @@ public final class AdminBackOfficeService {
                     throw new IllegalArgumentException("zones must be a comma-separated list or range");
                 }
                 int start = parsePositiveInt(bounds[0], "zone");
-                int end = parsePositiveInt(bounds[1], "zone");
+                int end = new Zone(parsePositiveInt(bounds[1], "zone")).number();
                 if (end < start) {
                     throw new IllegalArgumentException("zone range must increase");
                 }
