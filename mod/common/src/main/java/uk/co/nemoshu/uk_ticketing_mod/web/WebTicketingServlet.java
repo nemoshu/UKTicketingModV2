@@ -111,7 +111,6 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -245,7 +244,9 @@ public final class WebTicketingServlet extends HttpServlet {
                 } else if (path.startsWith("/admin/accounts/")) {
                     adminAccountGet(request, response, path);
                 } else if (path.startsWith("/admin/fare-data/")) {
-                    adminFareDataGet(request, response, path);
+                    DeferredAdminRequest lookup = new DeferredAdminRequest(request);
+                    adminFareDataGet(lookup, response, path);
+                    lookup.renewOnSuccess(response, services);
                 } else if (path.startsWith("/admin/cards/")) {
                     adminCardGet(request, response, path);
                 } else if (path.startsWith("/admin/gateline-linkages/")) {
@@ -263,11 +264,9 @@ public final class WebTicketingServlet extends HttpServlet {
         // A rejected administrator submission must preserve the session even
         // when rendering the error page requires a second administrator lookup.
         if (deferSessionRenewal(path)) {
-            AdminSubmission submission = new AdminSubmission(request);
+            DeferredAdminRequest submission = new DeferredAdminRequest(request);
             dispatchPost(submission, response, path);
-            if (submission.authenticated != null && response.getStatus() < 400) {
-                services.sessionService().renewIfCurrent(submission.authenticated, Instant.now());
-            }
+            submission.renewOnSuccess(response, services);
             return;
         }
         dispatchPost(request, response, path);
@@ -277,11 +276,17 @@ public final class WebTicketingServlet extends HttpServlet {
         return path.startsWith("/admin/") && !path.equals("/admin/login") && !path.equals("/admin/logout");
     }
 
-    private static final class AdminSubmission extends HttpServletRequestWrapper {
+    private static final class DeferredAdminRequest extends HttpServletRequestWrapper {
         private WebSession authenticated;
 
-        private AdminSubmission(HttpServletRequest request) {
+        private DeferredAdminRequest(HttpServletRequest request) {
             super(request);
+        }
+
+        private void renewOnSuccess(HttpServletResponse response, WebTicketingServices services) {
+            if (authenticated != null && response.getStatus() < 400) {
+                services.sessionService().renewIfCurrent(authenticated, Instant.now());
+            }
         }
     }
 
@@ -424,10 +429,10 @@ public final class WebTicketingServlet extends HttpServlet {
         if (request.getQueryString() != null) {
             try {
                 PublicSingleFareResult queryResult = services.publicSingleFareFinderService().querySingleFare(
-                        inputs.requireStation(param(request, "origin"), "origin"),
-                        inputs.requireStation(param(request, "destination"), "destination"),
+                        inputs.requireStation(identifierParam(request, "origin"), "origin"),
+                        inputs.requireStation(identifierParam(request, "destination"), "destination"),
                         queryDate,
-                        inputs.requireDiscount(param(request, "discount"))
+                        inputs.requireDiscount(identifierParam(request, "discount"))
                 );
                 result = singleFarePassengerResultsFragment(queryResult);
             } catch (IllegalArgumentException exception) {
@@ -439,11 +444,11 @@ public final class WebTicketingServlet extends HttpServlet {
                 "message", message
         ), Map.of(
                 "originOptions", publicFareFinderOptionsFragment(
-                        inputs.stationOptions(), param(request, "origin"), "Select an origin station",
+                        inputs.stationOptions(), identifierParam(request, "origin"), "Select an origin station",
                         "No stations are currently available"
                 ),
                 "destinationOptions", publicFareFinderOptionsFragment(
-                        inputs.stationOptions(), param(request, "destination"), "Select a destination station",
+                        inputs.stationOptions(), identifierParam(request, "destination"), "Select a destination station",
                         "No stations are currently available"
                 ),
                 "discountOptions", publicFareFinderOptionsFragment(
@@ -467,7 +472,7 @@ public final class WebTicketingServlet extends HttpServlet {
             try {
                 var selection = PublicCapQueryInput.parse("RAIL", request.getParameter("lowZone"),
                         request.getParameter("highZone"), null);
-                DiscountEntitlement passenger = inputs.requireDiscount(param(request, "discount"));
+                DiscountEntitlement passenger = inputs.requireDiscount(identifierParam(request, "discount"));
                 ZoneSet zones = selection.zoneConfiguration().orElseThrow().zones();
                 caps = datedRailCapsFragment(services.publicFarePrices().railCaps(date, passenger, zones), date, zones);
                 matchingProducts = matchingTravelcardProductsFragment(products, zones);
@@ -1277,10 +1282,10 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         AdminFormValues formValues = AdminFormValues.submittedBuilder()
                 .value("displayName", param(request, "displayName"))
-                .value("baseSnapshotId", param(request, "baseSnapshotId"))
+                .value("baseSnapshotId", identifierParam(request, "baseSnapshotId"))
                 .build();
         try {
-            String baseSnapshotId = param(request, "baseSnapshotId");
+            String baseSnapshotId = identifierParam(request, "baseSnapshotId");
             AdminFareDataDraft draft = BLANK_FARE_DATA_BASE.equals(baseSnapshotId)
                     ? services.adminFareDataDraftService().createBlankDraft(param(request, "displayName"), Instant.now())
                     : services.adminFareDataDraftService().createDraftFromSnapshot(
@@ -2487,7 +2492,7 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         AdminSubmissionResult<FareDataSnapshotCatalogueEntry> result = services.adminFareDataDraftService().publishDraft(
                 draftId,
-                param(request, "targetSnapshotId"),
+                identifierParam(request, "targetSnapshotId"),
                 param(request, "validFrom"),
                 Instant.now()
         );
@@ -2519,7 +2524,7 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         AdminSubmissionResult<AdminFareDataDraftFareScale> result = services.adminFareDataDraftService().upsertFareScale(
                 draftId,
-                param(request, "fareScaleId"),
+                identifierParam(request, "fareScaleId"),
                 param(request, "displayName"),
                 param(request, "family"),
                 Instant.now()
@@ -2642,8 +2647,8 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         AdminSubmissionResult<AdminFareDataDraftFareScaleRule> result = services.adminFareDataDraftService().upsertFareScaleRule(
                 draftId,
-                param(request, "ruleId"),
-                param(request, "ruleFareScaleId"),
+                identifierParam(request, "ruleId"),
+                identifierParam(request, "ruleFareScaleId"),
                 param(request, "priority"),
                 param(request, "requiredAnyAttributes"),
                 param(request, "requiredAllAttributes"),
@@ -2988,8 +2993,8 @@ public final class WebTicketingServlet extends HttpServlet {
             result = services.adminFareDataDraftService().createRouteEvidenceGroup(
                     editorPath.draftId(),
                     editorPath.candidateId(),
-                    param(request, "groupId"),
-                    param(request, "evidenceStationId"),
+                    identifierParam(request, "groupId"),
+                    identifierParam(request, "evidenceStationId"),
                     checkbox(request, "groupOsi"),
                     checkbox(request, "groupContinuationEntryAsOsi"),
                     checkbox(request, "groupPinkReader"),
@@ -3002,7 +3007,7 @@ public final class WebTicketingServlet extends HttpServlet {
                         editorPath.draftId(),
                         editorPath.candidateId(),
                         nonNegativeIndex(groupIndexText),
-                        param(request, "groupId"),
+                        identifierParam(request, "groupId"),
                         Instant.now()
                 );
             } catch (IllegalArgumentException exception) {
@@ -3050,7 +3055,7 @@ public final class WebTicketingServlet extends HttpServlet {
                         param(request, "requirementGroupIndex"),
                         param(request, "originalRequirementGroupIndex"),
                         param(request, "originalRequirementIndex"),
-                        param(request, "stationId"),
+                        identifierParam(request, "stationId"),
                         checkbox(request, "osi"),
                         checkbox(request, "continuationEntryAsOsi"),
                         checkbox(request, "pinkReader"),
@@ -3095,12 +3100,12 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminSubmissionResult<AdminFareDataDraftRoutePricing> result = services.adminFareDataDraftService()
                 .upsertRoutePricing(
                         draftId,
-                        param(request, "rowKey"),
-                        param(request, "candidateId"),
-                        param(request, "discount"),
+                        identifierParam(request, "rowKey"),
+                        identifierParam(request, "candidateId"),
+                        identifierParam(request, "discount"),
                         param(request, "peakStatus"),
                         param(request, "pricingType"),
-                        param(request, "fareScaleId"),
+                        identifierParam(request, "fareScaleId"),
                         param(request, "zones"),
                         param(request, "amountPence"),
                         param(request, "fareSource"),
@@ -3220,23 +3225,23 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         AdminSubmissionResult<AdminFareDataDraftRouteCandidate> result = services.adminFareDataDraftService().upsertRouteCandidate(
                 draftId,
-                param(request, "originalCandidateId"),
-                param(request, "candidateId"),
-                param(request, "originStationId"),
-                param(request, "destinationStationId"),
-                param(request, "routeId"),
+                identifierParam(request, "originalCandidateId"),
+                identifierParam(request, "candidateId"),
+                identifierParam(request, "originStationId"),
+                identifierParam(request, "destinationStationId"),
+                identifierParam(request, "routeId"),
                 param(request, "routingType"),
                 param(request, "description"),
                 param(request, "zones"),
                 param(request, "zoneSequence"),
                 param(request, "lowZone"),
                 param(request, "highZone"),
-                param(request, "fareScaleId"),
+                identifierParam(request, "fareScaleId"),
                 param(request, "tariffAttributes"),
-                param(request, "pathSignature"),
+                identifierParam(request, "pathSignature"),
                 param(request, "enRouteStationIds"),
                 param(request, "source"),
-                param(request, "initialEvidenceStationId"),
+                identifierParam(request, "initialEvidenceStationId"),
                 param(request, "initialEvidenceMethod"),
                 Instant.now()
         );
@@ -3354,8 +3359,8 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         AdminSubmissionResult<AdminFareDataDraftRouteDescription> result = services.adminFareDataDraftService().upsertRouteDescription(
                 draftId,
-                param(request, "originalRouteId"),
-                param(request, "routeId"),
+                identifierParam(request, "originalRouteId"),
+                identifierParam(request, "routeId"),
                 param(request, "operatorCode"),
                 param(request, "description"),
                 "on".equals(param(request, "defaultRoute")),
@@ -3476,9 +3481,9 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminSubmissionResult<AdminFareDataDraftBusTramFare> result = services.adminFareDataDraftService()
                 .upsertBusTramFare(
                         draftId,
-                        param(request, "rowKey"),
+                        identifierParam(request, "rowKey"),
                         param(request, "mode"),
-                        param(request, "discount"),
+                        identifierParam(request, "discount"),
                         param(request, "amountPence"),
                         Instant.now()
                 );
@@ -3754,9 +3759,9 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminSubmissionResult<AdminFareDataDraftStationCharge> result = switch (editor) {
             case ENTRY -> services.adminFareDataDraftService().upsertEntryCharge(
                     draftId,
-                    param(request, "rowKey"),
-                    param(request, "stationId"),
-                    param(request, "discount"),
+                    identifierParam(request, "rowKey"),
+                    identifierParam(request, "stationId"),
+                    identifierParam(request, "discount"),
                     param(request, "peakStatus"),
                     param(request, "chargePence"),
                     param(request, "thresholdPence"),
@@ -3764,9 +3769,9 @@ public final class WebTicketingServlet extends HttpServlet {
             );
             case NO_ENTRY_EXIT -> services.adminFareDataDraftService().upsertNoEntryExitCharge(
                     draftId,
-                    param(request, "rowKey"),
-                    param(request, "stationId"),
-                    param(request, "discount"),
+                    identifierParam(request, "rowKey"),
+                    identifierParam(request, "stationId"),
+                    identifierParam(request, "discount"),
                     param(request, "peakStatus"),
                     param(request, "chargePence"),
                     param(request, "thresholdPence"),
@@ -3892,7 +3897,7 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         AdminSubmissionResult<AdminFareDataDraftMjtOverride> result = services.adminFareDataDraftService()
                 .upsertMjtOverride(
-                        draftId, param(request, "originStationId"), param(request, "destinationStationId"),
+                        draftId, identifierParam(request, "originStationId"), identifierParam(request, "destinationStationId"),
                         param(request, "timeCategory"), param(request, "durationSeconds"),
                         param(request, "reason"), Instant.now());
         if (!result.accepted()) {
@@ -3980,7 +3985,7 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         AdminSubmissionResult<AdminFareDataDraftMjtExtraChunks> result = services.adminFareDataDraftService()
                 .upsertMjtExtraChunks(
-                        draftId, param(request, "originStationId"), param(request, "destinationStationId"),
+                        draftId, identifierParam(request, "originStationId"), identifierParam(request, "destinationStationId"),
                         param(request, "chunks"), param(request, "reason"), Instant.now());
         if (!result.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -4071,11 +4076,11 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminSubmissionResult<AdminFareDataDraftStationPairFare> result = services.adminFareDataDraftService()
                 .upsertStationPairFare(
                         draftId,
-                        param(request, "rowKey"),
-                        param(request, "fareId"),
-                        param(request, "originStationId"),
-                        param(request, "destinationStationId"),
-                        param(request, "discount"),
+                        identifierParam(request, "rowKey"),
+                        identifierParam(request, "fareId"),
+                        identifierParam(request, "originStationId"),
+                        identifierParam(request, "destinationStationId"),
+                        identifierParam(request, "discount"),
                         param(request, "peakStatus"),
                         param(request, "amountPence"),
                         Instant.now()
@@ -4189,10 +4194,10 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminSubmissionResult<AdminFareDataDraftCapLevel> result = services.adminFareDataDraftService()
                 .upsertCapLevel(
                         draftId,
-                        param(request, "originalRowKey"),
-                        param(request, "capIdentityId"),
+                        identifierParam(request, "originalRowKey"),
+                        identifierParam(request, "capIdentityId"),
                         param(request, "zones"),
-                        param(request, "discount"),
+                        identifierParam(request, "discount"),
                         param(request, "amountPence"),
                         Instant.now()
                 );
@@ -4334,10 +4339,10 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         AdminSubmissionResult<AdminFareDataDraftOsiLink> result = services.adminFareDataDraftService().upsertOsiLink(
                 draftId,
-                param(request, "originalOsiId"),
-                param(request, "osiId"),
-                param(request, "fromStationId"),
-                param(request, "toStationId"),
+                identifierParam(request, "originalOsiId"),
+                identifierParam(request, "osiId"),
+                identifierParam(request, "fromStationId"),
+                identifierParam(request, "toStationId"),
                 param(request, "fromDeviceIds"),
                 param(request, "toDeviceIds"),
                 checkbox(request, "directional"),
@@ -4535,9 +4540,9 @@ public final class WebTicketingServlet extends HttpServlet {
         GuidedFareTableSubmission submission = guidedFareTableSubmission(request);
         AdminSubmissionResult<AdminFareDataDraftFareTableEntry> result = services.adminFareDataDraftService().upsertFareTableEntry(
                 draftId,
-                param(request, "rowKey"),
+                identifierParam(request, "rowKey"),
                 submission.zones(),
-                param(request, "fareScaleId"),
+                identifierParam(request, "fareScaleId"),
                 submission.discount(),
                 param(request, "peakStatus"),
                 submission.amountPence(),
@@ -4667,7 +4672,7 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         AdminSubmissionResult<AdminFareDataDraftStationGroup> result = services.adminFareDataDraftService().upsertStationGroup(
                 draftId,
-                param(request, "groupId"),
+                identifierParam(request, "groupId"),
                 param(request, "purpose"),
                 param(request, "stationIds"),
                 Instant.now()
@@ -4708,7 +4713,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 context,
                 "Fare data station group",
                 group.get().groupId(),
-                group.get().purpose() + " stations " + group.get().stationIds(),
+                group.get().purpose() + " stations [" + group.get().stationIdsText() + "]",
                 "/admin/fare-data/drafts/" + urlPart(groupPath.draftId()) + "/station-groups/" + urlPart(groupPath.groupId()) + "/delete",
                 "/admin/fare-data/drafts/" + urlPart(groupPath.draftId()) + "/station-groups",
                 ""
@@ -4788,9 +4793,9 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminSubmissionResult<AdminFareDataDraftNetworkNode> result = services.adminFareDataDraftService()
                 .upsertNetworkNode(
                         draftId,
-                        param(request, "originalNodeId"),
-                        param(request, "nodeId"),
-                        param(request, "stationId"),
+                        identifierParam(request, "originalNodeId"),
+                        identifierParam(request, "nodeId"),
+                        identifierParam(request, "stationId"),
                         param(request, "kind"),
                         checkbox(request, "inService"),
                         Instant.now()
@@ -4902,7 +4907,7 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         AdminSubmissionResult<AdminFareDataDraftStation> result = services.adminFareDataDraftService().upsertStation(
                 draftId,
-                param(request, "stationId"),
+                identifierParam(request, "stationId"),
                 param(request, "displayName"),
                 param(request, "pomShortName"),
                 param(request, "zones"),
@@ -5112,9 +5117,9 @@ public final class WebTicketingServlet extends HttpServlet {
                     : LocalDate.parse(param(request, "date"));
             preview = services.adminFareDataDraftPreviewService().preview(
                     draftId,
-                    param(request, "origin"),
-                    param(request, "destination"),
-                    param(request, "discount"),
+                    identifierParam(request, "origin"),
+                    identifierParam(request, "destination"),
+                    identifierParam(request, "discount"),
                     queryDate,
                     query
             );
@@ -5137,11 +5142,11 @@ public final class WebTicketingServlet extends HttpServlet {
                 "date", queryDate.toString()
         ), Map.of(
                 "originOptions", publicFareFinderOptionsFragment(
-                        preview.stationOptions(), param(request, "origin"), "Select an origin station",
+                        preview.stationOptions(), identifierParam(request, "origin"), "Select an origin station",
                         "No stations are configured"
                 ),
                 "destinationOptions", publicFareFinderOptionsFragment(
-                        preview.stationOptions(), param(request, "destination"), "Select a destination station",
+                        preview.stationOptions(), identifierParam(request, "destination"), "Select a destination station",
                         "No stations are configured"
                 ),
                 "discountOptions", publicFareFinderOptionsFragment(
@@ -5294,19 +5299,19 @@ public final class WebTicketingServlet extends HttpServlet {
             result = services.adminFareDataDraftService().deleteNetworkLink(draftId, values, Instant.now());
         } else if (kind.equals("serviceEdges")) {
             result = services.adminFareDataDraftService().upsertServiceEdge(
-                    draftId, param(request, "edgeId"), param(request, "fromNodeId"), param(request, "toNodeId"),
-                    checkbox(request, "directional"), param(request, "serviceGroup"), param(request, "zones"),
+                    draftId, identifierParam(request, "edgeId"), identifierParam(request, "fromNodeId"), identifierParam(request, "toNodeId"),
+                    checkbox(request, "directional"), identifierParam(request, "serviceGroup"), param(request, "zones"),
                     param(request, "zoneSequence"), param(request, "weight"), param(request, "tariffAttributes"),
                     checkbox(request, "inService"), Instant.now());
         } else if (kind.equals("transferEdges")) {
             result = services.adminFareDataDraftService().upsertTransferEdge(
-                    draftId, param(request, "edgeId"), param(request, "interchangeName"), param(request, "fromNodeId"),
-                    param(request, "toNodeId"), checkbox(request, "directional"), checkbox(request, "requiresTap"),
+                    draftId, identifierParam(request, "edgeId"), param(request, "interchangeName"), identifierParam(request, "fromNodeId"),
+                    identifierParam(request, "toNodeId"), checkbox(request, "directional"), checkbox(request, "requiresTap"),
                     param(request, "weight"), checkbox(request, "inService"), Instant.now());
         } else if (kind.equals("pinkReaders")) {
             result = services.adminFareDataDraftService().upsertPinkReader(
-                    draftId, param(request, "readerId"), param(request, "stationId"),
-                    param(request, "demonstratesStationId"), param(request, "transferEdgeIds"),
+                    draftId, identifierParam(request, "readerId"), identifierParam(request, "stationId"),
+                    identifierParam(request, "demonstratesStationId"), param(request, "transferEdgeIds"),
                     checkbox(request, "inService"), Instant.now());
         } else {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST); return;
@@ -5360,8 +5365,8 @@ public final class WebTicketingServlet extends HttpServlet {
             result = services.adminFareDataDraftService().deleteCapConfiguration(draftId, values, Instant.now());
         } else {
             result = services.adminFareDataDraftService().upsertCapRule(
-                    draftId, param(request, "identityId"), param(request, "accountingWindow"), checkbox(request, "zonal"),
-                    param(request, "ruleId"), param(request, "overrideDate"), param(request, "overrideReason"),
+                    draftId, identifierParam(request, "identityId"), param(request, "accountingWindow"), checkbox(request, "zonal"),
+                    identifierParam(request, "ruleId"), param(request, "overrideDate"), param(request, "overrideReason"),
                     param(request, "eligibleJourneys"), param(request, "calendarSelectors"), param(request, "startRailwayTime"),
                     param(request, "endRailwayTime"), param(request, "farePeakStatuses"), param(request, "originStationIds"),
                     param(request, "originStationGroupIds"), param(request, "reason"), Instant.now());
@@ -7485,7 +7490,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 "csrf", context.session().csrfToken(),
                 "message", message,
                 "itemType", itemType,
-                "itemId", itemId,
+                "itemId", AdminIdentifierList.label(itemId),
                 "itemDescription", itemDescription,
                 "actionPath", actionPath,
                 "backPath", backPath
@@ -7601,14 +7606,14 @@ public final class WebTicketingServlet extends HttpServlet {
     private static AdminFormValues networkLinkFormValues(HttpServletRequest request) {
         return AdminFormValues.submittedBuilder()
                 .value("networkKind", param(request, "networkKind"))
-                .value("id", param(request, "id")).checked("confirmed", checkbox(request, "confirmed"))
-                .value("edgeId", param(request, "edgeId")).value("fromNodeId", param(request, "fromNodeId"))
-                .value("toNodeId", param(request, "toNodeId")).value("serviceGroup", param(request, "serviceGroup"))
+                .value("id", identifierParam(request, "id")).checked("confirmed", checkbox(request, "confirmed"))
+                .value("edgeId", identifierParam(request, "edgeId")).value("fromNodeId", identifierParam(request, "fromNodeId"))
+                .value("toNodeId", identifierParam(request, "toNodeId")).value("serviceGroup", identifierParam(request, "serviceGroup"))
                 .value("zones", param(request, "zones")).value("zoneSequence", param(request, "zoneSequence"))
                 .value("weight", param(request, "weight")).value("tariffAttributes", param(request, "tariffAttributes"))
-                .value("interchangeName", param(request, "interchangeName")).value("readerId", param(request, "readerId"))
-                .value("stationId", param(request, "stationId"))
-                .value("demonstratesStationId", param(request, "demonstratesStationId"))
+                .value("interchangeName", param(request, "interchangeName")).value("readerId", identifierParam(request, "readerId"))
+                .value("stationId", identifierParam(request, "stationId"))
+                .value("demonstratesStationId", identifierParam(request, "demonstratesStationId"))
                 .value("transferEdgeIds", param(request, "transferEdgeIds"))
                 .checked("directional", checkbox(request, "directional"))
                 .checked("requiresTap", checkbox(request, "requiresTap"))
@@ -7620,8 +7625,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 .checked("confirmed", checkbox(request, "confirmed"))
                 .checked("deleteRule", checkbox(request, "deleteRule"))
                 .checked("deleteIdentity", checkbox(request, "deleteIdentity"))
-                .value("identityId", param(request, "identityId")).value("accountingWindow", param(request, "accountingWindow"))
-                .value("ruleId", param(request, "ruleId")).value("overrideDate", param(request, "overrideDate"))
+                .value("identityId", identifierParam(request, "identityId")).value("accountingWindow", param(request, "accountingWindow"))
+                .value("ruleId", identifierParam(request, "ruleId")).value("overrideDate", param(request, "overrideDate"))
                 .value("overrideReason", param(request, "overrideReason")).value("eligibleJourneys", param(request, "eligibleJourneys"))
                 .value("calendarSelectors", param(request, "calendarSelectors")).value("startRailwayTime", param(request, "startRailwayTime"))
                 .value("endRailwayTime", param(request, "endRailwayTime")).value("farePeakStatuses", param(request, "farePeakStatuses"))
@@ -7648,7 +7653,7 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static AdminFormValues stationFormValues(HttpServletRequest request) {
         return AdminFormValues.submittedBuilder()
-                .value("stationId", param(request, "stationId"))
+                .value("stationId", identifierParam(request, "stationId"))
                 .value("displayName", param(request, "displayName"))
                 .value("pomShortName", param(request, "pomShortName"))
                 .value("zones", param(request, "zones"))
@@ -7747,8 +7752,8 @@ public final class WebTicketingServlet extends HttpServlet {
         }
 
         String discountMode = guidedSubmission ? param(request, "discountMode") : "catalogue";
-        String discountSelection = guidedSubmission ? param(request, "discountSelection") : param(request, "discount");
-        String newDiscountId = guidedSubmission ? param(request, "newDiscountId") : "";
+        String discountSelection = guidedSubmission ? identifierParam(request, "discountSelection") : identifierParam(request, "discount");
+        String newDiscountId = guidedSubmission ? identifierParam(request, "newDiscountId") : "";
         String discount = "";
         if ("catalogue".equals(discountMode)) {
             if (discountSelection.isBlank()) {
@@ -7758,7 +7763,7 @@ public final class WebTicketingServlet extends HttpServlet {
                         "discount", "Submit either a catalogue entitlement or a new entitlement id, not both."
                 ));
             } else {
-                discount = discountSelection.trim();
+                discount = discountSelection;
             }
         } else if ("new".equals(discountMode)) {
             if (newDiscountId.isBlank()) {
@@ -7811,9 +7816,9 @@ public final class WebTicketingServlet extends HttpServlet {
         }
 
         AdminFormValues formValues = AdminFormValues.submittedBuilder()
-                .value("rowKey", param(request, "rowKey"))
+                .value("rowKey", identifierParam(request, "rowKey"))
                 .value("zones", zones)
-                .value("fareScaleId", param(request, "fareScaleId"))
+                .value("fareScaleId", identifierParam(request, "fareScaleId"))
                 .value("discountMode", discountMode)
                 .value("discountSelection", discountSelection)
                 .value("newDiscountId", newDiscountId)
@@ -7977,8 +7982,8 @@ public final class WebTicketingServlet extends HttpServlet {
     private static AdminFormValues routeEvidenceGroupFormValues(HttpServletRequest request) {
         return AdminFormValues.submittedBuilder()
                 .value("groupIndex", param(request, "groupIndex"))
-                .value("groupId", param(request, "groupId"))
-                .value("evidenceStationId", param(request, "evidenceStationId"))
+                .value("groupId", identifierParam(request, "groupId"))
+                .value("evidenceStationId", identifierParam(request, "evidenceStationId"))
                 .checked("groupOsi", checkbox(request, "groupOsi"))
                 .checked("groupContinuationEntryAsOsi", checkbox(request, "groupContinuationEntryAsOsi"))
                 .checked("groupPinkReader", checkbox(request, "groupPinkReader"))
@@ -8056,7 +8061,7 @@ public final class WebTicketingServlet extends HttpServlet {
             redirect(request, response, "/admin/login");
             return Optional.empty();
         }
-        if (request instanceof AdminSubmission submission) {
+        if (request instanceof DeferredAdminRequest submission) {
             submission.authenticated = session.get();
         }
         return Optional.of(new AdminContext(session.get(), account.get()));
@@ -8083,11 +8088,7 @@ public final class WebTicketingServlet extends HttpServlet {
         if (value.isBlank() || value.contains("/")) {
             return Optional.empty();
         }
-        String decoded = URLDecoder.decode(value, StandardCharsets.UTF_8);
-        if (decoded.isBlank() || decoded.contains("/")) {
-            return Optional.empty();
-        }
-        return Optional.of(decoded);
+        return Optional.of(value);
     }
 
     private static Optional<String> draftStationsPath(String path) {
@@ -8178,19 +8179,17 @@ public final class WebTicketingServlet extends HttpServlet {
         if (routeIndex <= 0) {
             return Optional.empty();
         }
-        String draftIdPart = value.substring(0, routeIndex);
+        String draftId = value.substring(0, routeIndex);
         String candidateAndTail = value.substring(routeIndex + routeMarker.length());
         int evidenceIndex = candidateAndTail.indexOf(evidenceMarker);
         if (evidenceIndex <= 0) {
             return Optional.empty();
         }
-        String candidateIdPart = candidateAndTail.substring(0, evidenceIndex);
+        String candidateId = candidateAndTail.substring(0, evidenceIndex);
         String tail = candidateAndTail.substring(evidenceIndex + evidenceMarker.length());
-        if (draftIdPart.contains("/") || candidateIdPart.contains("/") || (!tail.isEmpty() && !tail.startsWith("/"))) {
+        if (!tail.isEmpty() && !tail.startsWith("/")) {
             return Optional.empty();
         }
-        String draftId = URLDecoder.decode(draftIdPart, StandardCharsets.UTF_8);
-        String candidateId = URLDecoder.decode(candidateIdPart, StandardCharsets.UTF_8);
         if (draftId.isBlank() || candidateId.isBlank() || draftId.contains("/") || candidateId.contains("/")) {
             return Optional.empty();
         }
@@ -8356,65 +8355,17 @@ public final class WebTicketingServlet extends HttpServlet {
         if (draftId.isBlank() || itemId.isBlank() || draftId.contains("/") || itemId.contains("/")) {
             return Optional.empty();
         }
-        String decodedDraftId = URLDecoder.decode(draftId, StandardCharsets.UTF_8);
-        String decodedItemId = URLDecoder.decode(itemId, StandardCharsets.UTF_8);
-        if (decodedDraftId.isBlank() || decodedItemId.isBlank()
-                || decodedDraftId.contains("/") || decodedItemId.contains("/")) {
-            return Optional.empty();
-        }
-        return Optional.of(new DraftEditorItemPath(decodedDraftId, decodedItemId));
+        return Optional.of(new DraftEditorItemPath(draftId, itemId));
     }
 
     private static Optional<DraftStationPath> draftStationPath(String path, String suffix) {
-        String prefix = "/admin/fare-data/drafts/";
-        String marker = "/stations/";
-        String pathSuffix = suffix == null ? "" : suffix;
-        if (path == null || !path.startsWith(prefix) || !path.endsWith(pathSuffix)
-                || path.length() <= prefix.length() + pathSuffix.length()) {
-            return Optional.empty();
-        }
-        String value = path.substring(prefix.length(), path.length() - pathSuffix.length());
-        int markerIndex = value.indexOf(marker);
-        if (markerIndex <= 0) {
-            return Optional.empty();
-        }
-        String draftId = value.substring(0, markerIndex);
-        String stationId = value.substring(markerIndex + marker.length());
-        if (draftId.isBlank() || stationId.isBlank() || draftId.contains("/") || stationId.contains("/")) {
-            return Optional.empty();
-        }
-        String decodedDraftId = URLDecoder.decode(draftId, StandardCharsets.UTF_8);
-        String decodedStationId = URLDecoder.decode(stationId, StandardCharsets.UTF_8);
-        if (decodedDraftId.isBlank() || decodedStationId.isBlank() || decodedDraftId.contains("/") || decodedStationId.contains("/")) {
-            return Optional.empty();
-        }
-        return Optional.of(new DraftStationPath(decodedDraftId, decodedStationId));
+        return draftEditorItemPath(path, "/stations/", suffix)
+                .map(item -> new DraftStationPath(item.draftId(), item.itemId()));
     }
 
     private static Optional<DraftStationGroupPath> draftStationGroupPath(String path, String suffix) {
-        String prefix = "/admin/fare-data/drafts/";
-        String marker = "/station-groups/";
-        String pathSuffix = suffix == null ? "" : suffix;
-        if (path == null || !path.startsWith(prefix) || !path.endsWith(pathSuffix)
-                || path.length() <= prefix.length() + pathSuffix.length()) {
-            return Optional.empty();
-        }
-        String value = path.substring(prefix.length(), path.length() - pathSuffix.length());
-        int markerIndex = value.indexOf(marker);
-        if (markerIndex <= 0) {
-            return Optional.empty();
-        }
-        String draftId = value.substring(0, markerIndex);
-        String groupId = value.substring(markerIndex + marker.length());
-        if (draftId.isBlank() || groupId.isBlank() || draftId.contains("/") || groupId.contains("/")) {
-            return Optional.empty();
-        }
-        String decodedDraftId = URLDecoder.decode(draftId, StandardCharsets.UTF_8);
-        String decodedGroupId = URLDecoder.decode(groupId, StandardCharsets.UTF_8);
-        if (decodedDraftId.isBlank() || decodedGroupId.isBlank() || decodedDraftId.contains("/") || decodedGroupId.contains("/")) {
-            return Optional.empty();
-        }
-        return Optional.of(new DraftStationGroupPath(decodedDraftId, decodedGroupId));
+        return draftEditorItemPath(path, "/station-groups/", suffix)
+                .map(item -> new DraftStationGroupPath(item.draftId(), item.itemId()));
     }
 
     private static Optional<DraftNetworkNodePath> draftNetworkNodePath(String path, String suffix) {
@@ -8819,7 +8770,7 @@ public final class WebTicketingServlet extends HttpServlet {
         for (AdminFareDataDraftStation station : stations) {
             String stationUrlPart = urlPart(station.stationId());
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(station.stationId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(station.stationId())))
                     .append("<br><span class=\"muted\">")
                     .append(HtmlTemplateRenderer.escape(station.displayName()))
                     .append("</span></td><td>")
@@ -8851,11 +8802,11 @@ public final class WebTicketingServlet extends HttpServlet {
         for (AdminFareDataDraftStationGroup group : groups) {
             String groupUrlPart = urlPart(group.groupId());
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(group.groupId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(group.groupId())))
                     .append("<br><span class=\"muted\">")
                     .append(HtmlTemplateRenderer.escape(group.purpose()))
                     .append("</span></td><td>")
-                    .append(HtmlTemplateRenderer.escape(group.stationIds().toString()))
+                    .append(HtmlTemplateRenderer.escape("[" + group.stationIdsText() + "]"))
                     .append("</td><td class=\"row-actions\"><a href=\"/admin/fare-data/drafts/")
                     .append(draftUrlPart)
                     .append("/station-groups/")
@@ -8883,9 +8834,9 @@ public final class WebTicketingServlet extends HttpServlet {
         for (AdminFareDataDraftNetworkNode node : nodes) {
             String itemUrl = "/admin/fare-data/drafts/" + draftUrlPart + "/network-nodes/" + urlPart(node.nodeId());
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(node.nodeId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(node.nodeId())))
                     .append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(node.stationId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(node.stationId())))
                     .append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(node.kind()))
                     .append("</td><td>")
@@ -8942,7 +8893,8 @@ public final class WebTicketingServlet extends HttpServlet {
         for (AdminFareDataDraftNetworkNode node : nodes) {
             html.append("<option value=\"").append(HtmlTemplateRenderer.escape(node.nodeId())).append("\"")
                     .append(node.nodeId().equals(selectedNodeId) ? " selected" : "").append(">")
-                    .append(HtmlTemplateRenderer.escape(node.nodeId() + " (" + node.stationId() + ")"))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(node.nodeId()) + " ("
+                            + AdminIdentifierList.label(node.stationId()) + ")"))
                     .append("</option>");
         }
         appendPreservedUnknownOption(html, selectedNodeId,
@@ -8956,8 +8908,9 @@ public final class WebTicketingServlet extends HttpServlet {
         if (rows.isEmpty()) return "<p class=\"message\">No service edges are configured.</p>";
         StringBuilder html = new StringBuilder("<table><thead><tr><th>Edge</th><th>Nodes</th><th>Fare path</th><th></th></tr></thead><tbody>");
         for (AdminFareDataDraftServiceEdge row : rows) {
-            html.append("<tr><td>").append(HtmlTemplateRenderer.escape(row.edgeId())).append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(row.fromNodeId() + " -> " + row.toNodeId())).append("</td><td>")
+            html.append("<tr><td>").append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(row.edgeId()))).append("</td><td>")
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(row.fromNodeId()) + " -> "
+                            + AdminIdentifierList.label(row.toNodeId()))).append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(row.serviceGroup() + " zones " + row.zonesText() + ", weight " + row.weight()))
                     .append("</td><td>").append(networkDeleteForm(draftId, csrf, "serviceEdges", row.edgeId())).append("</td></tr>");
         }
@@ -8970,8 +8923,9 @@ public final class WebTicketingServlet extends HttpServlet {
         if (rows.isEmpty()) return "<p class=\"message\">No transfer edges are configured.</p>";
         StringBuilder html = new StringBuilder("<table><thead><tr><th>Edge</th><th>Nodes</th><th>Interchange</th><th></th></tr></thead><tbody>");
         for (AdminFareDataDraftTransferEdge row : rows) {
-            html.append("<tr><td>").append(HtmlTemplateRenderer.escape(row.edgeId())).append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(row.fromNodeId() + " -> " + row.toNodeId())).append("</td><td>")
+            html.append("<tr><td>").append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(row.edgeId()))).append("</td><td>")
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(row.fromNodeId()) + " -> "
+                            + AdminIdentifierList.label(row.toNodeId()))).append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(row.interchangeName() + ", weight " + row.weight()))
                     .append("</td><td>").append(networkDeleteForm(draftId, csrf, "transferEdges", row.edgeId())).append("</td></tr>");
         }
@@ -8984,8 +8938,9 @@ public final class WebTicketingServlet extends HttpServlet {
         if (rows.isEmpty()) return "<p class=\"message\">No pink readers are configured.</p>";
         StringBuilder html = new StringBuilder("<table><thead><tr><th>Reader</th><th>Station</th><th>Transfer edges</th><th></th></tr></thead><tbody>");
         for (AdminFareDataDraftPinkReader row : rows) {
-            html.append("<tr><td>").append(HtmlTemplateRenderer.escape(row.readerId())).append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(row.stationId() + " demonstrates " + row.demonstratesStationId()))
+            html.append("<tr><td>").append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(row.readerId()))).append("</td><td>")
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(row.stationId()) + " demonstrates "
+                            + AdminIdentifierList.label(row.demonstratesStationId())))
                     .append("</td><td>").append(HtmlTemplateRenderer.escape(row.transferEdgesText()))
                     .append("</td><td>").append(networkDeleteForm(draftId, csrf, "pinkReaders", row.readerId())).append("</td></tr>");
         }
@@ -9007,9 +8962,9 @@ public final class WebTicketingServlet extends HttpServlet {
         if (rules.isEmpty()) return "<p class=\"message\">No cap identities are configured.</p>";
         StringBuilder html = new StringBuilder("<table><thead><tr><th>Identity</th><th>Rule</th><th>Eligibility</th><th>Window</th><th></th></tr></thead><tbody>");
         for (AdminFareDataDraftCapRule rule : rules) {
-            html.append("<tr><td>").append(HtmlTemplateRenderer.escape(rule.identityId()))
+            html.append("<tr><td>").append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(rule.identityId())))
                     .append("<br><span class=\"muted\">").append(HtmlTemplateRenderer.escape(rule.accountingWindow() + (rule.zonal() ? ", zonal" : ", non-zonal")))
-                    .append("</span></td><td>").append(HtmlTemplateRenderer.escape(rule.ruleId()))
+                    .append("</span></td><td>").append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(rule.ruleId())))
                     .append(rule.overrideDate().map(date -> "<br><span class=\"muted\">Override "
                             + HtmlTemplateRenderer.escape(UkDateDisplay.isoDateOrOriginal(date)) + "</span>").orElse(""))
                     .append("</td><td>").append(HtmlTemplateRenderer.escape(String.join(", ", rule.eligibleJourneys())))
@@ -9045,7 +9000,7 @@ public final class WebTicketingServlet extends HttpServlet {
         for (AdminFareDataDraftFareScale fareScale : fareScales) {
             String fareScaleUrlPart = urlPart(fareScale.fareScaleId());
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(fareScale.fareScaleId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(fareScale.fareScaleId())))
                     .append("<br><span class=\"muted\">")
                     .append(HtmlTemplateRenderer.escape(fareScale.displayName()))
                     .append("</span></td><td>")
@@ -9077,17 +9032,17 @@ public final class WebTicketingServlet extends HttpServlet {
         for (AdminFareDataDraftFareScaleRule rule : rules) {
             String ruleUrlPart = urlPart(rule.ruleId());
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(rule.ruleId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(rule.ruleId())))
                     .append("<br><span class=\"muted\">Priority ")
                     .append(rule.priority())
                     .append("</span></td><td>")
-                    .append(HtmlTemplateRenderer.escape(rule.fareScaleId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(rule.fareScaleId())))
                     .append("</td><td><span class=\"muted\">All:</span> ")
-                    .append(HtmlTemplateRenderer.escape(rule.requiredAllAttributes().toString()))
+                    .append(HtmlTemplateRenderer.escape("[" + rule.requiredAllAttributesText() + "]"))
                     .append("<br><span class=\"muted\">Any:</span> ")
-                    .append(HtmlTemplateRenderer.escape(rule.requiredAnyAttributes().toString()))
+                    .append(HtmlTemplateRenderer.escape("[" + rule.requiredAnyAttributesText() + "]"))
                     .append("<br><span class=\"muted\">Permitted:</span> ")
-                    .append(HtmlTemplateRenderer.escape(rule.permittedAttributes().toString()))
+                    .append(HtmlTemplateRenderer.escape("[" + rule.permittedAttributesText() + "]"))
                     .append("</td><td class=\"row-actions\"><a href=\"/admin/fare-data/drafts/")
                     .append(draftUrlPart)
                     .append("/fare-scale-rules/")
@@ -9199,9 +9154,9 @@ public final class WebTicketingServlet extends HttpServlet {
             html.append("<tr><td>")
                     .append(HtmlTemplateRenderer.escape(entry.zonesText()))
                     .append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(entry.fareScaleId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(entry.fareScaleId())))
                     .append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(entry.discount()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(entry.discount())))
                     .append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(entry.peakStatus().name()))
                     .append("</td><td>")
@@ -9281,7 +9236,7 @@ public final class WebTicketingServlet extends HttpServlet {
             html.append("<tr><td>")
                     .append(HtmlTemplateRenderer.escape(fare.mode().name()))
                     .append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(fare.discount()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(fare.discount())))
                     .append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(fare.amountPenceText()))
                     .append("p</td><td class=\"row-actions\"><a href=\"/admin/fare-data/drafts/")
@@ -9312,13 +9267,13 @@ public final class WebTicketingServlet extends HttpServlet {
         for (AdminFareDataDraftStationPairFare fare : fares) {
             String rowUrlPart = urlPart(fare.rowKey());
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(fare.fareId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(fare.fareId())))
                     .append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(fare.originStationId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(fare.originStationId())))
                     .append(" to ")
-                    .append(HtmlTemplateRenderer.escape(fare.destinationStationId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(fare.destinationStationId())))
                     .append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(fare.discount()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(fare.discount())))
                     .append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(fare.peakStatus().name()))
                     .append("</td><td>")
@@ -9351,11 +9306,11 @@ public final class WebTicketingServlet extends HttpServlet {
         for (AdminFareDataDraftCapLevel level : levels) {
             String itemUrl = "/admin/fare-data/drafts/" + draftUrlPart + "/cap-levels/" + urlPart(level.rowKey());
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(level.capIdentityId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(level.capIdentityId())))
                     .append("</td><td>")
                     .append(level.zones().isEmpty() ? "Non-zonal" : HtmlTemplateRenderer.escape(level.zonesText()))
                     .append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(level.discount()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(level.discount())))
                     .append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(level.amountPenceText()))
                     .append("p</td><td class=\"row-actions\"><a href=\"")
@@ -9384,7 +9339,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 html.append(" selected");
             }
             html.append(">")
-                    .append(HtmlTemplateRenderer.escape(identity.capIdentityId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(identity.capIdentityId())))
                     .append(identity.zonal() ? " (zonal)" : " (non-zonal)")
                     .append("</option>");
         }
@@ -9432,11 +9387,11 @@ public final class WebTicketingServlet extends HttpServlet {
         for (AdminFareDataDraftOsiLink link : links) {
             String itemUrl = "/admin/fare-data/drafts/" + draftUrlPart + "/osi-links/" + urlPart(link.osiId());
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(link.osiId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(link.osiId())))
                     .append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(link.fromStationId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(link.fromStationId())))
                     .append(link.directional() ? " to " : " and ")
-                    .append(HtmlTemplateRenderer.escape(link.toStationId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(link.toStationId())))
                     .append(link.fromDeviceIds().isEmpty() ? "" : "<br>"
                             + HtmlTemplateRenderer.escape(String.join(", ", link.fromDeviceIds()))
                             + (link.directional() ? " to " : " and ")
@@ -9479,9 +9434,9 @@ public final class WebTicketingServlet extends HttpServlet {
         for (AdminFareDataDraftStationCharge charge : charges) {
             String itemUrl = collectionUrl + "/" + urlPart(charge.rowKey());
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(charge.stationId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(charge.stationId())))
                     .append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(charge.discount()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(charge.discount())))
                     .append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(charge.peakStatus().name()))
                     .append("</td><td>")
@@ -9508,8 +9463,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 "<table><thead><tr><th>Origin</th><th>Destination</th><th>Extra chunks</th>"
                         + "<th>Reason</th><th></th></tr></thead><tbody>");
         for (AdminFareDataDraftMjtExtraChunks rule : rules) {
-            html.append("<tr><td>").append(HtmlTemplateRenderer.escape(rule.originStationId()))
-                    .append("</td><td>").append(HtmlTemplateRenderer.escape(rule.destinationStationId()))
+            html.append("<tr><td>").append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(rule.originStationId())))
+                    .append("</td><td>").append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(rule.destinationStationId())))
                     .append("</td><td>").append(rule.chunksText()).append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(rule.reason()))
                     .append("</td><td class=\"row-actions\"><a href=\"/admin/fare-data/drafts/")
@@ -9530,8 +9485,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 "<table><thead><tr><th>Origin</th><th>Destination</th><th>Time category</th>"
                         + "<th>Duration</th><th>Reason</th><th></th></tr></thead><tbody>");
         for (AdminFareDataDraftMjtOverride override : overrides) {
-            html.append("<tr><td>").append(HtmlTemplateRenderer.escape(override.originStationId()))
-                    .append("</td><td>").append(HtmlTemplateRenderer.escape(override.destinationStationId()))
+            html.append("<tr><td>").append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(override.originStationId())))
+                    .append("</td><td>").append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(override.destinationStationId())))
                     .append("</td><td>").append(HtmlTemplateRenderer.escape(override.timeCategory().name()))
                     .append("</td><td>").append(override.durationSecondsText()).append(" seconds</td><td>")
                     .append(HtmlTemplateRenderer.escape(override.reason()))
@@ -9557,9 +9512,9 @@ public final class WebTicketingServlet extends HttpServlet {
         for (AdminFareDataDraftRoutePricing row : rows) {
             String rowUrlPart = urlPart(row.rowKey());
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(row.candidateId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(row.candidateId())))
                     .append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(row.discount()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(row.discount())))
                     .append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(row.peakStatus().name()))
                     .append("</td><td>")
@@ -9603,7 +9558,7 @@ public final class WebTicketingServlet extends HttpServlet {
             for (int row = 0; row < group.requirements().size(); row++) {
                 AdminFareDataDraftRouteEvidenceRequirement requirement = group.requirements().get(row);
                 html.append("<tr><td>")
-                        .append(HtmlTemplateRenderer.escape(group.displayId()));
+                        .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(group.displayId())));
                 if (row == 0) {
                     html.append("<br><span class=\"row-actions\"><a href=\"")
                             .append(basePath)
@@ -9616,7 +9571,7 @@ public final class WebTicketingServlet extends HttpServlet {
                             .append("/delete\">Delete group</a></span>");
                 }
                 html.append("</td><td>")
-                        .append(HtmlTemplateRenderer.escape(requirement.stationId()))
+                        .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(requirement.stationId())))
                         .append("</td><td>")
                         .append(HtmlTemplateRenderer.escape(requirement.methodsText()))
                         .append("</td><td>")
@@ -9726,7 +9681,7 @@ public final class WebTicketingServlet extends HttpServlet {
                     .append("\"")
                     .append(selected ? " selected" : "")
                     .append(">")
-                    .append(HtmlTemplateRenderer.escape(group.displayId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(group.displayId())))
                     .append("</option>");
         }
         appendPreservedUnknownOption(html, selectedGroupIndex, selectedFound);
@@ -9747,17 +9702,17 @@ public final class WebTicketingServlet extends HttpServlet {
         for (AdminFareDataDraftRouteCandidate candidate : candidates) {
             String candidateUrlPart = urlPart(candidate.candidateId());
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(candidate.candidateId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(candidate.candidateId())))
                     .append("<br><span class=\"muted\">")
                     .append(HtmlTemplateRenderer.escape(candidate.routingType()))
                     .append(" / ")
                     .append(HtmlTemplateRenderer.escape(candidate.source()))
                     .append("</span></td><td>")
-                    .append(HtmlTemplateRenderer.escape(candidate.originStationId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(candidate.originStationId())))
                     .append(" to ")
-                    .append(HtmlTemplateRenderer.escape(candidate.destinationStationId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(candidate.destinationStationId())))
                     .append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(candidate.routeId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(candidate.routeId())))
                     .append("<br><span class=\"muted\">")
                     .append(HtmlTemplateRenderer.escape(candidate.description()))
                     .append("</span></td><td>Zones ")
@@ -9807,11 +9762,11 @@ public final class WebTicketingServlet extends HttpServlet {
                     .append("\"")
                     .append(selected ? " selected" : "")
                     .append(">")
-                    .append(HtmlTemplateRenderer.escape(candidate.candidateId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(candidate.candidateId())))
                     .append(" - ")
-                    .append(HtmlTemplateRenderer.escape(candidate.originStationId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(candidate.originStationId())))
                     .append(" to ")
-                    .append(HtmlTemplateRenderer.escape(candidate.destinationStationId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(candidate.destinationStationId())))
                     .append("</option>");
         }
         appendPreservedUnknownOption(html, selectedCandidateId, selectedFound);
@@ -9867,7 +9822,7 @@ public final class WebTicketingServlet extends HttpServlet {
         for (AdminFareDataDraftRouteDescription route : routes) {
             String routeUrlPart = urlPart(route.routeId());
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(route.routeId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(route.routeId())))
                     .append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(route.operatorCode()))
                     .append("</td><td>")
@@ -10129,7 +10084,7 @@ public final class WebTicketingServlet extends HttpServlet {
                     + HtmlTemplateRenderer.escape(emptyLabel)
                     + "</option>";
         }
-        String selected = selectedValue == null ? "" : selectedValue.trim();
+        String selected = selectedValue == null ? "" : selectedValue;
         boolean hasSelection = options.stream().anyMatch(option -> option.value().equals(selected));
         StringBuilder html = new StringBuilder();
         if (prompt != null) {
@@ -10826,7 +10781,7 @@ public final class WebTicketingServlet extends HttpServlet {
         if (token.isEmpty()) {
             return Optional.empty();
         }
-        if (request instanceof AdminSubmission) {
+        if (request instanceof DeferredAdminRequest) {
             return services.sessionService().readValid(token.get(), Instant.now())
                     .filter(session -> session.principalType() == principalType);
         }
@@ -10925,6 +10880,8 @@ public final class WebTicketingServlet extends HttpServlet {
     }
 
     private static String path(HttpServletRequest request) {
+        // The container has already decoded this path. Form decoding here or in a
+        // segment parser would change literal plus signs and percent sequences.
         String path = request.getPathInfo();
         if (path == null || path.isBlank()) {
             path = request.getServletPath();
@@ -10934,7 +10891,13 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static String param(HttpServletRequest request, String name) {
         String value = request.getParameter(name);
-        return value == null ? "" : new String(value.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8).trim();
+        return value == null ? "" : value.trim();
+    }
+
+    // Identifiers are opaque. Whitespace at either end can distinguish two records.
+    private static String identifierParam(HttpServletRequest request, String name) {
+        String value = request.getParameter(name);
+        return value == null ? "" : value;
     }
 
     private static String defaultValue(String value, String defaultValue) {
@@ -10947,7 +10910,7 @@ public final class WebTicketingServlet extends HttpServlet {
     }
 
     private static String discountText(HttpServletRequest request) {
-        String value = param(request, "discount");
+        String value = identifierParam(request, "discount");
         return value.isBlank() ? DiscountEntitlement.ADULT.value() : value;
     }
 

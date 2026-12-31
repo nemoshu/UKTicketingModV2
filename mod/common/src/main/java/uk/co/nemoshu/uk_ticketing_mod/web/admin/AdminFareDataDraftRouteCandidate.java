@@ -29,11 +29,10 @@ public record AdminFareDataDraftRouteCandidate(
         if (candidateId == null || candidateId.isBlank()) {
             throw new IllegalArgumentException("draft route candidate id must not be null or blank");
         }
-        candidateId = candidateId.trim();
         originStationId = required(originStationId, "origin station id");
         destinationStationId = required(destinationStationId, "destination station id");
         routeId = required(routeId, "route id");
-        routingType = required(routingType, "routing type");
+        routingType = required(routingType, "routing type").trim();
         description = description == null || description.isBlank() ? routeId : description.trim();
         if (zones == null || zones.isEmpty()) {
             throw new IllegalArgumentException("draft route candidate zones must not be empty");
@@ -49,11 +48,11 @@ public record AdminFareDataDraftRouteCandidate(
         if (lowZone.isPresent() && highZone.isPresent() && lowZone.get() > highZone.get()) {
             throw new IllegalArgumentException("draft route candidate low zone must not exceed high zone");
         }
-        fareScaleId = fareScaleId == null ? "" : fareScaleId.trim();
+        fareScaleId = fareScaleId == null ? "" : fareScaleId;
         tariffAttributes = tariffAttributes == null ? List.of() : List.copyOf(tariffAttributes);
         pathSignature = pathSignature == null || pathSignature.isBlank()
                 ? "catalogue:" + candidateId
-                : pathSignature.trim();
+                : pathSignature;
         enRouteStationIds = enRouteStationIds == null ? List.of() : List.copyOf(enRouteStationIds);
         source = source == null || source.isBlank() ? "OPERATOR_TABLE" : source.trim();
         if (evidenceRequirementGroupCount < 0 || mjtOverrideCount < 0) {
@@ -89,7 +88,7 @@ public record AdminFareDataDraftRouteCandidate(
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("draft route candidate " + name + " must not be null or blank");
         }
-        return value.trim();
+        return value;
     }
 
     private static void requirePositive(int value, String name) {

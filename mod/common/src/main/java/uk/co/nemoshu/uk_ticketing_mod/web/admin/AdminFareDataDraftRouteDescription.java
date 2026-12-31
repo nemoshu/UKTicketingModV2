@@ -13,7 +13,6 @@ public record AdminFareDataDraftRouteDescription(
         if (routeId == null || routeId.isBlank()) {
             throw new IllegalArgumentException("draft route description id must not be null or blank");
         }
-        routeId = routeId.trim();
         operatorCode = operatorCode == null ? "" : operatorCode.trim();
         description = description == null || description.isBlank() ? routeId : description.trim();
         displayPriority = displayPriority == null ? Optional.empty() : displayPriority;

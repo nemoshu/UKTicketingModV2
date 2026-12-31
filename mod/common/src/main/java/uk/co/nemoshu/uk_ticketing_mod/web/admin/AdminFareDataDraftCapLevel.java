@@ -17,8 +17,6 @@ public record AdminFareDataDraftCapLevel(
                 || zones == null || discount == null || discount.isBlank() || amount == null || amount.isNegative()) {
             throw new IllegalArgumentException("draft cap-level fields must be valid");
         }
-        capIdentityId = capIdentityId.trim();
-        discount = discount.trim();
     }
 
     public String zonesText() {

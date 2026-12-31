@@ -18,9 +18,8 @@ public record AdminFareDataDraft(
                 || snapshot == null || createdAt == null || updatedAt == null) {
             throw new IllegalArgumentException("fare data draft fields must not be null or blank");
         }
-        draftId = draftId.trim();
         displayName = displayName.trim();
-        baseSnapshotId = baseSnapshotId == null ? Optional.empty() : baseSnapshotId.map(String::trim).filter(value -> !value.isBlank());
+        baseSnapshotId = baseSnapshotId == null ? Optional.empty() : baseSnapshotId.filter(value -> !value.isBlank());
         snapshot = snapshot.deepCopy().getAsJsonObject();
     }
 

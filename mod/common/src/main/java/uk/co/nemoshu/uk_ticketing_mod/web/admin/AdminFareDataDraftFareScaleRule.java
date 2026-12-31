@@ -15,8 +15,6 @@ public record AdminFareDataDraftFareScaleRule(
                 || requiredAnyAttributes == null || requiredAllAttributes == null || permittedAttributes == null) {
             throw new IllegalArgumentException("draft fare scale rule fields must not be null or blank");
         }
-        ruleId = ruleId.trim();
-        fareScaleId = fareScaleId.trim();
         requiredAnyAttributes = normalise(requiredAnyAttributes);
         requiredAllAttributes = normalise(requiredAllAttributes);
         permittedAttributes = normalise(permittedAttributes);

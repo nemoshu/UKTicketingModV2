@@ -18,6 +18,11 @@ public final class AdminIdentifierList {
         return ids.stream().map(AdminIdentifierList::token).collect(Collectors.joining(", "));
     }
 
+    /** Keep significant outer whitespace visible even where the browser collapses it. */
+    public static String label(String id) {
+        return id.equals(id.strip()) && !id.startsWith("\"") ? id : token(id);
+    }
+
     public static String token(String id) {
         return id.chars().anyMatch(c -> separator(c) || c == '"' || c < 32)
                 ? new JsonPrimitive(id).toString() : id;

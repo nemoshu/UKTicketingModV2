@@ -21,9 +21,6 @@ public record AdminFareDataDraftFareTableEntry(
                 || amount == null || amount.isNegative()) {
             throw new IllegalArgumentException("draft fare table entry fields must be valid");
         }
-        rowKey = rowKey.trim();
-        fareScaleId = fareScaleId.trim();
-        discount = discount.trim();
     }
 
     public String zonesText() {

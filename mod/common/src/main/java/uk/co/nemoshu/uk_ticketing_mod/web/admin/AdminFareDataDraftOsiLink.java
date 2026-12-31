@@ -22,9 +22,6 @@ public record AdminFareDataDraftOsiLink(
                 || windowSeconds < 0 || weight < 0) {
             throw new IllegalArgumentException("draft OSI fields must be valid");
         }
-        osiId = osiId.trim();
-        fromStationId = fromStationId.trim();
-        toStationId = toStationId.trim();
         fromDeviceIds = List.copyOf(fromDeviceIds);
         toDeviceIds = List.copyOf(toDeviceIds);
         demonstratesStationIds = demonstratesStationIds == null ? List.of() : List.copyOf(demonstratesStationIds);

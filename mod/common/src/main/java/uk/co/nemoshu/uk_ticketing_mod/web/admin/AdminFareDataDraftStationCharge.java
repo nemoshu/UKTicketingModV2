@@ -20,9 +20,6 @@ public record AdminFareDataDraftStationCharge(
                 || threshold == null) {
             throw new IllegalArgumentException("draft station charge fields must be valid");
         }
-        rowKey = rowKey.trim();
-        stationId = stationId.trim();
-        discount = discount.trim();
     }
 
     public String chargePenceText() {
