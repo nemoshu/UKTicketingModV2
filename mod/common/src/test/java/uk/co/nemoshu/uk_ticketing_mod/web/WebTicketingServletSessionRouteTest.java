@@ -6,6 +6,7 @@ import org.eclipse.jetty.servlet.ServletContextHandler;
 import org.eclipse.jetty.servlet.ServletHolder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.CardNumber;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.RouteId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.JsonFareDataSnapshotStore;
@@ -15,6 +16,7 @@ import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceMod
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ValidationDeviceConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.WorldTicketingDirectory;
 import uk.co.nemoshu.uk_ticketing_mod.testing.FareDataFixtures;
+import uk.co.nemoshu.uk_ticketing_mod.testing.FirmwareFixtures;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.PrincipalType;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.WebSessionService;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.WebTicketingServices;
@@ -55,6 +57,80 @@ final class WebTicketingServletSessionRouteTest {
             }
         }
         return files;
+    }
+
+    @Test
+    void accountAndCardErrorsPreserveOnlyNonSecretValuesAndLeaveStorageUnchanged() throws Exception {
+        var world = new WorldTicketingDirectory(folder);
+        new JsonFareDataSnapshotStore(world.fareDataDirectory()).publish(FareDataFixtures.BASE_SNAPSHOT);
+        var services = new WebTicketingServices(world);
+        services.oysterCardRepository().save(FirmwareFixtures.card(new CardNumber("card-1"), 2500));
+        var account = services.adminAccountManagementService().createAdminAccount("root", "test-passphrase", Instant.now());
+        var session = services.sessionService().create(PrincipalType.ADMIN, account.adminId(), Instant.now());
+        String cookie = WebSessionService.COOKIE_NAME + "=" + session.sessionId();
+        var server = WebTicketingServer.createServer(new InetSocketAddress("127.0.0.1", 0));
+        var context = new ServletContextHandler(ServletContextHandler.NO_SESSIONS);
+        WebTicketingServer.configureFormHandling(context);
+        context.addServlet(new ServletHolder(new WebTicketingServlet(services)), "/*");
+        server.setHandler(context);
+        try {
+            server.start();
+            String base = "http://127.0.0.1:" + ((ServerConnector) server.getConnectors()[0]).getLocalPort() + "/admin/";
+            var client = HttpClient.newHttpClient();
+            String csrf = "_csrf=" + session.csrfToken();
+            var before = storedFiles();
+            for (String username : List.of("!", "root", "other")) {
+                for (String password : List.of("t5Xy", "fresh-secret")) {
+                    if (username.equals("other") && password.equals("fresh-secret")) continue;
+                    var create = request(client, base + "accounts", cookie,
+                            csrf + "&username=" + username + "&password=" + password);
+                    assertEquals(400, create.statusCode());
+                    assertFalse(create.body().contains(password));
+                    assertTrue(create.body().contains("value=\"" + username + "\""));
+                    assertEquals(username.equals("!"), create.body().contains("username must be"));
+                    assertEquals(username.equals("root"), create.body().contains("already registered"));
+                    assertEquals(password.length() < 8, create.body().contains("at least 8 characters"));
+                    assertEquals(before, storedFiles());
+                }
+            }
+            var reset = request(client, base + "accounts/" + account.adminId() + "/credentials", cookie,
+                    csrf + "&password=t5Xy");
+            assertEquals(400, reset.statusCode());
+            assertFalse(reset.body().contains("t5Xy"));
+            var copy = request(client, base + "fare-data/drafts", cookie,
+                    csrf + "&baseSnapshotId=withdrawn&displayName=Retain");
+            assertEquals(400, copy.statusCode());
+            assertTrue(copy.body().contains("value=\"withdrawn\" selected"));
+            assertTrue(copy.body().contains("value=\"Retain\""));
+            String card = base + "cards/card-1/";
+            for (String amount : List.of("3.999", "999999999999999999")) {
+                var refund = request(client, card + "refund", cookie, csrf + "&amount=" + amount);
+                assertEquals(400, refund.statusCode());
+                assertTrue(refund.body().contains("value=\"" + amount + "\""));
+                assertEquals(before, storedFiles());
+            }
+            for (int mask = 3; mask >= 1; mask--) {
+                String choice = (mask & 1) == 0 ? "adult" : "unlisted";
+                String date = (mask & 2) == 0 ? "2027-01-02" : "2027-02-30";
+                var issue = request(client, card + "concession", cookie,
+                        csrf + "&concessionClassId=" + choice + "&validFrom=" + date);
+                assertEquals(400, issue.statusCode());
+                assertEquals((mask & 1) != 0, issue.body().contains("Concession class is not available"));
+                assertEquals((mask & 2) != 0, issue.body().contains("valid from date is invalid"));
+                assertTrue(issue.body().contains("value=\"" + choice + "\" selected"));
+                assertTrue(issue.body().contains("value=\"" + date + "\""));
+                assertEquals(before, storedFiles());
+            }
+            assertEquals(303, request(client, base + "accounts", cookie,
+                    csrf + "&username=other&password=fresh-secret").statusCode());
+            assertEquals(303, request(client, card + "refund", cookie, csrf + "&amount=3.99").statusCode());
+            assertEquals(303, request(client, card + "concession", cookie,
+                    csrf + "&concessionClassId=adult&validFrom=2027-01-02").statusCode());
+            assertEquals(2, services.adminBackOfficeService().card("card-1", Instant.now()).pendingFulInstructions().size());
+        } finally {
+            server.stop();
+            server.destroy();
+        }
     }
 
     @Test

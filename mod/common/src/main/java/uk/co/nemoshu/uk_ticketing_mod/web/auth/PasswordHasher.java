@@ -61,7 +61,7 @@ public final class PasswordHasher {
         }
     }
 
-    private static void requirePassword(String password) {
+    public static void requirePassword(String password) {
         if (password == null || password.length() < 8) {
             throw new IllegalArgumentException("password must be at least 8 characters");
         }

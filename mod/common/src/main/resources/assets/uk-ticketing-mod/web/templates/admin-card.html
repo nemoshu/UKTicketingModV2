@@ -43,7 +43,7 @@
         <form class="form inline-form" method="post" action="/admin/cards/{{cardUrlPart}}/refund">
             <input type="hidden" name="_csrf" value="{{csrf}}">
             <label>Amount
-                <input name="amount" placeholder="£5.00" required>
+                <input name="amount" value="{{refundAmount}}" placeholder="£5.00" required>
             </label>
             <button type="submit">Queue refund</button>
         </form>

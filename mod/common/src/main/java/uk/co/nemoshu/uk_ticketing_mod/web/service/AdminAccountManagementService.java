@@ -1,11 +1,13 @@
 package uk.co.nemoshu.uk_ticketing_mod.web.service;
 
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminAccountSummary;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminValidationMessage;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.JsonWebAdminAccountRepository;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.PasswordHasher;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.WebAdminAccount;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -37,11 +39,37 @@ public final class AdminAccountManagementService {
         return AdminAccountSummary.from(requireAccount(adminIdText), currentAdminId);
     }
 
-    public WebAdminAccount createAdminAccount(String username, String password, Instant now) {
+    public List<AdminValidationMessage> checkNewAccount(String username, String password) {
+        List<AdminValidationMessage> errors = new ArrayList<>();
+        try {
+            if (username.isBlank()) {
+                throw new IllegalArgumentException("Username is required.");
+            }
+            availableUsername(username);
+        } catch (IllegalArgumentException invalid) {
+            errors.add(AdminValidationMessage.error("username", invalid.getMessage()));
+        }
+        try {
+            if (password.isBlank()) {
+                throw new IllegalArgumentException("Password is required.");
+            }
+            PasswordHasher.requirePassword(password);
+        } catch (IllegalArgumentException invalid) {
+            errors.add(AdminValidationMessage.error("password", invalid.getMessage()));
+        }
+        return List.copyOf(errors);
+    }
+
+    private String availableUsername(String username) {
         String normalised = normaliseUsername(username);
         if (adminRepository.findByUsername(normalised).isPresent()) {
             throw new IllegalArgumentException("admin username is already registered");
         }
+        return normalised;
+    }
+
+    public WebAdminAccount createAdminAccount(String username, String password, Instant now) {
+        String normalised = availableUsername(username);
         WebAdminAccount account = new WebAdminAccount(
                 UUID.randomUUID(),
                 normalised,

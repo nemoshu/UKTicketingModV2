@@ -232,7 +232,7 @@ public final class AdminBackOfficeService {
         var checks = new AdminInputChecks(form, "productId");
         checks.required("productId", "Product id", String::trim);
         checks.required("zones", "Zones", AdminBackOfficeService::parseProductZones);
-        checks.required("fare", "Fare", AdminBackOfficeService::parseProductFare);
+        checks.required("fare", "Fare", AdminBackOfficeService::parsePositiveFare);
         checks.required("validityDays", "Validity days", value -> positiveInt(value, "validity days"));
         return checks.result();
     }
@@ -245,7 +245,7 @@ public final class AdminBackOfficeService {
         return zones;
     }
 
-    private static Money parseProductFare(String text) {
+    private static Money parsePositiveFare(String text) {
         try {
             return PomMoneyFormatter.parseDecimalPounds(text);
         } catch (ArithmeticException | NumberFormatException overflow) {
@@ -265,7 +265,7 @@ public final class AdminBackOfficeService {
                 AdminRouteIdentifiers.checked("productId", "Product id", required(id, "Travelcard product id")),
                 displayName,
                 parseProductZones(zonesText),
-                parseProductFare(fareText),
+                parsePositiveFare(fareText),
                 positiveInt(validityDaysText, "validity days"),
                 available
         );
@@ -430,7 +430,7 @@ public final class AdminBackOfficeService {
 
     public FulInstruction enqueueRefund(String cardNumberText, String amountText, Instant now) {
         CardNumber cardNumber = requireExistingCard(cardNumberText);
-        Money amount = PomMoneyFormatter.parseDecimalPounds(amountText);
+        Money amount = parsePositiveFare(amountText);
         FulInstruction instruction = new FulInstruction(
                 new FulInstructionId("admin-refund-" + UUID.randomUUID()),
                 cardNumber,
@@ -450,9 +450,27 @@ public final class AdminBackOfficeService {
             Instant now
     ) {
         CardNumber cardNumber = requireExistingCard(cardNumberText);
-        ConcessionClassConfiguration concessionClass = concessionClassRepository.findAvailable(concessionClassId)
-                .orElseThrow(() -> new IllegalArgumentException("Concession class is not available."));
-        ConcessionEntitlement concession = concessionClass.entitlementStarting(parseDate(validFromText));
+        List<String> errors = new ArrayList<>();
+        var concessionClass = concessionClassRepository.findAvailable(concessionClassId);
+        if (concessionClass.isEmpty()) {
+            errors.add("Concession class is not available.");
+        }
+        LocalDate validFrom = null;
+        try {
+            validFrom = parseDate(validFromText);
+        } catch (IllegalArgumentException invalid) {
+            // A date input cannot display malformed text, so also retain it in the explanation.
+            errors.add(invalid.getMessage() + (blank(validFromText) ? "" : " (" + validFromText + ")"));
+        }
+        if (!errors.isEmpty()) {
+            throw new IllegalArgumentException(String.join(" ", errors));
+        }
+        ConcessionEntitlement concession;
+        try {
+            concession = concessionClass.orElseThrow().entitlementStarting(validFrom);
+        } catch (java.time.DateTimeException outsideCalendar) {
+            throw new IllegalArgumentException("The concession would end outside the supported calendar.", outsideCalendar);
+        }
         FulInstruction instruction = new FulInstruction(
                 new FulInstructionId("admin-concession-" + UUID.randomUUID()),
                 cardNumber,

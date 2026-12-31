@@ -257,7 +257,7 @@ public final class WebTicketingServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         String path = path(request);
-        // Failed identifier checks and dependency refusals must also preserve the session
+        // A rejected administrator submission must preserve the session even
         // when rendering the error page requires a second administrator lookup.
         if (deferSessionRenewal(path)) {
             AdminSubmission submission = new AdminSubmission(request);
@@ -271,18 +271,7 @@ public final class WebTicketingServlet extends HttpServlet {
     }
 
     private static boolean deferSessionRenewal(String path) {
-        if (path.startsWith("/admin/fare-data/drafts/") || path.startsWith("/admin/gateline-linkages/")) {
-            return true;
-        }
-        if (path.endsWith("/delete")) {
-            return path.startsWith("/admin/devices/")
-                    || path.startsWith("/admin/bus-routes/") || path.startsWith("/admin/tram-stops/");
-        }
-        return switch (path) {
-            case "/admin/travelcards", "/admin/concessions", "/admin/bus-routes", "/admin/tram-stops",
-                    "/admin/devices", "/admin/gateline-linkages", "/admin/configuration/import" -> true;
-            default -> false;
-        };
+        return path.startsWith("/admin/") && !path.equals("/admin/login") && !path.equals("/admin/logout");
     }
 
     private static final class AdminSubmission extends HttpServletRequestWrapper {
@@ -921,19 +910,18 @@ public final class WebTicketingServlet extends HttpServlet {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
-        AdminFormValues formValues = adminAccountCreateFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "username", "Username",
-                "password", "Password"
-        ));
-        if (!validation.accepted()) {
+        String username = param(request, "username");
+        String password = param(request, "password");
+        AdminFormValues formValues = AdminFormValues.submittedBuilder().value("username", username).build();
+        var errors = services.adminAccountManagementService().checkNewAccount(username, password);
+        if (!errors.isEmpty()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            adminAccountNew(request, response, "", validation.messages(), validation.preservedFormValues());
+            adminAccountNew(request, response, "", errors, formValues);
             return;
         }
         try {
             WebAdminAccount account = services.adminAccountManagementService()
-                    .createAdminAccount(param(request, "username"), param(request, "password"), Instant.now());
+                    .createAdminAccount(username, password, Instant.now());
             redirect(request, response, "/admin/accounts/" + urlPart(account.adminId().toString()));
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -1004,17 +992,15 @@ public final class WebTicketingServlet extends HttpServlet {
         if (account.isEmpty()) {
             return;
         }
-        AdminFormValues formValues = adminAccountPasswordFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "password", "New password"
-        ));
-        if (!validation.accepted()) {
+        String password = param(request, "password");
+        if (password.isBlank()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            renderAdminAccountDetail(response, context.get(), account.get(), "", validation.messages());
+            renderAdminAccountDetail(response, context.get(), account.get(), "",
+                    List.of(AdminValidationMessage.error("password", "New password is required.")));
             return;
         }
         try {
-            services.adminAccountManagementService().resetCredentials(adminId.get(), param(request, "password"));
+            services.adminAccountManagementService().resetCredentials(adminId.get(), password);
             redirect(request, response, "/admin/accounts/" + urlPart(adminId.get()));
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -7000,6 +6986,16 @@ public final class WebTicketingServlet extends HttpServlet {
             String cardPath,
             String message
     ) throws IOException {
+        adminCardSummary(request, response, cardPath, message, AdminFormValues.empty());
+    }
+
+    private void adminCardSummary(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String cardPath,
+            String message,
+            AdminFormValues fields
+    ) throws IOException {
         Optional<CardNumber> cardNumber = adminCardNumber(cardPath, "");
         if (cardNumber.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
@@ -7019,12 +7015,14 @@ public final class WebTicketingServlet extends HttpServlet {
                     "balance", PomMoneyFormatter.pounds(summary.cardState().balance()),
                     "status", summary.cardState().terminated() ? "Terminated" : "Active",
                     "concession", concession(summary.cardState().concessionEntitlement()),
-                    "startDate", LocalDate.now(RailwayClock.LONDON).toString()
+                    "refundAmount", fields.value("amount"),
+                    "startDate", fields.values().getOrDefault("validFrom", LocalDate.now(RailwayClock.LONDON).toString())
             ), Map.of(
                     "travelcards", travelcardsFragment(summary.cardState().travelcards()),
                     "pendingFul", pendingFulFragment(summary.pendingFulInstructions(), true),
                     "failedFul", failedFulFragment(summary.failedFulInstructions(), true),
-                    "concessionOptions", adminConcessionOptionsFragment(services.adminBackOfficeService().availableConcessionClasses())
+                    "concessionOptions", adminConcessionOptionsFragment(
+                            services.adminBackOfficeService().availableConcessionClasses(), fields.value("concessionClassId"))
             ));
         } catch (IllegalArgumentException exception) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND, exception.getMessage());
@@ -7089,7 +7087,9 @@ public final class WebTicketingServlet extends HttpServlet {
             redirect(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()));
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            adminCardSummary(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()), exception.getMessage());
+            adminCardSummary(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()),
+                    exception.getMessage(), AdminFormValues.submittedBuilder()
+                            .value("amount", param(request, "amount")).build());
         }
     }
 
@@ -7121,7 +7121,10 @@ public final class WebTicketingServlet extends HttpServlet {
             redirect(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()));
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            adminCardSummary(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()), exception.getMessage());
+            adminCardSummary(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()),
+                    exception.getMessage(), AdminFormValues.submittedBuilder()
+                            .value("concessionClassId", param(request, "concessionClassId"))
+                            .value("validFrom", param(request, "validFrom")).build());
         }
     }
 
@@ -7537,19 +7540,6 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static boolean actionConfirmed(HttpServletRequest request, String expectedValue) {
         return expectedValue.equals(param(request, "confirm"));
-    }
-
-    private static AdminFormValues adminAccountCreateFormValues(HttpServletRequest request) {
-        return AdminFormValues.submittedBuilder()
-                .value("username", param(request, "username"))
-                .value("password", param(request, "password"))
-                .build();
-    }
-
-    private static AdminFormValues adminAccountPasswordFormValues(HttpServletRequest request) {
-        return AdminFormValues.submittedBuilder()
-                .value("password", param(request, "password"))
-                .build();
     }
 
     private static AdminValidationMessage adminAccountValidationError(IllegalArgumentException exception) {
@@ -8797,6 +8787,10 @@ public final class WebTicketingServlet extends HttpServlet {
             String selectedSnapshotId
     ) {
         StringBuilder html = new StringBuilder();
+        if (selectedSnapshotId != null && !selectedSnapshotId.isBlank() && !BLANK_FARE_DATA_BASE.equals(selectedSnapshotId)
+                && (snapshots == null || snapshots.stream().noneMatch(row -> row.snapshotId().equals(selectedSnapshotId)))) {
+            html.append(unavailableOption(selectedSnapshotId));
+        }
         if (snapshots == null || snapshots.isEmpty()) {
             return html.append("<option value=\"")
                     .append(BLANK_FARE_DATA_BASE)
@@ -10402,15 +10396,20 @@ public final class WebTicketingServlet extends HttpServlet {
         return html.append("</tbody></table>").toString();
     }
 
-    private static String adminConcessionOptionsFragment(List<ConcessionClassConfiguration> concessionClasses) {
-        if (concessionClasses.isEmpty()) {
-            return "<option value=\"\" disabled>No concession classes configured</option>";
-        }
+    private static String adminConcessionOptionsFragment(
+            List<ConcessionClassConfiguration> concessionClasses, String selected
+    ) {
         StringBuilder html = new StringBuilder();
+        if (!selected.isBlank() && concessionClasses.stream().noneMatch(row -> row.id().equals(selected))) {
+            html.append(unavailableOption(selected));
+        }
+        if (concessionClasses.isEmpty()) {
+            return html.append("<option value=\"\" disabled>No concession classes configured</option>").toString();
+        }
         for (ConcessionClassConfiguration concessionClass : concessionClasses) {
             html.append("<option value=\"")
                     .append(HtmlTemplateRenderer.escape(concessionClass.id()))
-                    .append("\">")
+                    .append(concessionClass.id().equals(selected) ? "\" selected>" : "\">")
                     .append(HtmlTemplateRenderer.escape(concessionClass.displayName()))
                     .append("</option>");
         }
