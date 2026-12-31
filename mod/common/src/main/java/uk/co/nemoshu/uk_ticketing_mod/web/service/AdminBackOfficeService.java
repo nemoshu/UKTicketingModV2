@@ -219,7 +219,7 @@ public final class AdminBackOfficeService {
     }
 
     public String exportFareDataRouteCatalogue(String snapshotId) {
-        return fareDataSnapshotStore.exportRouteCatalogue(required(snapshotId, "fare data snapshot id"));
+        return fareDataSnapshotStore.exportRouteCatalogue(requiredIdentifier(snapshotId, "fare data snapshot id"));
     }
 
     public List<TravelcardProductConfiguration> travelcardProducts() {
@@ -230,7 +230,7 @@ public final class AdminBackOfficeService {
 
     public AdminSubmissionResult<AdminFormValues> checkTravelcard(AdminFormValues form) {
         var checks = new AdminInputChecks(form, "productId");
-        checks.required("productId", "Product id", String::trim);
+        checks.required("productId", "Product id", id -> id);
         checks.required("zones", "Zones", AdminBackOfficeService::parseProductZones);
         checks.required("fare", "Fare", AdminBackOfficeService::parsePositiveFare);
         checks.required("validityDays", "Validity days", value -> positiveInt(value, "validity days"));
@@ -262,7 +262,7 @@ public final class AdminBackOfficeService {
             boolean available
     ) {
         TravelcardProductConfiguration product = new TravelcardProductConfiguration(
-                AdminRouteIdentifiers.checked("productId", "Product id", required(id, "Travelcard product id")),
+                AdminRouteIdentifiers.checked("productId", "Product id", requiredIdentifier(id, "Travelcard product id")),
                 displayName,
                 parseProductZones(zonesText),
                 parsePositiveFare(fareText),
@@ -274,7 +274,7 @@ public final class AdminBackOfficeService {
     }
 
     public void deleteTravelcardProduct(String productId) {
-        travelcardProductRepository.delete(required(productId, "Travelcard product id"));
+        travelcardProductRepository.delete(requiredIdentifier(productId, "Travelcard product id"));
     }
 
     public List<ConcessionClassConfiguration> concessionClasses() {
@@ -300,7 +300,7 @@ public final class AdminBackOfficeService {
     }
 
     private static String editableClassId(String id) {
-        String classId = required(id, "concession class id");
+        String classId = requiredIdentifier(id, "concession class id");
         if (classId.equals(DiscountEntitlement.ADULT.value())) {
             throw new IllegalArgumentException("the standard adult concession class cannot be edited");
         }
@@ -311,7 +311,7 @@ public final class AdminBackOfficeService {
         if (publishedFareDataReferences != null) {
             publishedFareDataReferences.references(Instant.now()).requireDiscount(value);
         }
-        return new DiscountEntitlement(required(value, "discount entitlement"));
+        return new DiscountEntitlement(requiredIdentifier(value, "discount entitlement"));
     }
 
     public ConcessionClassConfiguration upsertConcessionClass(
@@ -333,7 +333,7 @@ public final class AdminBackOfficeService {
     }
 
     public void deleteConcessionClass(String concessionClassId) {
-        concessionClassRepository.delete(required(concessionClassId, "concession class id"));
+        concessionClassRepository.delete(requiredIdentifier(concessionClassId, "concession class id"));
     }
 
     public List<ValidationDeviceConfiguration> validationDeviceConfigurations() {
@@ -579,7 +579,7 @@ public final class AdminBackOfficeService {
     }
 
     private static Optional<StationId> optionalStation(String text) {
-        return text == null || text.isBlank() ? Optional.empty() : Optional.of(new StationId(text.trim()));
+        return text == null || text.isBlank() ? Optional.empty() : Optional.of(new StationId(text));
     }
 
     private static Optional<BusJourneyContext> optionalBusContext(
@@ -635,9 +635,13 @@ public final class AdminBackOfficeService {
     }
 
     private static String required(String value, String name) {
+        return requiredIdentifier(value, name).trim();
+    }
+
+    private static String requiredIdentifier(String value, String name) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(name + " must not be blank");
         }
-        return value.trim();
+        return value;
     }
 }

@@ -737,7 +737,7 @@ public final class WebTicketingServlet extends HttpServlet {
                             ? LocalDate.now(RailwayClock.LONDON).toString()
                             : submittedStartDate
             ), Map.of(
-                    "productOptions", travelcardProductOptionsFragment(param(request, "productId"))
+                    "productOptions", travelcardProductOptionsFragment(identifierParam(request, "productId"))
             ));
         } catch (IllegalArgumentException exception) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, exception.getMessage());
@@ -768,7 +768,7 @@ public final class WebTicketingServlet extends HttpServlet {
             services.customerBackOfficeService().enqueueTravelcard(
                     context.get().account().customerId(),
                     cardNumber.get(),
-                    param(request, "productId"),
+                    identifierParam(request, "productId"),
                     startDate,
                     Instant.now()
             );
@@ -6170,7 +6170,7 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         try {
             services.adminBackOfficeService().upsertTravelcardProduct(
-                    param(request, "productId"),
+                    identifierParam(request, "productId"),
                     param(request, "displayName"),
                     param(request, "zones"),
                     param(request, "fare"),
@@ -6316,9 +6316,9 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         try {
             services.adminBackOfficeService().upsertConcessionClass(
-                    param(request, "concessionClassId"),
+                    identifierParam(request, "concessionClassId"),
                     param(request, "displayName"),
-                    param(request, "discountEntitlement"),
+                    identifierParam(request, "discountEntitlement"),
                     param(request, "validityDays"),
                     checkbox(request, "available")
             );
@@ -6469,7 +6469,7 @@ public final class WebTicketingServlet extends HttpServlet {
             HttpServletResponse response,
             String path
     ) throws IOException {
-        Optional<String> routeId = pathId(path, "/admin/bus-routes/", "/delete");
+        Optional<String> routeId = restrictedDeletionId(path, "/admin/bus-routes/");
         if (routeId.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
@@ -6502,7 +6502,7 @@ public final class WebTicketingServlet extends HttpServlet {
             HttpServletResponse response,
             String path
     ) throws IOException {
-        Optional<String> routeId = pathId(path, "/admin/bus-routes/", "/delete");
+        Optional<String> routeId = restrictedDeletionId(path, "/admin/bus-routes/");
         if (routeId.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
@@ -6604,7 +6604,7 @@ public final class WebTicketingServlet extends HttpServlet {
             HttpServletResponse response,
             String path
     ) throws IOException {
-        Optional<String> stopId = pathId(path, "/admin/tram-stops/", "/delete");
+        Optional<String> stopId = restrictedDeletionId(path, "/admin/tram-stops/");
         if (stopId.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
@@ -6637,7 +6637,7 @@ public final class WebTicketingServlet extends HttpServlet {
             HttpServletResponse response,
             String path
     ) throws IOException {
-        Optional<String> stopId = pathId(path, "/admin/tram-stops/", "/delete");
+        Optional<String> stopId = restrictedDeletionId(path, "/admin/tram-stops/");
         if (stopId.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
@@ -6769,7 +6769,7 @@ public final class WebTicketingServlet extends HttpServlet {
         );
         ValidationDeviceFieldApplicability.SubmittedFields applicableFields = applicability.normalise(
                 new ValidationDeviceFieldApplicability.SubmittedFields(
-                        param(request, "stationId"),
+                        identifierParam(request, "stationId"),
                         param(request, "busId"),
                         param(request, "routeId"),
                         param(request, "driverSessionId"),
@@ -6801,7 +6801,7 @@ public final class WebTicketingServlet extends HttpServlet {
             HttpServletResponse response,
             String path
     ) throws IOException {
-        Optional<String> configurationNumber = pathId(path, "/admin/devices/", "/delete");
+        Optional<String> configurationNumber = restrictedDeletionId(path, "/admin/devices/");
         if (configurationNumber.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
@@ -6834,7 +6834,7 @@ public final class WebTicketingServlet extends HttpServlet {
             HttpServletResponse response,
             String path
     ) throws IOException {
-        Optional<String> configurationNumber = pathId(path, "/admin/devices/", "/delete");
+        Optional<String> configurationNumber = restrictedDeletionId(path, "/admin/devices/");
         if (configurationNumber.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
@@ -7108,7 +7108,7 @@ public final class WebTicketingServlet extends HttpServlet {
         try {
             services.adminBackOfficeService().enqueueConcessionUpdate(
                     cardNumber.get().value(),
-                    param(request, "concessionClassId"),
+                    identifierParam(request, "concessionClassId"),
                     param(request, "validFrom"),
                     Instant.now()
             );
@@ -7117,7 +7117,7 @@ public final class WebTicketingServlet extends HttpServlet {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminCardSummary(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()),
                     exception.getMessage(), AdminFormValues.submittedBuilder()
-                            .value("concessionClassId", param(request, "concessionClassId"))
+                            .value("concessionClassId", identifierParam(request, "concessionClassId"))
                             .value("validFrom", param(request, "validFrom")).build());
         }
     }
@@ -7263,8 +7263,8 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         try {
             services.gatelineAdminService().create(
-                    param(request, "linkageId"),
-                    param(request, "railStationId"),
+                    identifierParam(request, "linkageId"),
+                    identifierParam(request, "railStationId"),
                     param(request, "tramStopId"),
                     checkbox(request, "enabled")
             );
@@ -7332,7 +7332,7 @@ public final class WebTicketingServlet extends HttpServlet {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
-        String railStationId = param(request, "railStationId");
+        String railStationId = identifierParam(request, "railStationId");
         String tramStopId = param(request, "tramStopId");
         boolean enabled = checkbox(request, "enabled");
         var validation = services.gatelineAdminService().checkLinkage(gatelineLinkageFormValues(request), linkageId);
@@ -7426,7 +7426,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 context.get(),
                 "Gateline linkage",
                 linkage.get().linkageId(),
-                linkage.get().railStationId().value() + " to " + linkage.get().tramStopId().value(),
+                AdminIdentifierList.label(linkage.get().railStationId().value()) + " to " + linkage.get().tramStopId().value(),
                 "/admin/gateline-linkages/" + urlPart(linkage.get().linkageId()) + "/delete",
                 "/admin/gateline-linkages",
                 ""
@@ -7553,7 +7553,7 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static AdminFormValues travelcardFormValues(HttpServletRequest request) {
         return AdminFormValues.submittedBuilder()
-                .value("productId", param(request, "productId"))
+                .value("productId", identifierParam(request, "productId"))
                 .value("displayName", param(request, "displayName"))
                 .value("zones", param(request, "zones"))
                 .value("fare", param(request, "fare"))
@@ -7564,9 +7564,9 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static AdminFormValues concessionFormValues(HttpServletRequest request) {
         return AdminFormValues.submittedBuilder()
-                .value("concessionClassId", param(request, "concessionClassId"))
+                .value("concessionClassId", identifierParam(request, "concessionClassId"))
                 .value("displayName", param(request, "displayName"))
-                .value("discountEntitlement", param(request, "discountEntitlement"))
+                .value("discountEntitlement", identifierParam(request, "discountEntitlement"))
                 .value("validityDays", param(request, "validityDays"))
                 .checked("available", checkbox(request, "available"))
                 .build();
@@ -7594,7 +7594,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 .value("form", param(request, "form"))
                 .value("mode", param(request, "mode"))
                 .value("displayLabel", param(request, "displayLabel"))
-                .value("stationId", param(request, "stationId"))
+                .value("stationId", identifierParam(request, "stationId"))
                 .value("busId", param(request, "busId"))
                 .value("routeId", param(request, "routeId"))
                 .value("driverSessionId", param(request, "driverSessionId"))
@@ -7637,8 +7637,8 @@ public final class WebTicketingServlet extends HttpServlet {
     private static AdminFormValues gatelineLinkageFormValues(HttpServletRequest request) {
         return AdminFormValues.submittedBuilder()
                 .value("adminForm", "linkage")
-                .value("linkageId", param(request, "linkageId"))
-                .value("railStationId", param(request, "railStationId"))
+                .value("linkageId", identifierParam(request, "linkageId"))
+                .value("railStationId", identifierParam(request, "railStationId"))
                 .value("tramStopId", param(request, "tramStopId"))
                 .checked("enabled", checkbox(request, "enabled"))
                 .build();
@@ -8077,6 +8077,12 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static Optional<CardNumber> adminCardNumber(String path, String suffix) {
         return pathId(path, "/admin/cards/", suffix).map(CardNumber::new);
+    }
+
+    // Configuration numbers, bus routes and tram stops have a restricted grammar.
+    // Reject padded paths before their repositories can trim them to a different target.
+    private static Optional<String> restrictedDeletionId(String path, String prefix) {
+        return pathId(path, prefix, "/delete").filter(id -> id.equals(id.trim()));
     }
 
     private static Optional<String> pathId(String path, String prefix, String suffix) {
@@ -8573,7 +8579,7 @@ public final class WebTicketingServlet extends HttpServlet {
         StringBuilder html = new StringBuilder("<table><thead><tr><th>Product</th><th>Zones</th><th>Fare</th><th>Validity</th><th>Status</th><th></th></tr></thead><tbody>");
         for (TravelcardProductConfiguration product : products) {
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(product.id()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(product.id())))
                     .append("<br><span class=\"muted\">")
                     .append(HtmlTemplateRenderer.escape(product.displayName()))
                     .append("</span></td><td>")
@@ -10131,7 +10137,7 @@ public final class WebTicketingServlet extends HttpServlet {
             String selectedValue,
             boolean includeBlank
     ) {
-        String selected = selectedValue == null ? "" : selectedValue.trim();
+        String selected = selectedValue == null ? "" : selectedValue;
         StringBuilder html = new StringBuilder();
         if (includeBlank) {
             html.append("<option value=\"\"></option>");
@@ -10150,7 +10156,7 @@ public final class WebTicketingServlet extends HttpServlet {
             html.append(">")
                     .append(HtmlTemplateRenderer.escape(option.label()))
                     .append(" (")
-                    .append(HtmlTemplateRenderer.escape(option.value()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(option.value())))
                     .append(")</option>");
         }
         return html.toString();
@@ -10316,11 +10322,11 @@ public final class WebTicketingServlet extends HttpServlet {
         for (ConcessionClassConfiguration concessionClass : concessionClasses) {
             boolean adult = concessionClass.id().equals(DiscountEntitlement.ADULT.value());
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(concessionClass.id()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(concessionClass.id())))
                     .append("<br><span class=\"muted\">")
                     .append(HtmlTemplateRenderer.escape(concessionClass.displayName()))
                     .append("</span></td><td>")
-                    .append(HtmlTemplateRenderer.escape(concessionClass.discountEntitlement().value()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(concessionClass.discountEntitlement().value())))
                     .append("</td><td>")
                     .append(concessionClass.validityDays().map(days -> days + " days").orElse("No expiry"))
                     .append("</td><td>")
@@ -10486,7 +10492,7 @@ public final class WebTicketingServlet extends HttpServlet {
                     .map(context -> "bus " + context.busId() + " route " + context.routeId().value())
                     .orElse("No bus context");
         }
-        return device.stationId().map(StationId::value).orElse("No station");
+        return device.stationId().map(StationId::value).map(AdminIdentifierList::label).orElse("No station");
     }
 
     private static String validationDeviceFormOptionsFragment(String selectedForm) {
@@ -10576,9 +10582,9 @@ public final class WebTicketingServlet extends HttpServlet {
         StringBuilder html = new StringBuilder("<table><thead><tr><th>Linkage</th><th>Rail station</th><th>Tram stop</th><th>Status</th><th></th></tr></thead><tbody>");
         for (GatelineLinkage linkage : linkages) {
             html.append("<tr><td>")
-                    .append(HtmlTemplateRenderer.escape(linkage.linkageId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(linkage.linkageId())))
                     .append("</td><td>")
-                    .append(HtmlTemplateRenderer.escape(linkage.railStationId().value()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.label(linkage.railStationId().value())))
                     .append("</td><td>")
                     .append(HtmlTemplateRenderer.escape(linkage.tramStopId().value()))
                     .append("</td><td>")
