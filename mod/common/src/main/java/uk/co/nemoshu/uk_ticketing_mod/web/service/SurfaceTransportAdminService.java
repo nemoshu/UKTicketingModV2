@@ -13,6 +13,7 @@ import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.TramStopConfiguratio
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ValidationDeviceConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminRouteIdentifiers;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class SurfaceTransportAdminService implements SurfaceTransportReferenceValidator {
@@ -59,26 +60,34 @@ public final class SurfaceTransportAdminService implements SurfaceTransportRefer
 
     public void deleteBusRoute(String routeId) {
         String key = BusRouteConfiguration.normaliseIdentifier(routeId, "bus route id");
+        List<String> references = new ArrayList<>();
         for (ValidationDeviceConfiguration device : validationDeviceConfigurationRepository.all()) {
             if (device.busJourneyContext().map(BusJourneyContext::routeId).map(RouteId::value).filter(key::equals).isPresent()) {
-                throw new IllegalArgumentException("Bus route is referenced by validation device " + device.configurationNumber() + ".");
+                references.add("validation device " + device.configurationNumber());
             }
+        }
+        if (!references.isEmpty()) {
+            throw new IllegalArgumentException("Bus route is referenced by " + String.join(", ", references) + ".");
         }
         repository.deleteBusRoute(key);
     }
 
     public void deleteTramStop(String stopId) {
         String key = BusRouteConfiguration.normaliseIdentifier(stopId, "tram stop id");
+        List<String> references = new ArrayList<>();
         for (ValidationDeviceConfiguration device : validationDeviceConfigurationRepository.all()) {
             if (device.mode() == ValidationDeviceMode.TRAM
                     && device.stationId().map(StationId::value).filter(key::equals).isPresent()) {
-                throw new IllegalArgumentException("Tram stop is referenced by validation device " + device.configurationNumber() + ".");
+                references.add("validation device " + device.configurationNumber());
             }
         }
         for (GatelineLinkage linkage : gatelineProcessingSettingsRepository.load().linkages().linkages()) {
             if (linkage.tramStopId().value().equals(key)) {
-                throw new IllegalArgumentException("Tram stop is referenced by gateline linkage " + linkage.linkageId() + ".");
+                references.add("gateline linkage " + linkage.linkageId());
             }
+        }
+        if (!references.isEmpty()) {
+            throw new IllegalArgumentException("Tram stop is referenced by " + String.join(", ", references) + ".");
         }
         repository.deleteTramStop(key);
     }
