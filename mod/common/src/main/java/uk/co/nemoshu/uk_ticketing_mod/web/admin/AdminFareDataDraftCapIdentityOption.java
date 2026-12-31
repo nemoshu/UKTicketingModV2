@@ -5,6 +5,5 @@ public record AdminFareDataDraftCapIdentityOption(String capIdentityId, boolean 
         if (capIdentityId == null || capIdentityId.isBlank()) {
             throw new IllegalArgumentException("cap identity id must not be blank");
         }
-        capIdentityId = capIdentityId.trim();
     }
 }

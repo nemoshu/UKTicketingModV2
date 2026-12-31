@@ -52,14 +52,14 @@ public final class JsonAdminFareDataDraftRepository {
     }
 
     public Optional<AdminFareDataDraft> find(String draftId) {
-        if (draftId == null || draftId.isBlank()) {
+        if (draftId == null || !validDraftId(draftId)) {
             return Optional.empty();
         }
-        Path file = draftFile(draftId.trim());
+        Path file = draftFile(draftId);
         if (!Files.exists(file)) {
             return Optional.empty();
         }
-        return Optional.of(read(file));
+        return Optional.of(read(file)).filter(draft -> draft.draftId().equals(draftId));
     }
 
     public void save(AdminFareDataDraft draft) {
@@ -102,8 +102,12 @@ public final class JsonAdminFareDataDraftRepository {
         }
     }
 
+    private static boolean validDraftId(String draftId) {
+        return draftId.matches("[A-Za-z0-9_.-]+");
+    }
+
     private Path draftFile(String draftId) {
-        if (!draftId.matches("[A-Za-z0-9_.-]+")) {
+        if (!validDraftId(draftId)) {
             throw new IllegalArgumentException("fare data draft id must contain only letters, numbers, dots, underscores, and hyphens");
         }
         return directory.resolve(draftId + ".json");

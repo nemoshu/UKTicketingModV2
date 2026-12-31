@@ -57,7 +57,7 @@ public final class AdminFareDataDraftPreviewService {
         }
         StationId originId = requireStation(stations, origin, "origin");
         StationId destinationId = requireStation(stations, destination, "destination");
-        String selectedDiscount = discount == null || discount.isBlank() ? "adult" : discount.trim();
+        String selectedDiscount = discount == null || discount.isBlank() ? "adult" : discount;
         if (!discounts.containsKey(selectedDiscount)) {
             throw new IllegalArgumentException("The selected passenger type is not recognised.");
         }

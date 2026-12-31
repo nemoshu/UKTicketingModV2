@@ -22,11 +22,6 @@ public record AdminFareDataDraftStationPairFare(
                 || amount == null || amount.isNegative()) {
             throw new IllegalArgumentException("draft station-pair fare fields must be valid");
         }
-        rowKey = rowKey.trim();
-        fareId = fareId.trim();
-        originStationId = originStationId.trim();
-        destinationStationId = destinationStationId.trim();
-        discount = discount.trim();
     }
 
     public String amountPenceText() {

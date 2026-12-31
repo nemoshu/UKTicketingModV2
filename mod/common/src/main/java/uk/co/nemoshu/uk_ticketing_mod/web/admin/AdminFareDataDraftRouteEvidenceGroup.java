@@ -11,7 +11,7 @@ public record AdminFareDataDraftRouteEvidenceGroup(
         if (groupIndex < 0) {
             throw new IllegalArgumentException("route evidence group index must not be negative");
         }
-        groupId = groupId == null ? "" : groupId.trim();
+        groupId = groupId == null ? "" : groupId;
         requirements = requirements == null ? List.of() : List.copyOf(requirements);
         if (requirements.isEmpty()) {
             throw new IllegalArgumentException("route evidence group requirements must not be empty");

@@ -16,8 +16,6 @@ public record AdminFareDataDraftBusTramFare(
                 || amount == null || amount.isNegative()) {
             throw new IllegalArgumentException("draft bus/tram fare fields must be valid");
         }
-        rowKey = rowKey.trim();
-        discount = discount.trim();
     }
 
     public String amountPenceText() {

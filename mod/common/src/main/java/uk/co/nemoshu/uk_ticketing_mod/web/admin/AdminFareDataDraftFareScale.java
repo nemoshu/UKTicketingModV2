@@ -11,7 +11,6 @@ public record AdminFareDataDraftFareScale(
                 || family == null || family.isBlank()) {
             throw new IllegalArgumentException("draft fare scale fields must not be null or blank");
         }
-        fareScaleId = fareScaleId.trim();
         displayName = displayName.trim();
         family = family.trim();
     }

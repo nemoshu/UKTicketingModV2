@@ -11,8 +11,6 @@ public record AdminFareDataDraftNetworkNode(
                 || kind == null || kind.isBlank()) {
             throw new IllegalArgumentException("draft network-node fields must not be blank");
         }
-        nodeId = nodeId.trim();
-        stationId = stationId.trim();
         kind = kind.trim();
     }
 }

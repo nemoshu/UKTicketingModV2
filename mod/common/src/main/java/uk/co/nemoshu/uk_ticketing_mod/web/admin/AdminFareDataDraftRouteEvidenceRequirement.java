@@ -16,7 +16,6 @@ public record AdminFareDataDraftRouteEvidenceRequirement(
         if (stationId == null || stationId.isBlank()) {
             throw new IllegalArgumentException("route evidence requirement station must not be blank");
         }
-        stationId = stationId.trim();
         methods = methods == null ? List.of() : List.copyOf(methods);
         if (methods.isEmpty()) {
             throw new IllegalArgumentException("route evidence requirement methods must not be empty");

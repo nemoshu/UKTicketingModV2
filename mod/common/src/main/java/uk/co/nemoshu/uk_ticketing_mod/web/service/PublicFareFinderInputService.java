@@ -115,7 +115,7 @@ public final class PublicFareFinderInputService {
         }
 
         public StationId requireStation(String value, String role) {
-            String normalised = value == null ? "" : value.trim();
+            String normalised = value == null ? "" : value;
             String stationRole = role == null || role.isBlank() ? "station" : role.trim();
             if (normalised.isBlank()) {
                 throw new IllegalArgumentException("Select " + article(stationRole) + " " + stationRole + " station.");
@@ -132,7 +132,7 @@ public final class PublicFareFinderInputService {
         public DiscountEntitlement requireDiscount(String value) {
             String normalised = value == null || value.isBlank()
                     ? DiscountEntitlement.ADULT.value()
-                    : value.trim();
+                    : value;
             return discountOptions.stream()
                     .filter(option -> option.value().equals(normalised))
                     .findFirst()

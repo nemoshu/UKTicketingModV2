@@ -26,10 +26,7 @@ public record AdminFareDataDraftRoutePricing(
                 || !java.util.List.of("FARE_TABLE_REFERENCE", "FIXED_AMOUNT_OVERRIDE").contains(pricingType)) {
             throw new IllegalArgumentException("draft route pricing fields must be valid");
         }
-        rowKey = rowKey.trim();
-        candidateId = candidateId.trim();
-        discount = discount.trim();
-        fareScaleId = fareScaleId == null ? "" : fareScaleId.trim();
+        fareScaleId = fareScaleId == null ? "" : fareScaleId;
         zones = zones == null ? ZoneSet.empty() : zones;
         amount = amount == null ? Optional.empty() : amount;
         fareSource = fareSource == null ? "" : fareSource.trim();
