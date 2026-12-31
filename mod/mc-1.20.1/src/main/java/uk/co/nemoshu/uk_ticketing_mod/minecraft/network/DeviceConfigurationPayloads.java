@@ -24,10 +24,24 @@ import java.util.Optional;
 
 public final class DeviceConfigurationPayloads {
     public static final int MAX_TEXT_LENGTH = 128;
+    public static final int MAX_IDENTIFIER_LENGTH = 32_767;
     public static final ResourceLocation SAVE = UKTicketingMod.id("device_config_save");
     public static final ResourceLocation RESULT = UKTicketingMod.id("device_config_result");
 
     private DeviceConfigurationPayloads() {
+    }
+
+    public static void writeConfigurationNumber(FriendlyByteBuf buf, String number) {
+        buf.writeUtf(number, MAX_IDENTIFIER_LENGTH);
+    }
+
+    static String readConfigurationNumber(FriendlyByteBuf buf) {
+        return buf.readUtf(MAX_IDENTIFIER_LENGTH);
+    }
+
+    // This version bounds the entire serverbound custom payload in bytes.
+    public static boolean fitsSavePacket(FriendlyByteBuf buf) {
+        return buf.readableBytes() <= 32_767;
     }
 
     public static void registerServer() {
@@ -41,7 +55,7 @@ public final class DeviceConfigurationPayloads {
             String routeId = buf.readUtf(MAX_TEXT_LENGTH);
             String driverSessionId = buf.readUtf(MAX_TEXT_LENGTH);
             String farewiseJourneyId = buf.readUtf(MAX_TEXT_LENGTH);
-            String configurationNumber = buf.readUtf(MAX_TEXT_LENGTH);
+            String configurationNumber = readConfigurationNumber(buf);
             server.execute(() -> save(
                     player,
                     pos,
@@ -91,7 +105,7 @@ public final class DeviceConfigurationPayloads {
                 new ValidationDeviceBindingResolver(
                         ServerTicketingServices.forServer(player.getServer()).validationDeviceConfigurationRepository()
                 ).bind(device.form(), bindingNumber.get(), device::applyConfiguration);
-                sendResult(player, true, "Device bound to configuration " + bindingNumber.get() + ".", device);
+                sendResult(player, true, bindingConfirmation(bindingNumber.get()), device);
             } catch (IllegalArgumentException exception) {
                 sendResult(player, false, exception.getMessage());
             }
@@ -191,6 +205,13 @@ public final class DeviceConfigurationPayloads {
         }
     }
 
+    static String bindingConfirmation(String number) {
+        // Keep the confirmation within the message limit even for a full-length identifier.
+        return number.length() <= MAX_TEXT_LENGTH
+                ? "Device bound to configuration " + number + "."
+                : "Device bound to configuration.";
+    }
+
     public static void writeEffectiveConfiguration(FriendlyByteBuf buf, EffectiveConfiguration value) {
         buf.writeUtf(value.mode());
         buf.writeUtf(value.stationId());
@@ -201,9 +222,9 @@ public final class DeviceConfigurationPayloads {
     public static EffectiveConfiguration readEffectiveConfiguration(FriendlyByteBuf buf) {
         return new EffectiveConfiguration(
                 buf.readUtf(MAX_TEXT_LENGTH),
-                buf.readUtf(MAX_TEXT_LENGTH),
-                buf.readUtf(MAX_TEXT_LENGTH),
-                buf.readUtf(MAX_TEXT_LENGTH)
+                buf.readUtf(MAX_IDENTIFIER_LENGTH),
+                buf.readUtf(MAX_IDENTIFIER_LENGTH),
+                buf.readUtf(MAX_IDENTIFIER_LENGTH)
         );
     }
 

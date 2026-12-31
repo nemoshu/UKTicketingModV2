@@ -5,8 +5,67 @@ import net.minecraft.network.FriendlyByteBuf;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 final class DeviceConfigurationResultPacketTest {
+    @Test
+    void managedIdentifiersRoundTripAtFieldBoundaries() {
+        for (int units : new int[]{127, 128, 129, 32_767}) {
+            String number = "N".repeat(units);
+            String suffix = "😀".repeat((units - 1) / 2) + "x".repeat((units - 1) % 2);
+            var effective = new DeviceConfigurationPayloads.EffectiveConfiguration(
+                    "BUS", "S" + suffix, "B" + suffix, "R" + suffix);
+            String message = DeviceConfigurationPayloads.bindingConfirmation(number);
+
+            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                DeviceConfigurationPayloads.writeConfigurationNumber(buf, number);
+                assertEquals(number, DeviceConfigurationPayloads.readConfigurationNumber(buf));
+                buf.writeUtf(message);
+                DeviceConfigurationPayloads.writeEffectiveConfiguration(buf, effective);
+                assertEquals(message, buf.readUtf());
+                assertEquals(effective, DeviceConfigurationPayloads.readEffectiveConfiguration(buf));
+                assertEquals(0, buf.readableBytes());
+            } finally {
+                buf.release();
+            }
+        }
+    }
+
+    @Test
+    void saveLimitCountsTheWholeEncodedPacketInBytes() {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            for (int bytes : new int[]{32_767, 32_768}) {
+                buf.clear();
+                buf.writeBlockPos(net.minecraft.core.BlockPos.ZERO);
+                buf.writeUtf("BUS");
+                buf.writeUtf("");
+                buf.writeUtf("");
+                buf.writeBoolean(true);
+                for (int i = 0; i < 4; ++i) buf.writeUtf("");
+                int numberLength = bytes - buf.readableBytes() - 3; // three-byte length prefix
+                DeviceConfigurationPayloads.writeConfigurationNumber(buf, "N".repeat(numberLength));
+                assertEquals(bytes, buf.readableBytes());
+                assertEquals(bytes == 32_767, DeviceConfigurationPayloads.fitsSavePacket(buf));
+            }
+        } finally {
+            buf.release();
+        }
+    }
+
+    @Test
+    void resultModeStillHasTheLocalLimit() {
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            DeviceConfigurationPayloads.writeEffectiveConfiguration(buf,
+                    new DeviceConfigurationPayloads.EffectiveConfiguration("M".repeat(129), "", "", ""));
+            assertThrows(RuntimeException.class, () -> DeviceConfigurationPayloads.readEffectiveConfiguration(buf));
+        } finally {
+            buf.release();
+        }
+    }
+
     @Test
     void effectiveConfigurationRoundTripsAfterBind() {
         var effective = new DeviceConfigurationPayloads.EffectiveConfiguration(

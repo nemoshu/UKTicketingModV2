@@ -113,7 +113,8 @@ public final class DeviceConfigurationScreen extends AbstractContainerScreen<Dev
                     y + DeviceConfigurationPresentation.ROW_ONE_FIELD_Y,
                     DeviceConfigurationPresentation.FULL_WIDTH,
                     configurationNumber,
-                    "Configuration number"
+                    "Configuration number",
+                    DeviceConfigurationPayloads.MAX_IDENTIFIER_LENGTH
             );
         }
         if (fields.label()) {
@@ -205,8 +206,12 @@ public final class DeviceConfigurationScreen extends AbstractContainerScreen<Dev
     }
 
     private EditBox field(int x, int y, int width, String text, String label) {
+        return field(x, y, width, text, label, DeviceConfigurationPayloads.MAX_TEXT_LENGTH);
+    }
+
+    private EditBox field(int x, int y, int width, String text, String label, int maxLength) {
         EditBox field = new EditBox(font, x, y, width, 20, Component.literal(label));
-        field.setMaxLength(DeviceConfigurationPayloads.MAX_TEXT_LENGTH);
+        field.setMaxLength(maxLength);
         field.setValue(text == null ? "" : text);
         addRenderableWidget(field);
         return field;
