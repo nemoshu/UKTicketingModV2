@@ -32,6 +32,7 @@ import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftStationCharge;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftStationGroup;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftStationPairFare;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftSurfaceFarePolicy;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFormValues;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminSubmissionResult;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
@@ -162,6 +163,39 @@ final class AdminFareDataDraftServiceTest {
                 List.of("2026-01-01"),
                 store.catalogue().stream().map(FareDataSnapshotCatalogueEntry::snapshotId).toList()
         );
+    }
+
+    @Test
+    void checksBothRailwayTimesWithTheOtherRuleFields() {
+        var service = new AdminFareDataDraftService(directory, new RailwayClock());
+        var draft = service.createBlankDraft("Caps", NOW);
+        var result = service.upsertCapRule(draft.draftId(), "cap", "RAILWAY_DAY", true,
+                "rule", "wrong", "", "RAIL:ANY", "ANY", "25:00", "missing_NEXT_DAY", "ANY", "", "", "", NOW);
+        assertFalse(result.accepted());
+        assertEquals(List.of("startRailwayTime", "endRailwayTime", "overrideDate"),
+                result.messages().stream().map(message -> message.path()).toList());
+        assertEquals("25:00", result.preservedFormValues().value("startRailwayTime"));
+        assertEquals("missing_NEXT_DAY", result.preservedFormValues().value("endRailwayTime"));
+    }
+
+    @Test
+    void checksDeletionTargetsWithoutTreatingAMissingConfirmationAsConsent() {
+        new JsonFareDataSnapshotStore(directory).publishStrictAdminSubmission(adminSnapshot());
+        var service = new AdminFareDataDraftService(directory, new RailwayClock());
+        var draft = service.createDraftFromSnapshot("2026-01-01", "Deletion", NOW);
+        var network = service.deleteNetworkLink(draft.draftId(), AdminFormValues.submittedBuilder()
+                .value("networkKind", "serviceEdges").value("id", "gone").build(), NOW);
+        assertEquals(List.of("delete", "id"), network.messages().stream().map(message -> message.path()).toList());
+        var cap = service.deleteCapConfiguration(draft.draftId(), AdminFormValues.submittedBuilder()
+                .checked("deleteRule", true).value("identityId", "missing").value("overrideDate", "bad").build(), NOW);
+        assertEquals(List.of("delete", "ruleId", "overrideDate", "cap"),
+                cap.messages().stream().map(message -> message.path()).toList());
+        var both = service.deleteCapConfiguration(draft.draftId(), AdminFormValues.submittedBuilder()
+                .checked("deleteIdentity", true).checked("deleteRule", true).checked("confirmed", true)
+                .value("identityId", "all_day").value("ruleId", "all-day-anytime").build(), NOW);
+        assertFalse(both.accepted());
+        assertTrue(both.messages().stream().anyMatch(message -> message.message().contains("one cap deletion")));
+        assertEquals(draft.snapshotCopy(), service.draft(draft.draftId()).orElseThrow().snapshotCopy());
     }
 
     @Test

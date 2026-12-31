@@ -1,5 +1,6 @@
 package uk.co.nemoshu.uk_ticketing_mod.web.service;
 
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.CapApplicabilityResolver;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataJsonCodec;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataRouteCatalogueSummary;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataSnapshotCatalogueEntry;
@@ -1281,10 +1282,27 @@ public final class AdminFareDataDraftService {
     }
 
     public AdminSubmissionResult<String> deleteNetworkLink(String draftId, String collection, String id, Instant now) {
-        if (!Set.of("serviceEdges", "transferEdges", "pinkReaders").contains(collection)) {
-            throw new IllegalArgumentException("network-link collection is invalid");
+        return deleteNetworkLink(draftId, AdminFormValues.submittedBuilder()
+                .value("networkKind", collection).value("id", id).checked("confirmed", true).build(), now);
+    }
+
+    public AdminSubmissionResult<String> deleteNetworkLink(String draftId, AdminFormValues form, Instant now) {
+        List<AdminValidationMessage> messages = new ArrayList<>();
+        String collection = form.value("networkKind");
+        String requiredId = normalised(form.value("id"));
+        if (!form.checkedFields().contains("confirmed")) {
+            messages.add(AdminValidationMessage.error(
+                    "delete", "Confirm deletion before removing the network item.", form.value("id")
+            ));
         }
-        String requiredId = required(id, "network-link id");
+        boolean recognised = Set.of("serviceEdges", "transferEdges", "pinkReaders").contains(collection);
+        if (!recognised) {
+            messages.add(AdminValidationMessage.error("networkKind", "Network-link collection is invalid.", collection));
+        }
+        requireFormValue(requiredId, "id", "Network item id is required.", form.value("id"), messages);
+        if (!recognised || requiredId.isBlank()) {
+            return AdminSubmissionResult.rejected(messages, form);
+        }
         AdminFareDataDraft draft = requireDraft(draftId);
         JsonObject snapshot = draft.snapshotCopy();
         JsonObject network = mutableObject(snapshot, "transportNetwork");
@@ -1294,11 +1312,15 @@ public final class AdminFareDataDraftService {
             if (requiredId.equals(stringField(element.getAsJsonObject(), "id", ""))) removed = true;
             else updated.add(element.deepCopy());
         }
-        if (!removed) return AdminSubmissionResult.rejected(
-                List.of(AdminValidationMessage.error("id", "Network item is not recognised.", id)), AdminFormValues.empty());
-        network.add(collection, updated);
-        List<AdminValidationMessage> defects = validateSnapshotObject(snapshot);
-        if (!defects.isEmpty()) return AdminSubmissionResult.rejected(defects, AdminFormValues.empty());
+        if (removed) {
+            network.add(collection, updated);
+            messages.addAll(validateSnapshotObject(snapshot));
+        } else {
+            messages.add(AdminValidationMessage.error("id", "Network item is not recognised.", form.value("id")));
+        }
+        if (!messages.isEmpty()) {
+            return AdminSubmissionResult.rejected(messages, form);
+        }
         saveDraftSnapshot(draft, snapshot, now);
         return AdminSubmissionResult.accepted(requiredId);
     }
@@ -1327,6 +1349,21 @@ public final class AdminFareDataDraftService {
         if (!defects.isEmpty()) return AdminSubmissionResult.rejected(defects, formValues);
         saveDraftSnapshot(draft, snapshot, now);
         return AdminSubmissionResult.accepted(value);
+    }
+
+    private static void checkRailwayTime(
+            String value, String field, String missing, List<AdminValidationMessage> messages
+    ) {
+        String text = normalised(value);
+        if (text.isBlank()) {
+            messages.add(AdminValidationMessage.error(field, missing, value));
+            return;
+        }
+        try {
+            CapApplicabilityResolver.parseRailwayTime(text);
+        } catch (SnapshotValidationException exception) {
+            messages.add(AdminValidationMessage.error(field, exception.getMessage(), value));
+        }
     }
 
     public AdminSubmissionResult<AdminFareDataDraftCapRule> upsertCapRule(
@@ -1358,8 +1395,8 @@ public final class AdminFareDataDraftService {
             messages.add(AdminValidationMessage.error("calendarSelectors", "Calendar selectors contain an unknown value.", calendarSelectorsText));
         if (peaks.isEmpty() || peaks.stream().anyMatch(value -> !Set.of("ANY", "PEAK", "OFF_PEAK").contains(value)))
             messages.add(AdminValidationMessage.error("farePeakStatuses", "Fare peak statuses contain an unknown value.", farePeakStatusesText));
-        requireFormValue(normalised(startRailwayTime), "startRailwayTime", "Start railway time is required.", startRailwayTime, messages);
-        requireFormValue(normalised(endRailwayTime), "endRailwayTime", "End railway time is required.", endRailwayTime, messages);
+        checkRailwayTime(startRailwayTime, "startRailwayTime", "Start railway time is required.", messages);
+        checkRailwayTime(endRailwayTime, "endRailwayTime", "End railway time is required.", messages);
         if (!normalised(overrideDate).isBlank()) {
             try { LocalDate.parse(normalised(overrideDate)); }
             catch (DateTimeParseException exception) { messages.add(AdminValidationMessage.error("overrideDate", "Choose a valid override date.", overrideDate)); }
@@ -1405,14 +1442,57 @@ public final class AdminFareDataDraftService {
     public AdminSubmissionResult<String> deleteCapConfiguration(
             String draftId, String identityId, String overrideDate, String ruleId, boolean wholeIdentity, Instant now
     ) {
-        String identity = required(identityId, "cap identity id"); AdminFareDataDraft draft = requireDraft(draftId);
-        JsonObject snapshot = draft.snapshotCopy(); JsonArray identities = mutableArray(snapshot, "capIdentities");
-        JsonArray updatedIdentities = new JsonArray(); boolean removed = false;
+        return deleteCapConfiguration(draftId, AdminFormValues.submittedBuilder()
+                .value("identityId", identityId).value("overrideDate", overrideDate).value("ruleId", ruleId)
+                .checked("deleteIdentity", wholeIdentity).checked("deleteRule", !wholeIdentity)
+                .checked("confirmed", true).build(), now);
+    }
+
+    public AdminSubmissionResult<String> deleteCapConfiguration(String draftId, AdminFormValues form, Instant now) {
+        List<AdminValidationMessage> messages = new ArrayList<>();
+        boolean wholeIdentity = form.checkedFields().contains("deleteIdentity");
+        boolean singleRule = form.checkedFields().contains("deleteRule");
+        String identity = normalised(form.value("identityId"));
+        String date = normalised(form.value("overrideDate"));
+        String rule = normalised(form.value("ruleId"));
+        if (!form.checkedFields().contains("confirmed")) {
+            messages.add(AdminValidationMessage.error("delete", wholeIdentity
+                    ? "Confirm deletion before removing the cap identity."
+                    : "Confirm deletion before removing the cap rule."));
+        }
+        if (wholeIdentity == singleRule) {
+            messages.add(AdminValidationMessage.error("delete", "Choose one cap deletion action."));
+        }
+        requireFormValue(identity, "identityId", "Cap identity id is required.", form.value("identityId"), messages);
+        boolean validDate = true;
+        if (singleRule) {
+            requireFormValue(rule, "ruleId", "Cap rule id is required.", form.value("ruleId"), messages);
+            if (!date.isEmpty()) {
+                try {
+                    LocalDate.parse(date);
+                } catch (DateTimeParseException invalid) {
+                    validDate = false;
+                    messages.add(AdminValidationMessage.error(
+                            "overrideDate", "Choose a valid override date.", form.value("overrideDate")
+                    ));
+                }
+            }
+        }
+        if (identity.isBlank()) {
+            return AdminSubmissionResult.rejected(messages, form);
+        }
+        AdminFareDataDraft draft = requireDraft(draftId);
+        JsonObject snapshot = draft.snapshotCopy();
+        JsonArray identities = mutableArray(snapshot, "capIdentities");
+        JsonArray updatedIdentities = new JsonArray();
+        boolean foundIdentity = false;
+        boolean removed = false;
         for (JsonElement element : identities) {
             JsonObject candidate = element.getAsJsonObject();
             if (!identity.equals(stringField(candidate, "id", ""))) { updatedIdentities.add(candidate.deepCopy()); continue; }
+            foundIdentity = true;
             if (wholeIdentity) { removed = true; continue; }
-            JsonObject copy = candidate.deepCopy(); String date = normalised(overrideDate); String rule = required(ruleId, "cap rule id");
+            JsonObject copy = candidate.deepCopy();
             if (date.isBlank()) {
                 JsonArray rules = mutableArray(copy, "applicabilityRules"), updated = new JsonArray();
                 for (JsonElement row : rules) { if (rule.equals(stringField(row.getAsJsonObject(), "id", ""))) removed = true; else updated.add(row.deepCopy()); }
@@ -1431,10 +1511,16 @@ public final class AdminFareDataDraftService {
             }
             updatedIdentities.add(copy);
         }
-        if (!removed) return AdminSubmissionResult.rejected(List.of(AdminValidationMessage.error("cap", "Cap configuration is not recognised.")), AdminFormValues.empty());
-        snapshot.add("capIdentities", updatedIdentities);
-        List<AdminValidationMessage> defects = validateSnapshotObject(snapshot);
-        if (!defects.isEmpty()) return AdminSubmissionResult.rejected(defects, AdminFormValues.empty());
+        if (!foundIdentity || (!removed && !rule.isBlank() && validDate)) {
+            messages.add(AdminValidationMessage.error("cap", "Cap configuration is not recognised.", identity));
+        }
+        if (removed && wholeIdentity != singleRule) {
+            snapshot.add("capIdentities", updatedIdentities);
+            messages.addAll(validateSnapshotObject(snapshot));
+        }
+        if (!messages.isEmpty()) {
+            return AdminSubmissionResult.rejected(messages, form);
+        }
         saveDraftSnapshot(draft, snapshot, now); return AdminSubmissionResult.accepted(identity);
     }
 
@@ -4384,7 +4470,7 @@ public final class AdminFareDataDraftService {
         return array;
     }
 
-    private static ZoneSet parseZoneSet(String zonesText) {
+    public static ZoneSet parseZoneSet(String zonesText) {
         String text = required(zonesText, "zones");
         TreeSet<Integer> numbers = new TreeSet<>();
         for (String token : text.split("[,\\s]+")) {
@@ -4401,6 +4487,8 @@ public final class AdminFareDataDraftService {
                 if (end < start) {
                     throw new IllegalArgumentException("zone range must increase");
                 }
+                // Apply the same bound as a single zone before expanding the range.
+                ZoneSet.fromNumbers(end);
                 for (int zone = start; zone <= end; zone++) {
                     numbers.add(zone);
                 }

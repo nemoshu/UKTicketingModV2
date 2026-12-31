@@ -90,6 +90,7 @@ import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeHistoryItem;
 import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeHistoryPeriod;
 import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeHistoryView;
 import uk.co.nemoshu.uk_ticketing_mod.web.customer.CustomerCardSummary;
+import uk.co.nemoshu.uk_ticketing_mod.web.service.AdminFareDataDraftService;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.PublicCapQueryInput;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.PublicFareFinderInputService;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.AdminConfigurationBundleService.OmittedInterchange;
@@ -1307,9 +1308,14 @@ public final class WebTicketingServlet extends HttpServlet {
         if (context.isEmpty()) {
             return;
         }
-        List<OmittedInterchange> omitted = services.adminConfigurationBundleService().exportOmissions();
+        renderExportConfirmation(response, context.get(), message, services.adminConfigurationBundleService().exportOmissions());
+    }
+
+    private void renderExportConfirmation(
+            HttpServletResponse response, AdminContext context, String message, List<OmittedInterchange> omitted
+    ) throws IOException {
         renderHtml(response, "admin-configuration-export-confirm.html", Map.of(
-                "csrf", context.get().session().csrfToken(),
+                "csrf", context.session().csrfToken(),
                 "omissionCheck", omissionCheck(omitted),
                 "message", message
         ), Map.of("omissionNotice", omissionNotice(omitted)));
@@ -1357,18 +1363,23 @@ public final class WebTicketingServlet extends HttpServlet {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
+        String reviewed = param(request, "omissionCheck");
+        String changed = "The list of omitted interchanges has changed. Review the export and confirm again.";
         if (!actionConfirmed(request, "export")) {
+            List<OmittedInterchange> omitted = services.adminConfigurationBundleService().exportOmissions();
+            String message = "Confirm export to download the full configuration bundle.";
+            if (!omissionCheck(omitted).equals(reviewed)) {
+                message += " " + changed;
+            }
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            adminConfigurationExportConfirmation(request, response, "Confirm export to download the full configuration bundle.");
+            renderExportConfirmation(response, context.get(), message, omitted);
             return;
         }
-        String reviewed = param(request, "omissionCheck");
         Optional<String> export = services.adminConfigurationBundleService().exportBundle(
                 Instant.now(), omitted -> omissionCheck(omitted).equals(reviewed));
         if (export.isEmpty()) {
             response.setStatus(HttpServletResponse.SC_CONFLICT);
-            adminConfigurationExportConfirmation(request, response,
-                    "The list of omitted interchanges has changed. Review the export and confirm again.");
+            adminConfigurationExportConfirmation(request, response, changed);
             return;
         }
         response.setContentType("application/json; charset=UTF-8");
@@ -5278,13 +5289,7 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminFormValues values = networkLinkFormValues(request);
         AdminSubmissionResult<?> result;
         if (checkbox(request, "delete")) {
-            if (!checkbox(request, "confirmed")) {
-                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                renderAdminFareDataDraftNetworkLinks(response, context.get(), draft.get(),
-                        List.of(AdminValidationMessage.error("delete", "Confirm deletion before removing the network item.")), values);
-                return;
-            }
-            result = services.adminFareDataDraftService().deleteNetworkLink(draftId, kind, param(request, "id"), Instant.now());
+            result = services.adminFareDataDraftService().deleteNetworkLink(draftId, values, Instant.now());
         } else if (kind.equals("serviceEdges")) {
             result = services.adminFareDataDraftService().upsertServiceEdge(
                     draftId, param(request, "edgeId"), param(request, "fromNodeId"), param(request, "toNodeId"),
@@ -5349,25 +5354,8 @@ public final class WebTicketingServlet extends HttpServlet {
         Optional<AdminFareDataDraft> draft = services.adminFareDataDraftService().draft(draftId);
         if (draft.isEmpty()) { response.sendError(HttpServletResponse.SC_NOT_FOUND); return; }
         AdminFormValues values = capRuleFormValues(request); AdminSubmissionResult<?> result;
-        if (checkbox(request, "deleteRule")) {
-            if (!checkbox(request, "confirmed")) {
-                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                renderAdminFareDataDraftCapIdentities(response, context.get(), draft.get(),
-                        List.of(AdminValidationMessage.error("delete", "Confirm deletion before removing the cap rule.")), values);
-                return;
-            }
-            result = services.adminFareDataDraftService().deleteCapConfiguration(
-                    draftId, param(request, "identityId"), param(request, "overrideDate"),
-                    param(request, "ruleId"), false, Instant.now());
-        } else if (checkbox(request, "deleteIdentity")) {
-            if (!checkbox(request, "confirmed")) {
-                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                renderAdminFareDataDraftCapIdentities(response, context.get(), draft.get(),
-                        List.of(AdminValidationMessage.error("delete", "Confirm deletion before removing the cap identity.")), values);
-                return;
-            }
-            result = services.adminFareDataDraftService().deleteCapConfiguration(
-                    draftId, param(request, "identityId"), "", "", true, Instant.now());
+        if (checkbox(request, "deleteRule") || checkbox(request, "deleteIdentity")) {
+            result = services.adminFareDataDraftService().deleteCapConfiguration(draftId, values, Instant.now());
         } else {
             result = services.adminFareDataDraftService().upsertCapRule(
                     draftId, param(request, "identityId"), param(request, "accountingWindow"), checkbox(request, "zonal"),
@@ -7611,6 +7599,7 @@ public final class WebTicketingServlet extends HttpServlet {
     private static AdminFormValues networkLinkFormValues(HttpServletRequest request) {
         return AdminFormValues.submittedBuilder()
                 .value("networkKind", param(request, "networkKind"))
+                .value("id", param(request, "id")).checked("confirmed", checkbox(request, "confirmed"))
                 .value("edgeId", param(request, "edgeId")).value("fromNodeId", param(request, "fromNodeId"))
                 .value("toNodeId", param(request, "toNodeId")).value("serviceGroup", param(request, "serviceGroup"))
                 .value("zones", param(request, "zones")).value("zoneSequence", param(request, "zoneSequence"))
@@ -7626,6 +7615,9 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static AdminFormValues capRuleFormValues(HttpServletRequest request) {
         return AdminFormValues.submittedBuilder()
+                .checked("confirmed", checkbox(request, "confirmed"))
+                .checked("deleteRule", checkbox(request, "deleteRule"))
+                .checked("deleteIdentity", checkbox(request, "deleteIdentity"))
                 .value("identityId", param(request, "identityId")).value("accountingWindow", param(request, "accountingWindow"))
                 .value("ruleId", param(request, "ruleId")).value("overrideDate", param(request, "overrideDate"))
                 .value("overrideReason", param(request, "overrideReason")).value("eligibleJourneys", param(request, "eligibleJourneys"))
@@ -7781,7 +7773,9 @@ public final class WebTicketingServlet extends HttpServlet {
                 }
             }
         } else {
-            messages.add(AdminValidationMessage.error("discount", "Choose a discount entitlement input mode."));
+            messages.add(AdminValidationMessage.error(
+                    "discount", "Choose a discount entitlement input mode.", discountMode
+            ));
         }
 
         // Conflicting choices still have independently checkable identifier lengths.
@@ -9225,10 +9219,12 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static String adminFareTableZoneCheckboxesFragment(String selectedZones) {
         java.util.Set<Integer> selected = new java.util.HashSet<>();
-        for (String token : selectedZones == null ? new String[0] : selectedZones.split("[, ]+")) {
+        for (String token : selectedZones == null ? new String[0] : selectedZones.split("[,\\s]+")) {
+            if (token.isBlank()) continue;
             try {
-                selected.add(Integer.parseInt(token));
-            } catch (NumberFormatException ignored) {
+                // Direct submissions can contain ranges as well as individual zones.
+                selected.addAll(AdminFareDataDraftService.parseZoneSet(token).numbers());
+            } catch (IllegalArgumentException ignored) {
                 // Invalid compatibility input remains represented by the linked summary.
             }
         }
