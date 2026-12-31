@@ -62,7 +62,7 @@ public final class GatelineAdminService {
             }
         } else {
             checks.check("linkageId", id -> AdminRouteIdentifiers.checked("linkageId", "Identifier", id));
-            checks.required("linkageId", "Linkage id", String::trim).ifPresent(id -> {
+            checks.required("linkageId", "Linkage id", value -> value).ifPresent(id -> {
                 if (find(id).isPresent()) {
                     checks.error("linkageId", "Gateline linkage id is already configured.");
                 }
@@ -75,7 +75,7 @@ public final class GatelineAdminService {
 
     public GatelineLinkage create(String linkageId, String railStationId, String tramStopId, boolean enabled) {
         GatelineProcessingSettings settings = settings();
-        String id = AdminRouteIdentifiers.checked("linkageId", "Linkage id", normalise(linkageId, "linkage id"));
+        String id = AdminRouteIdentifiers.checked("linkageId", "Linkage id", required(linkageId, "linkage id"));
         if (find(settings, id).isPresent()) {
             throw new IllegalArgumentException("Gateline linkage id is already configured.");
         }
@@ -88,7 +88,7 @@ public final class GatelineAdminService {
 
     public GatelineLinkage update(String linkageId, String railStationId, String tramStopId, boolean enabled) {
         GatelineProcessingSettings settings = settings();
-        String id = normalise(linkageId, "linkage id");
+        String id = required(linkageId, "linkage id");
         GatelineLinkage updated = linkage(id, railStationId, tramStopId, enabled);
         List<GatelineLinkage> linkages = new ArrayList<>();
         boolean replaced = false;
@@ -109,7 +109,7 @@ public final class GatelineAdminService {
 
     public void delete(String linkageId) {
         GatelineProcessingSettings settings = settings();
-        String id = normalise(linkageId, "linkage id");
+        String id = required(linkageId, "linkage id");
         List<GatelineLinkage> linkages = new ArrayList<>();
         boolean removed = false;
         for (GatelineLinkage linkage : settings.linkages().linkages()) {
@@ -132,7 +132,7 @@ public final class GatelineAdminService {
     }
 
     public Optional<GatelineLinkage> find(String linkageId) {
-        String id = normalise(linkageId, "linkage id");
+        String id = required(linkageId, "linkage id");
         return find(settings(), id);
     }
 
@@ -147,13 +147,13 @@ public final class GatelineAdminService {
     }
 
     private StationId tramStop(String value) {
-        String stop = normalise(value, "tram stop id");
+        String stop = required(value, "tram stop id").trim();
         surfaceTransportReferences.requireKnownTramStop(stop);
         return new StationId(stop);
     }
 
     private StationId railStation(String value) {
-        String station = normalise(value, "rail station id");
+        String station = required(value, "rail station id");
         if (publishedFareDataReferences != null) {
             publishedFareDataReferences.references(java.time.Instant.now()).requireStation(station);
         }
@@ -165,7 +165,7 @@ public final class GatelineAdminService {
     }
 
     private static long parseSeconds(String secondsText) {
-        String text = normalise(secondsText, "absorption window");
+        String text = required(secondsText, "absorption window").trim();
         try {
             long seconds = Long.parseLong(text);
             if (seconds < 0) {
@@ -177,10 +177,10 @@ public final class GatelineAdminService {
         }
     }
 
-    private static String normalise(String value, String name) {
+    private static String required(String value, String name) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(name + " must not be blank");
         }
-        return value.trim();
+        return value;
     }
 }

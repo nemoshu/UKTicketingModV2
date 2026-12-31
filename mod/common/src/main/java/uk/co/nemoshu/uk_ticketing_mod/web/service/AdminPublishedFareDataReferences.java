@@ -97,8 +97,8 @@ public final class AdminPublishedFareDataReferences {
         }
         for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet()) {
             if (entry.getKey().equals("discount") && entry.getValue().isJsonPrimitive()) {
-                String value = entry.getValue().getAsString().trim();
-                if (!value.isEmpty()) {
+                String value = entry.getValue().getAsString();
+                if (!value.isBlank()) {
                     discounts.add(value);
                 }
             } else {
@@ -135,9 +135,8 @@ public final class AdminPublishedFareDataReferences {
         }
 
         private static void requireKnown(List<Option> options, String value, String label) {
-            String normalised = value == null ? "" : value.trim();
-            if (normalised.isEmpty() || options.stream().noneMatch(option -> option.value().equals(normalised))) {
-                throw new IllegalArgumentException(label + " is not recognised: " + normalised);
+            if (value == null || value.isBlank() || options.stream().noneMatch(option -> option.value().equals(value))) {
+                throw new IllegalArgumentException(label + " is not recognised: " + value);
             }
         }
     }
