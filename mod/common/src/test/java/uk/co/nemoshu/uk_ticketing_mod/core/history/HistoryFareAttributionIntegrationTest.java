@@ -155,6 +155,76 @@ class HistoryFareAttributionIntegrationTest {
     }
 
     @Test
+    void freeRailEntryCancelledByATramAtTheSameInstantKeepsBothBalances() {
+        Harness run = new Harness(initial(List.of(), List.of(travelcard(1, 2))), linkedAtOrigin());
+        run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
+        run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM);
+
+        var items = web.project(List.of(), persisted(run));
+        assertEquals(List.of("Entered P tram stop", "Previous touch in cancelled, P tram stop", "Touch in, A"),
+                items.stream().map(BackOfficeHistoryItem::action).toList());
+        assertEquals(List.of("£1.75", "£0.00", "£0.00"),
+                items.stream().map(BackOfficeHistoryItem::chargeDisplay).toList());
+        assertEquals(List.of("£48.25", "£50.00", "£50.00"),
+                items.stream().map(BackOfficeHistoryItem::balanceDisplay).toList());
+        assertEquals(Money.ofPence(175), view(items).dailyTotals().get(LocalDate.of(2026, 6, 17)));
+    }
+
+    @Test
+    void tiedCombinedTapAndReversalShowTheLastAppliedEntryFirst() {
+        Harness run = new Harness(initial(List.of(), List.of()), linkedAtOrigin());
+        Instant tied = TEN_AM.plusSeconds(600);
+        run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
+        run.tap(device(DeviceClass.PINK_READER, "trace", "Q"), TEN_AM.plusSeconds(300));
+        run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), tied);
+        run.tap(device(DeviceClass.PINK_READER, "pink", "A"), tied);
+
+        var items = web.project(List.of(), persisted(run));
+        assertEquals(List.of("A to [No touch-out]", "Previous touch in cancelled, A",
+                "Entered P tram stop", "A to P"), items.stream().map(BackOfficeHistoryItem::action).toList());
+        assertEquals(List.of("£6.95", "+£1.75", "£1.75", "£2.00"),
+                items.stream().map(BackOfficeHistoryItem::chargeDisplay).toList());
+        assertEquals(List.of("£41.05", "£48.00", "£46.25", "£48.00"),
+                items.stream().map(BackOfficeHistoryItem::balanceDisplay).toList());
+        assertEquals(3, items.get(3).details().size());
+        assertEquals(Money.ofPence(895), view(items).dailyTotals().get(LocalDate.of(2026, 6, 17)));
+    }
+
+    @Test
+    void cancelledFreeTramShowsTheUnchangedBalanceBeforeTheNewDeposit() {
+        Harness run = new Harness(initial(List.of(), List.of()), linkedAtOrigin());
+        run.tap(bus("bus", "route"), TEN_AM);
+        run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM.plusSeconds(300));
+        run.tap(device(DeviceClass.PINK_READER, "pink", "A"), TEN_AM.plusSeconds(600));
+
+        var items = web.project(List.of(), persisted(run));
+        assertEquals(4, items.size());
+        assertEquals("£41.30", items.get(0).balanceDisplay());
+        assertEquals("Previous touch in cancelled, A", items.get(1).action());
+        assertEquals("£0.00", items.get(1).chargeDisplay());
+        assertEquals("£48.25", items.get(1).balanceDisplay());
+        assertTrue(items.get(1).journeyCharge().isEmpty());
+        assertEquals("£48.25", items.get(2).balanceDisplay());
+    }
+
+    @Test
+    void refusedFreshEntryKeepsTheZeroCancellationButNoRefusalRow() {
+        Harness run = new Harness(FirmwareFixtures.card(CARD_1, 374, List.of()), linkedAtOrigin());
+        run.tap(bus("bus", "route"), TEN_AM);
+        Instant tied = TEN_AM.plusSeconds(300);
+        run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), tied);
+        assertEquals(36, run.present(device(DeviceClass.CONTINUATION_EXIT_VALIDATOR, "exit", "A"), tied));
+
+        var items = web.project(List.of(), persisted(run));
+        assertEquals(List.of("Previous touch in cancelled, A", "Entered P tram stop", "Bus journey, route route-1"),
+                items.stream().map(BackOfficeHistoryItem::action).toList());
+        assertEquals(List.of("£0.00", "£0.00", "£1.75"),
+                items.stream().map(BackOfficeHistoryItem::chargeDisplay).toList());
+        assertTrue(items.stream().allMatch(item -> item.balanceDisplay().equals("£1.99")));
+        assertEquals(Money.ofPence(175), view(items).dailyTotals().get(LocalDate.of(2026, 6, 17)));
+    }
+
+    @Test
     void sameStationRefundCrossingRailwayDayStaysWithEarlierJourney() {
         Instant boundary = Instant.parse("2026-06-17T03:30:00Z"); // 04:30 in London summer time
         Harness run = new Harness(initial(List.of(), List.of()));
