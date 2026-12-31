@@ -1,7 +1,9 @@
 package uk.co.nemoshu.uk_ticketing_mod.web;
 
 import uk.co.nemoshu.uk_ticketing_mod.web.service.WebTicketingServices;
+import org.eclipse.jetty.server.HttpConnectionFactory;
 import org.eclipse.jetty.server.Server;
+import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.servlet.ServletContextHandler;
 import org.eclipse.jetty.servlet.ServletHolder;
 
@@ -27,7 +29,7 @@ public final class WebTicketingServer {
         if (!config.enabled()) {
             return StartResult.disabled(config);
         }
-        server = new Server(new InetSocketAddress(config.host(), config.port()));
+        server = createServer(new InetSocketAddress(config.host(), config.port()));
         ServletContextHandler context = new ServletContextHandler(ServletContextHandler.NO_SESSIONS);
         context.setContextPath("/");
         configureFormHandling(context);
@@ -48,6 +50,15 @@ public final class WebTicketingServer {
 
     public synchronized boolean isStarted() {
         return server != null && server.isStarted();
+    }
+
+    static Server createServer(InetSocketAddress address) {
+        Server server = new Server(address);
+        // Jetty includes the request line. Leave space for headers alongside a full device number.
+        ServerConnector connector = (ServerConnector) server.getConnectors()[0];
+        connector.getConnectionFactory(HttpConnectionFactory.class).getHttpConfiguration()
+                .setRequestHeaderSize(64 * 1024);
+        return server;
     }
 
     static void configureFormHandling(ServletContextHandler context) {

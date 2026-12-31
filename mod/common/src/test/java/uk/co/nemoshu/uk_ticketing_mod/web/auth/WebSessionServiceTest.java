@@ -16,6 +16,23 @@ final class WebSessionServiceTest {
     private Path directory;
 
     @Test
+    void deferredActivityChecksExpiryAndCannotRestoreAnOlderOrDeletedSession() {
+        WebSessionService service = new WebSessionService(new JsonWebSessionRepository(directory));
+        Instant now = Instant.parse("2026-12-31T00:00:00Z");
+        WebSession original = service.create(PrincipalType.ADMIN, UUID.randomUUID(), now);
+        String id = original.sessionId();
+        assertEquals(original, service.readValid(id, now.plusSeconds(43200)).orElseThrow());
+        assertTrue(service.readValid(id, now.plusSeconds(43201)).isEmpty());
+        service.renewIfCurrent(original, now.plusSeconds(60));
+        service.renewIfCurrent(original, now.plusSeconds(30));
+        WebSession current = service.readValid(id, now.plusSeconds(90)).orElseThrow();
+        assertEquals(now.plusSeconds(60), current.lastSeenAt());
+        service.delete(id);
+        service.renewIfCurrent(current, now.plusSeconds(100));
+        assertTrue(service.readValid(id, now.plusSeconds(101)).isEmpty());
+    }
+
+    @Test
     void createsFindsTouchesAndDeletesSession() {
         WebSessionService service = new WebSessionService(new JsonWebSessionRepository(directory));
         UUID principalId = UUID.randomUUID();

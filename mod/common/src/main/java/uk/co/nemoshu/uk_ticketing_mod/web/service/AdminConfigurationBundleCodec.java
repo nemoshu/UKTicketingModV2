@@ -15,6 +15,7 @@ import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.TravelcardProductCon
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ValidationDeviceConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminConfigurationBundle;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFormValues;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminRouteIdentifiers;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminSubmissionResult;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminValidationMessage;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.JsonWebAdminAccountRepository;
@@ -292,6 +293,7 @@ public final class AdminConfigurationBundleCodec {
                 continue;
             }
             JsonObject object = row.getAsJsonObject();
+            AdminRouteIdentifiers.checkSnapshot(object, path, messages);
             Integer version = schemaVersion(object, path + ".schemaVersion", messages);
             for (String defect : fareDataJsonCodec.strictAdminSubmissionDefects(object)) {
                 messages.add(AdminValidationMessage.error(path, defect));
@@ -435,6 +437,7 @@ public final class AdminConfigurationBundleCodec {
                     continue;
                 }
                 JsonObject linkageObject = row.getAsJsonObject();
+                AdminRouteIdentifiers.checkRow(linkageObject, path, messages, "linkageId");
                 addUnknownFieldDefects(linkageObject, GATELINE_LINKAGE_FIELDS, path, messages);
                 try {
                     linkages.add(gson.fromJson(linkageObject, GatelineLinkage.class));
@@ -481,6 +484,14 @@ public final class AdminConfigurationBundleCodec {
             }
             JsonObject object = row.getAsJsonObject();
             addUnknownFieldDefects(object, allowedFields, path, messages);
+            String key = switch (section) {
+                case "validationDevices" -> "configurationNumber";
+                case "busRoutes" -> "routeId";
+                case "tramStops" -> "stopId";
+                case "travelcardProducts", "concessionClasses" -> "id";
+                default -> throw new IllegalArgumentException("Unknown catalogue: " + section);
+            };
+            AdminRouteIdentifiers.checkRow(object, path, messages, key);
             try {
                 values.add(decoder.decode(object, path, messages));
             } catch (RuntimeException exception) {

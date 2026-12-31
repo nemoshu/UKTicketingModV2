@@ -76,6 +76,7 @@ import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDiscountOptions;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFieldErrorIndex;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFormValues;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminMoneyInput;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminRouteIdentifiers;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminSubmissionResult;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminValidationMessage;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.ValidationDeviceFieldApplicability;
@@ -102,6 +103,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
@@ -255,6 +257,33 @@ public final class WebTicketingServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         String path = path(request);
+        // A rejected identifier must leave the session file unchanged, including when
+        // rendering the error page performs another administrator lookup.
+        if (path.startsWith("/admin/fare-data/drafts/") || switch (path) {
+            case "/admin/travelcards", "/admin/concessions", "/admin/bus-routes", "/admin/tram-stops",
+                    "/admin/devices", "/admin/gateline-linkages", "/admin/configuration/import" -> true;
+            default -> false;
+        }) {
+            AdminSubmission submission = new AdminSubmission(request);
+            dispatchPost(submission, response, path);
+            if (submission.authenticated != null && response.getStatus() < 400) {
+                services.sessionService().renewIfCurrent(submission.authenticated, Instant.now());
+            }
+            return;
+        }
+        dispatchPost(request, response, path);
+    }
+
+    private static final class AdminSubmission extends HttpServletRequestWrapper {
+        private WebSession authenticated;
+
+        private AdminSubmission(HttpServletRequest request) {
+            super(request);
+        }
+    }
+
+    private void dispatchPost(HttpServletRequest request, HttpServletResponse response, String path)
+            throws ServletException, IOException {
         switch (path) {
             case "/customer/register" -> registerCustomer(request, response);
             case "/customer/login" -> loginCustomer(request, response);
@@ -6151,7 +6180,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 "zones", "Zones",
                 "fare", "Fare",
                 "validityDays", "Validity days"
-        ));
+        ), "productId");
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminTravelcards(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6300,7 +6329,7 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
                 "concessionClassId", "Class id",
                 "discountEntitlement", "Discount entitlement"
-        ));
+        ), "concessionClassId");
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminConcessions(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6439,7 +6468,7 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminFormValues formValues = busRouteFormValues(request);
         AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
                 "routeId", "Route id"
-        ));
+        ), "routeId");
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminBusRoutes(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6576,7 +6605,7 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminFormValues formValues = tramStopFormValues(request);
         AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
                 "stopId", "Stop id"
-        ));
+        ), "stopId");
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminTramStops(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6758,7 +6787,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 "configurationNumber", "Configuration number",
                 "form", "Form",
                 "mode", "Operational mode"
-        ));
+        ), "configurationNumber");
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminDevices(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -7242,7 +7271,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 "linkageId", "Linkage id",
                 "railStationId", "Rail station id",
                 "tramStopId", "Tram stop id"
-        ));
+        ), "linkageId");
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminGatelineLinkages(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -8005,9 +8034,11 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static AdminSubmissionResult<AdminFormValues> requireFields(
             AdminFormValues formValues,
-            Map<String, String> fields
+            Map<String, String> fields,
+            String... routeIdentifiers
     ) {
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, routeIdentifiers);
         for (Map.Entry<String, String> field : fields.entrySet()) {
             String value = formValues.value(field.getKey());
             if (value.isBlank()) {
@@ -8046,6 +8077,9 @@ public final class WebTicketingServlet extends HttpServlet {
             services.sessionService().delete(session.get().sessionId());
             redirect(request, response, "/admin/login");
             return Optional.empty();
+        }
+        if (request instanceof AdminSubmission submission) {
+            submission.authenticated = session.get();
         }
         return Optional.of(new AdminContext(session.get(), account.get()));
     }
@@ -10765,6 +10799,10 @@ public final class WebTicketingServlet extends HttpServlet {
         Optional<String> token = sessionCookie(request);
         if (token.isEmpty()) {
             return Optional.empty();
+        }
+        if (request instanceof AdminSubmission) {
+            return services.sessionService().readValid(token.get(), Instant.now())
+                    .filter(session -> session.principalType() == principalType);
         }
         return services.sessionService().findValid(token.get(), Instant.now())
                 .filter(session -> session.principalType() == principalType);

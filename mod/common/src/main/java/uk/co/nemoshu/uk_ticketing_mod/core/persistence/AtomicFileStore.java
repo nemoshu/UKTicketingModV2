@@ -22,7 +22,8 @@ public class AtomicFileStore {
             Files.createDirectories(parent);
         }
 
-        Path temp = Files.createTempFile(parent, target.getFileName().toString(), ".tmp");
+        // A valid final filename can already occupy the entire filesystem component.
+        Path temp = Files.createTempFile(parent, "uktm-", ".tmp");
         try {
             Files.write(temp, contents);
             try {

@@ -46,6 +46,7 @@ import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftStationGroup;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftStationPairFare;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftSurfaceFarePolicy;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFormValues;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminRouteIdentifiers;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminSubmissionResult;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminValidationMessage;
 import com.google.gson.Gson;
@@ -782,6 +783,7 @@ public final class AdminFareDataDraftService {
     ) {
         AdminFormValues formValues = stationFormValues(stationId, displayName, zonesText, pomShortName);
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "stationId");
         String normalisedStationId = normalised(stationId);
         String normalisedName = normalised(displayName);
         if (normalisedStationId.isBlank()) {
@@ -867,6 +869,7 @@ public final class AdminFareDataDraftService {
     ) {
         AdminFormValues formValues = stationGroupFormValues(groupId, purpose, stationIdsText);
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "groupId");
         String normalisedGroupId = normalised(groupId);
         String normalisedPurpose = normalised(purpose);
         if (normalisedGroupId.isBlank()) {
@@ -960,6 +963,7 @@ public final class AdminFareDataDraftService {
                 originalNodeId, nodeId, stationId, kind, inService
         );
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "nodeId");
         String originalId = normalised(originalNodeId);
         String targetId = normalised(nodeId);
         String station = normalised(stationId);
@@ -1070,6 +1074,7 @@ public final class AdminFareDataDraftService {
                 demonstratesStationIdsText, inService
         );
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "osiId");
         String originalId = normalised(originalOsiId);
         String targetId = normalised(osiId);
         String from = normalised(fromStationId);
@@ -1341,6 +1346,7 @@ public final class AdminFareDataDraftService {
                 .value("originStationGroupIds", originStationGroupIdsText).value("reason", reason)
                 .checked("zonal", zonal).build();
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(form, messages, "identityId");
         String identity = normalised(identityId), rule = normalised(ruleId), window = normalised(accountingWindow);
         requireFormValue(identity, "identityId", "Cap identity id is required.", identityId, messages);
         requireFormValue(rule, "ruleId", "Applicability rule id is required.", ruleId, messages);
@@ -1442,6 +1448,7 @@ public final class AdminFareDataDraftService {
     ) {
         AdminFormValues formValues = fareScaleFormValues(fareScaleId, displayName, family);
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "fareScaleId");
         String normalisedFareScaleId = normalised(fareScaleId);
         String normalisedDisplayName = normalised(displayName);
         String normalisedFamily = normalised(family);
@@ -1536,6 +1543,7 @@ public final class AdminFareDataDraftService {
                 permittedAttributesText
         );
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "ruleId");
         String normalisedRuleId = normalised(ruleId);
         String normalisedFareScaleId = normalised(fareScaleId);
         if (normalisedRuleId.isBlank()) {
@@ -1659,6 +1667,7 @@ public final class AdminFareDataDraftService {
                 amountPenceText
         );
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "fareScaleId", "discount");
         ZoneSet zones = null;
         try {
             zones = parseZoneSet(zonesText);
@@ -1791,6 +1800,7 @@ public final class AdminFareDataDraftService {
                 amountPenceText
         );
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "originStationId", "destinationStationId", "discount");
         String normalisedOrigin = normalised(originStationId);
         String normalisedDestination = normalised(destinationStationId);
         String normalisedDiscount = normalised(discount);
@@ -1910,6 +1920,7 @@ public final class AdminFareDataDraftService {
                 originalRowKey, modeText, discount, amountPenceText
         );
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "discount");
         TransportMode mode = parseBusTramMode(modeText, messages);
         String normalisedDiscount = normalised(discount);
         requireFormValue(
@@ -1961,6 +1972,7 @@ public final class AdminFareDataDraftService {
                 originalRowKey, capIdentityId, zonesText, discountText, amountPenceText
         );
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "capIdentityId", "discount");
         String identityId = normalised(capIdentityId);
         String discountId = normalised(discountText);
         requireFormValue(identityId, "capIdentityId", "Cap identity is required.", capIdentityId, messages);
@@ -2191,6 +2203,7 @@ public final class AdminFareDataDraftService {
                 originStationId, destinationStationId, timeCategoryText, durationSecondsText, reason
         );
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "originStationId", "destinationStationId");
         String origin = normalised(originStationId);
         String destination = normalised(destinationStationId);
         requireFormValue(origin, "originStationId", "Origin station is required.", originStationId, messages);
@@ -2292,6 +2305,7 @@ public final class AdminFareDataDraftService {
         AdminFormValues formValues = mjtExtraChunksFormValues(
                 originStationId, destinationStationId, chunksText, reason);
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "originStationId", "destinationStationId");
         String origin = normalised(originStationId);
         String destination = normalised(destinationStationId);
         requireFormValue(origin, "originStationId", "Origin station is required.", originStationId, messages);
@@ -2641,6 +2655,7 @@ public final class AdminFareDataDraftService {
                 originalRowKey, stationId, discount, peakStatusText, chargePenceText, thresholdPenceText
         );
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "stationId", "discount");
         String normalisedStation = normalised(stationId);
         String normalisedDiscount = normalised(discount);
         requireFormValue(normalisedStation, "stationId", "Station is required.", stationId, messages);
@@ -2749,6 +2764,7 @@ public final class AdminFareDataDraftService {
                 displayPriorityText
         );
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "routeId");
         String normalisedRouteId = normalised(routeId);
         String normalisedOperatorCode = normalised(operatorCode);
         String normalisedDescription = normalised(description);
@@ -2879,6 +2895,7 @@ public final class AdminFareDataDraftService {
                 initialEvidenceMethod
         );
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "candidateId");
         String normalisedCandidateId = normalised(candidateId);
         String normalisedOrigin = normalised(originStationId);
         String normalisedDestination = normalised(destinationStationId);
@@ -3118,6 +3135,7 @@ public final class AdminFareDataDraftService {
                 fareSource
         );
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "candidateId", "discount");
         String normalisedCandidateId = normalised(candidateId);
         String normalisedDiscount = normalised(discount);
         String normalisedPricingType = normalised(pricingType);
@@ -3534,6 +3552,7 @@ public final class AdminFareDataDraftService {
                 .value("validFrom", validFromText)
                 .build();
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, "targetSnapshotId");
         AdminFareDataDraft draft = draftRepository.find(required(draftId, "draft id"))
                 .orElseThrow(() -> new IllegalArgumentException("fare data draft is not recognised"));
         String snapshotId = normalised(targetSnapshotId);
@@ -3560,6 +3579,7 @@ public final class AdminFareDataDraftService {
         JsonObject snapshot = draft.snapshotCopy();
         snapshot.addProperty("snapshotId", snapshotId);
         snapshot.addProperty("validFrom", validFrom.toString());
+        AdminRouteIdentifiers.checkSnapshot(snapshot, "snapshot", messages);
         messages.addAll(validateSnapshotObject(snapshot));
         if (!messages.isEmpty()) {
             return AdminSubmissionResult.rejected(messages, formValues);

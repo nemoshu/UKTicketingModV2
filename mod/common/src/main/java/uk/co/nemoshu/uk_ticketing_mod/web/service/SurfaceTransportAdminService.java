@@ -11,6 +11,7 @@ import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonSurfaceTransport
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.JsonValidationDeviceConfigurationRepository;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.TramStopConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ValidationDeviceConfiguration;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminRouteIdentifiers;
 
 import java.util.List;
 
@@ -40,14 +41,15 @@ public final class SurfaceTransportAdminService implements SurfaceTransportRefer
     }
 
     public BusRouteConfiguration upsertBusRoute(String routeId, String displayName, boolean available) {
-        BusRouteConfiguration route = new BusRouteConfiguration(routeId, displayName, available);
+        BusRouteConfiguration route = new BusRouteConfiguration(
+                AdminRouteIdentifiers.checked("routeId", "Route id", routeId), displayName, available);
         repository.upsertBusRoute(route);
         return route;
     }
 
     public TramStopConfiguration upsertTramStop(String stopId, String displayName, boolean available) {
         TramStopConfiguration stop = new TramStopConfiguration(
-                stopId,
+                AdminRouteIdentifiers.checked("stopId", "Stop id", stopId),
                 displayName,
                 available
         );

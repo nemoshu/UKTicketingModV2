@@ -77,6 +77,9 @@ public final class JsonFareDataSnapshotStore {
     }
 
     private FareDataSnapshotCatalogueEntry publishObject(JsonObject object, FareDataSnapshot snapshot) {
+        FareDataIdentifierLimits.check(object, "snapshot", (field, error) -> {
+            throw new SnapshotValidationException(error);
+        });
         validateSnapshotId(snapshot.snapshotId());
         List<FareDataSnapshotCatalogueEntry> existingEntries = catalogue();
         if (existingEntries.stream().anyMatch(entry -> entry.snapshotId().equals(snapshot.snapshotId()))) {
