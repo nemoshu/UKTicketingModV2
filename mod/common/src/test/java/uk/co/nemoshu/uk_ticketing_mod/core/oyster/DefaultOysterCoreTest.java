@@ -1084,6 +1084,85 @@ class DefaultOysterCoreTest {
         assertEquals(OysterFailureReason.NEGATIVE_BUS_TRAM_LOCKOUT, lockedOut.failureReason());
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "BUS,  off_peak, time,   04:24:59",
+            "TRAM, off_peak, time,   04:24:59",
+            "BUS,  off_peak, time,   04:25:00",
+            "TRAM, off_peak, time,   04:25:00",
+            "BUS,  all_day,  origin, 04:29:59",
+            "TRAM, all_day,  origin, 04:29:59",
+            "BUS,  all_day,  peak,   04:25:00",
+            "TRAM, all_day,  peak,   04:25:00",
+            "BUS,  all_day,  rail,   04:25:00",
+            "TRAM, all_day,  rail,   04:25:00"
+    })
+    void busAndTramUseExhaustedCapsRegardlessOfRailQualifications(
+            TransportMode mode, String cap, String condition, String time
+    ) {
+        var data = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        data.remove("travelcardProducts");
+        data.add("capLevels", JsonParser.parseString("""
+                [{"capIdentity":"%s","zones":[1,2],"discount":"adult","amountPence":100}]
+                """.formatted(cap)));
+        for (var element : data.getAsJsonArray("capIdentities")) {
+            var identity = element.getAsJsonObject();
+            if (!identity.get("id").getAsString().equals(cap)) {
+                continue;
+            }
+            for (var item : identity.getAsJsonArray("applicabilityRules")) {
+                var rule = item.getAsJsonObject();
+                switch (condition) {
+                    case "time" -> {
+                        if (rule.get("id").getAsString().equals("off-peak-bus-tram-all-day")) {
+                            rule.addProperty("endRailwayTime", "04:25_NEXT_DAY");
+                        }
+                    }
+                    case "origin" -> {
+                        data.getAsJsonArray("stations").add(JsonParser.parseString("""
+                                {"id":"A, West","name":"Station A, West","zones":[2]}
+                                """));
+                        rule.add("originStations", JsonParser.parseString("[\"A, West\"]"));
+                    }
+                    case "peak" -> rule.add("farePeakStatuses", JsonParser.parseString("[\"PEAK\"]"));
+                    case "rail" -> rule.add("eligibleJourneys", JsonParser.parseString("""
+                            [{"kind":"RAIL","capZoneCondition":"CAP_HAS_ZONES"}]
+                            """));
+                    default -> throw new AssertionError(condition);
+                }
+            }
+        }
+        var fares = fareFinder(new FareDataJsonCodec().decodeStrictAdminSubmission(data));
+        var exhausted = capLedger(cap, 100, Optional.of(new Zone(2)));
+        var result = oysterCore.process(query(card(5000, List.of(exhausted)), mode == TransportMode.BUS ? bus() : tram(),
+                londonTime("2026-06-18T" + time), fares));
+
+        assertEquals(OutcomeCategory.ACCEPTED, result.category());
+        assertEquals(Money.ofPence(5000), result.cardState().balance());
+        assertEquals(exhausted, ledger(result.cardState(), cap));
+        var assessment = result.fareAssessments().get(0);
+        assertEquals(mode, assessment.component());
+        assertEquals(Money.ofPence(175), assessment.uncappedTotalFare());
+        assertEquals(Money.ZERO, assessment.committedFareAfter());
+        assertTrue(assessment.capReducedCharge());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = TransportMode.class, names = {"BUS", "TRAM"})
+    void absentCapLevelDoesNotMakeBusOrTramFree(TransportMode mode) {
+        var data = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        data.remove("travelcardProducts");
+        data.add("capLevels", new JsonArray());
+        var fares = fareFinder(new FareDataJsonCodec().decodeStrictAdminSubmission(data));
+        var existing = capLedger("all_day", 100, Optional.of(new Zone(2)));
+        var result = oysterCore.process(query(card(5000, List.of(existing)), mode == TransportMode.BUS ? bus() : tram(),
+                TEN_AM, fares));
+
+        assertEquals(OutcomeCategory.ACCEPTED, result.category());
+        assertEquals(Money.ofPence(4825), result.cardState().balance());
+        assertFalse(result.fareAssessments().get(0).capReducedCharge());
+    }
+
     @Test
     void tramFareIsLimitedByBusTramDailyCapAndContributesToZonalLedgers() {
         OysterCardState cappedCard = card(1000, List.of(capLedger("bus_tram_daily", 500, Optional.empty())));
