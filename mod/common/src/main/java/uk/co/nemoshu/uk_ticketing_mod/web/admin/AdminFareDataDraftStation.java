@@ -19,7 +19,6 @@ public record AdminFareDataDraftStation(
         if (stationId == null || stationId.isBlank() || displayName == null || displayName.isBlank() || zones == null || zones.isEmpty()) {
             throw new IllegalArgumentException("draft station fields must not be null or blank");
         }
-        stationId = stationId.trim();
         displayName = displayName.trim();
         pomShortName = Station.checkedPomShortName(pomShortName);
     }

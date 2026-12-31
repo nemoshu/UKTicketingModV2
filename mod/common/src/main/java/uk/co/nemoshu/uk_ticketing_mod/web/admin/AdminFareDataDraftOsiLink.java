@@ -39,6 +39,6 @@ public record AdminFareDataDraftOsiLink(
     }
 
     public String demonstratesStationsText() {
-        return String.join(", ", demonstratesStationIds);
+        return AdminIdentifierList.format(demonstratesStationIds);
     }
 }

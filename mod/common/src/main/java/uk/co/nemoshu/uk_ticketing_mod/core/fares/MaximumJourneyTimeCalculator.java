@@ -155,7 +155,7 @@ public final class MaximumJourneyTimeCalculator {
     ) {
         Map<TimeCategory, MaximumJourneyTimeOverride> result = new EnumMap<>(TimeCategory.class);
         for (MaximumJourneyTimeOverride override : index.maximumJourneyTimeOverridesByPair().getOrDefault(
-                FareDataIndex.pairKey(origin, destination),
+                new FareRoutePairKey(origin, destination),
                 List.of()
         )) {
             result.put(override.timeCategory(), override);

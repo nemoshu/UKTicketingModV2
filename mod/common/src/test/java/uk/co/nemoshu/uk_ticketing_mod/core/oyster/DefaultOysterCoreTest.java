@@ -454,6 +454,25 @@ class DefaultOysterCoreTest {
         assertTrue(laterTapAtQ.cardState().journeyState().orElseThrow().osiHistory().isEmpty());
     }
 
+    @ParameterizedTest
+    @CsvSource({"'P, West', 280", "P, 300", "West, 300"})
+    void onlyTheWholeDemonstratedStationQualifies(String trace, int expected) {
+        var input = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT.replace("\"P\"", "\"P, West\""))
+                .getAsJsonObject();
+        input.remove("travelcardProducts");
+        input.getAsJsonArray("stations").add(JsonParser.parseString("{\"id\":\"P\",\"name\":\"Other\",\"zones\":[2]}"));
+        input.getAsJsonArray("stations").add(JsonParser.parseString("{\"id\":\"West\",\"name\":\"West Cross\",\"zones\":[2]}"));
+        var fares = fareFinder(new FareDataJsonCodec().decodeStrictAdminSubmission(input));
+        var entry = oysterCore.process(query(card(1000), device(DeviceClass.ENTRY_BARRIER, "A"), TEN_AM, fares));
+        var pink = oysterCore.process(query(entry.cardState(), device(DeviceClass.PINK_READER, trace),
+                TEN_AM.plusSeconds(600), fares));
+        var exit = oysterCore.process(query(pink.cardState(), device(DeviceClass.EXIT_BARRIER, "B"),
+                TEN_AM.plusSeconds(1200), fares));
+        assertEquals(OysterTapAction.ROUTE_TRACE, pink.tapAction());
+        assertEquals(Money.ofPence(expected), exit.cardState().journeyState().orElseThrow().committedFare());
+        assertEquals(Money.ofPence(1000 - expected), exit.cardState().balance());
+    }
+
     @Test
     void pinkReaderRouteTraceSelectsLowerAlternativeFare() {
         OysterOutcome touchIn = oysterCore.process(query(card(1000), device(DeviceClass.ENTRY_BARRIER, "A"), TEN_AM, fareFinder()));

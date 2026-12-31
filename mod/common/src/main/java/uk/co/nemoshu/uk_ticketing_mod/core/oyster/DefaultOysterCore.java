@@ -21,6 +21,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.fares.QueryResult;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.StationChargeValue;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.TimeCategory;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.TravelcardContext;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.StationEvidence;
 
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -29,7 +30,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -1048,26 +1048,7 @@ public final class DefaultOysterCore implements OysterCore {
         if (!Boolean.parseBoolean(candidate.qualificationMetadata().getOrDefault("routeDemonstrationEligible", "false"))) {
             return List.of();
         }
-        return List.copyOf(stationSet(candidate.qualificationMetadata().getOrDefault("demonstratesStations", "[]")));
-    }
-
-    private static Set<StationId> stationSet(String encoded) {
-        String trimmed = encoded == null ? "" : encoded.trim();
-        if (trimmed.length() < 2 || "[]".equals(trimmed)) {
-            return Set.of();
-        }
-        String body = trimmed;
-        if (body.startsWith("[") && body.endsWith("]")) {
-            body = body.substring(1, body.length() - 1);
-        }
-        Set<StationId> result = new LinkedHashSet<>();
-        for (String value : body.split(",")) {
-            String station = value.trim();
-            if (!station.isEmpty()) {
-                result.add(new StationId(station));
-            }
-        }
-        return Set.copyOf(result);
+        return List.copyOf(StationEvidence.stations(candidate.qualificationMetadata().getOrDefault("demonstratesStations", "[]")));
     }
 
     private static StationId requiredStation(DeviceContext deviceContext) {

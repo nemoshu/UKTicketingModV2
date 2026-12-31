@@ -197,7 +197,7 @@ public final class DefaultFareFinderCore implements FareFinderCore {
         for (PeakStatus peakStatus : PeakStatus.values()) {
             if (station.zones().intersects(activeCoverage)) {
                 Map<String, String> metadata = new HashMap<>();
-                metadata.put("candidateId", query.stationId().value() + "|" + peakStatus + "|TRAVELCARD");
+                metadata.put("candidateId", FareMetadata.component(query.stationId().value()) + "|" + peakStatus + "|TRAVELCARD");
                 metadata.put(FareMetadata.PEAK_STATUS, peakStatus.name());
                 metadata.put(FareMetadata.TRAVELCARD_TREATMENT, "WHOLLY_COVERED");
                 candidates.add(new Candidate<>(Money.ZERO, metadata));
@@ -213,7 +213,7 @@ public final class DefaultFareFinderCore implements FareFinderCore {
                         continue;
                     }
                     Map<String, String> metadata = new HashMap<>();
-                    metadata.put("candidateId", query.stationId().value() + "|" + peakStatus + "|" + zone.number() + "|" + entry.fareScale().value());
+                    metadata.put("candidateId", FareMetadata.component(query.stationId().value()) + "|" + peakStatus + "|" + zone.number() + "|" + FareMetadata.component(entry.fareScale().value()));
                     metadata.put(FareMetadata.PEAK_STATUS, peakStatus.name());
                     metadata.put("zone", Integer.toString(zone.number()));
                     metadata.put("fareScale", entry.fareScale().value());
@@ -270,7 +270,7 @@ public final class DefaultFareFinderCore implements FareFinderCore {
             return new QueryResult<>(List.of());
         }
         Map<String, String> metadata = new HashMap<>();
-        metadata.put("candidateId", query.origin().value() + "|" + query.destination().value());
+        metadata.put("candidateId", FareMetadata.component(query.origin().value()) + "|" + FareMetadata.component(query.destination().value()));
         metadata.put("origin", query.origin().value());
         metadata.put("destination", query.destination().value());
         metadata.put("sourcesByTimeCategory", timeCategoryMap(filterByReturnedDurations(sources, values)));
@@ -307,7 +307,7 @@ public final class DefaultFareFinderCore implements FareFinderCore {
             metadata.put("candidateId", link.id());
             metadata.put("osiLinkId", link.id());
             metadata.put("routeDemonstrationEligible", Boolean.toString(link.routeDemonstrationEligible()));
-            metadata.put("demonstratesStations", stationSet(link.demonstratesStations()));
+            metadata.put("demonstratesStations", StationEvidence.encodeStations(link.demonstratesStations()));
             candidates.add(new Candidate<>(Duration.ofSeconds(link.windowSeconds()), metadata));
         }
         candidates.sort(Comparator
@@ -354,7 +354,7 @@ public final class DefaultFareFinderCore implements FareFinderCore {
             return new QueryResult<>(List.of());
         }
         Map<String, String> metadata = new HashMap<>();
-        metadata.put("candidateId", query.capIdentity().value() + "|" + zones.numbers());
+        metadata.put("candidateId", FareMetadata.component(query.capIdentity().value()) + "|" + zones.numbers());
         metadata.put("capIdentity", query.capIdentity().value());
         metadata.put("accountingWindow", definition.accountingWindow().name());
         metadata.put("zonal", Boolean.toString(definition.zonal()));
@@ -460,7 +460,7 @@ public final class DefaultFareFinderCore implements FareFinderCore {
         }
         String chargeKind = noEntryExit ? "NO_ENTRY_EXIT_VALUES" : "ENTRY_VALUES";
         Map<String, String> metadata = new HashMap<>();
-        metadata.put("candidateId", stationId.value() + "|" + chargeKind);
+        metadata.put("candidateId", FareMetadata.component(stationId.value()) + "|" + chargeKind);
         metadata.put("stationId", stationId.value());
         metadata.put("chargeKind", chargeKind);
         metadata.put(FareMetadata.TRAVELCARD_TREATMENT, peakStatusStringMap(treatments));
@@ -733,13 +733,12 @@ public final class DefaultFareFinderCore implements FareFinderCore {
         metadata.put("zoneSequence", route.zoneSequence().stream().map(zone -> Integer.toString(zone.number())).toList().toString());
         metadata.put("resolvedFareScale", fareScaleResolution.fareScale().value());
         metadata.put("fareScaleRuleId", fareScaleResolution.ruleId());
-        metadata.put("serviceEdgesUsed", route.serviceEdgesUsed().toString());
-        metadata.put("transferEdgesUsed", route.transferEdgesUsed().toString());
-        metadata.put("osiLinksUsed", route.osiLinksUsed().toString());
-        metadata.put("enRouteStations", stationSet(Set.copyOf(route.pathStations())));
-        metadata.put("routeDemonstrationStations", stationSet(route.routeDemonstrationStations()));
+        metadata.put("serviceEdgesUsed", StationEvidence.encodeIds(route.serviceEdgesUsed()));
+        metadata.put("transferEdgesUsed", StationEvidence.encodeIds(route.transferEdgesUsed()));
+        metadata.put("osiLinksUsed", StationEvidence.encodeIds(route.osiLinksUsed()));
+        metadata.put("enRouteStations", StationEvidence.encodeStations(Set.copyOf(route.pathStations())));
+        metadata.put("routeDemonstrationStations", StationEvidence.encodeStations(route.routeDemonstrationStations()));
         metadata.put("routeDemonstrationMethods", route.routeDemonstrationMethods().toString());
-        metadata.put("routeDemonstrationMethodsByStation", route.routeDemonstrationMethodsByStation().toString());
         metadata.put("pathWeight", Integer.toString(route.pathWeight()));
         return metadata;
     }
@@ -758,8 +757,8 @@ public final class DefaultFareFinderCore implements FareFinderCore {
         metadata.put("zoneSequence", route.zoneSequence().stream().map(zone -> Integer.toString(zone.number())).toList().toString());
         metadata.put("resolvedFareScale", fareScaleResolution.fareScale().value());
         metadata.put("fareScaleRuleId", fareScaleResolution.ruleId());
-        metadata.put("tariffAttributes", new TreeSet<>(route.tariffAttributes()).toString());
-        metadata.put("enRouteStations", stationSet(route.enRouteStations()));
+        metadata.put("tariffAttributes", StationEvidence.encodeIds(route.tariffAttributes().stream().sorted().toList()));
+        metadata.put("enRouteStations", StationEvidence.encodeStations(route.enRouteStations()));
         metadata.put("configuredQualificationRequirementGroups", evidenceGroups(requiredEvidenceGroups(route)));
         return metadata;
     }
@@ -775,9 +774,9 @@ public final class DefaultFareFinderCore implements FareFinderCore {
                 .orElseGet(() -> fareSourcesByPeakStatus(resolutionsByPeakStatus)));
         metadata.put(FareMetadata.TRAVELCARD_TREATMENT, commonValue(travelcardTreatmentByPeakStatus)
                 .orElseGet(() -> peakStatusStringMap(travelcardTreatmentByPeakStatus)));
-        metadata.put("requiredStations", stationSet(stationsInGroups(allGroups(resolutionsByPeakStatus))));
+        metadata.put("requiredStations", StationEvidence.encodeStations(stationsInGroups(allGroups(resolutionsByPeakStatus))));
         metadata.put("qualificationRequirementGroups", evidenceGroups(allGroups(resolutionsByPeakStatus)));
-        metadata.put("routeDemonstrationStations", stationSet(stationsInGroups(allGroups(resolutionsByPeakStatus))));
+        metadata.put("routeDemonstrationStations", StationEvidence.encodeStations(stationsInGroups(allGroups(resolutionsByPeakStatus))));
         metadata.put("routeDemonstrationMethods", evidenceMethods(allGroups(resolutionsByPeakStatus)));
         metadata.put("routeDemonstrationMethodsByStation", evidenceMethodsByStation(allGroups(resolutionsByPeakStatus)));
         for (PeakStatus peakStatus : PeakStatus.values()) {
@@ -841,7 +840,7 @@ public final class DefaultFareFinderCore implements FareFinderCore {
     }
 
     private static List<RouteEvidenceRequirementGroup> allGroups(Map<PeakStatus, FareResolution> resolutionsByPeakStatus) {
-        Map<String, RouteEvidenceRequirementGroup> result = new java.util.LinkedHashMap<>();
+        Map<EvidenceGroupKey, RouteEvidenceRequirementGroup> result = new java.util.LinkedHashMap<>();
         for (PeakStatus peakStatus : PeakStatus.values()) {
             FareResolution resolution = resolutionsByPeakStatus.get(peakStatus);
             if (resolution == null) {
@@ -854,8 +853,11 @@ public final class DefaultFareFinderCore implements FareFinderCore {
         return List.copyOf(result.values());
     }
 
-    private static String evidenceGroupKey(RouteEvidenceRequirementGroup group) {
-        return group.id() + ":" + stationSet(stationsInGroup(group)) + ":" + evidenceMethods(List.of(group));
+    private record EvidenceGroupKey(String id, Set<StationId> stations, String methods) {
+    }
+
+    private static EvidenceGroupKey evidenceGroupKey(RouteEvidenceRequirementGroup group) {
+        return new EvidenceGroupKey(group.id(), stationsInGroup(group), evidenceMethods(List.of(group)));
     }
 
     private static Set<StationId> stationsInGroups(List<RouteEvidenceRequirementGroup> groups) {
@@ -877,14 +879,7 @@ public final class DefaultFareFinderCore implements FareFinderCore {
     }
 
     private static String evidenceGroups(List<RouteEvidenceRequirementGroup> groups) {
-        if (groups.isEmpty()) {
-            return "[]";
-        }
-        List<String> values = new ArrayList<>();
-        for (RouteEvidenceRequirementGroup group : groups) {
-            values.add(stationSet(stationsInGroup(group)));
-        }
-        return String.join(";", values);
+        return StationEvidence.encodeGroups(groups.stream().map(DefaultFareFinderCore::stationsInGroup).toList());
     }
 
     private static String evidenceMethods(List<RouteEvidenceRequirementGroup> groups) {
@@ -907,8 +902,17 @@ public final class DefaultFareFinderCore implements FareFinderCore {
                 for (RouteEvidenceMethod method : requirement.methods()) {
                     methods.add(method.name());
                 }
-                values.put(requirement.station().value(), methods);
+                values.computeIfAbsent(requirement.station().value(), ignored -> new TreeSet<>()).addAll(methods);
             }
+        }
+        if (values.keySet().stream().anyMatch(id -> StationEvidence.needsQuoting(id) || id.contains("="))) {
+            JsonObject byStation = new JsonObject();
+            values.forEach((station, methods) -> {
+                JsonArray list = new JsonArray();
+                methods.forEach(list::add);
+                byStation.add(station, list);
+            });
+            return byStation.toString();
         }
         return values.toString();
     }
@@ -1047,14 +1051,6 @@ public final class DefaultFareFinderCore implements FareFinderCore {
         return "PEAK".equals(peakStatus) ? 0 : 1;
     }
 
-    private static String stationSet(Set<StationId> stations) {
-        TreeSet<String> values = new TreeSet<>();
-        for (StationId station : stations) {
-            values.add(station.value());
-        }
-        return values.toString();
-    }
-
     private static List<StationId> sortedStations(Set<StationId> stations) {
         return stations.stream()
                 .sorted(Comparator.comparing(StationId::value))
@@ -1159,7 +1155,7 @@ public final class DefaultFareFinderCore implements FareFinderCore {
     ) {
         Map<TimeCategory, MaximumJourneyTimeOverride> result = new EnumMap<>(TimeCategory.class);
         for (MaximumJourneyTimeOverride override : index.maximumJourneyTimeOverridesByPair().getOrDefault(
-                FareDataIndex.pairKey(origin, destination),
+                new FareRoutePairKey(origin, destination),
                 List.of()
         )) {
             result.put(override.timeCategory(), override);

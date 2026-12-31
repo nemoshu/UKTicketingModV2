@@ -35,7 +35,7 @@ public final class FareDataIndex {
     private final Map<EntryChargeKey, Money> entryThresholdsByKey;
     private final Map<EntryChargeKey, Money> noEntryExitChargesByKey;
     private final Map<EntryChargeKey, Money> noEntryExitThresholdsByKey;
-    private final Map<String, List<MaximumJourneyTimeOverride>> maximumJourneyTimeOverridesByPair;
+    private final Map<FareRoutePairKey, List<MaximumJourneyTimeOverride>> maximumJourneyTimeOverridesByPair;
     private final Map<CapIdentity, CapIdentityDefinition> capIdentitiesById;
     private final Map<CapLevelKey, Money> capLevelsByKey;
     private final Map<BusTramFareKey, Money> busTramFaresByKey;
@@ -64,7 +64,7 @@ public final class FareDataIndex {
             Map<EntryChargeKey, Money> entryThresholdsByKey,
             Map<EntryChargeKey, Money> noEntryExitChargesByKey,
             Map<EntryChargeKey, Money> noEntryExitThresholdsByKey,
-            Map<String, List<MaximumJourneyTimeOverride>> maximumJourneyTimeOverridesByPair,
+            Map<FareRoutePairKey, List<MaximumJourneyTimeOverride>> maximumJourneyTimeOverridesByPair,
             Map<CapIdentity, CapIdentityDefinition> capIdentitiesById,
             Map<CapLevelKey, Money> capLevelsByKey,
             Map<BusTramFareKey, Money> busTramFaresByKey,
@@ -208,13 +208,13 @@ public final class FareDataIndex {
 
         validateExplicitCandidateFareScaleResolution(fareRouteCandidates, fareScaleRulesByPriority);
 
-        Map<String, List<MaximumJourneyTimeOverride>> maximumJourneyTimeOverridesByPair = new HashMap<>();
-        Set<String> maximumJourneyTimeOverrideKeys = new HashSet<>();
+        Map<FareRoutePairKey, List<MaximumJourneyTimeOverride>> maximumJourneyTimeOverridesByPair = new HashMap<>();
+        Set<OverrideKey> maximumJourneyTimeOverrideKeys = new HashSet<>();
         for (MaximumJourneyTimeOverride override : maximumJourneyTimeOverrides) {
             requireKnownStation(override.origin(), stationsById);
             requireKnownStation(override.destination(), stationsById);
-            String key = pairKey(override.origin(), override.destination());
-            String fullKey = key + "|" + override.timeCategory();
+            var key = new FareRoutePairKey(override.origin(), override.destination());
+            var fullKey = new OverrideKey(key, override.timeCategory());
             if (!maximumJourneyTimeOverrideKeys.add(fullKey)) {
                 throw new SnapshotValidationException("duplicate maximum journey time override key: " + fullKey);
             }
@@ -334,7 +334,7 @@ public final class FareDataIndex {
         return noEntryExitThresholdsByKey;
     }
 
-    Map<String, List<MaximumJourneyTimeOverride>> maximumJourneyTimeOverridesByPair() {
+    Map<FareRoutePairKey, List<MaximumJourneyTimeOverride>> maximumJourneyTimeOverridesByPair() {
         return maximumJourneyTimeOverridesByPair;
     }
 
@@ -378,8 +378,7 @@ public final class FareDataIndex {
         return publicHolidays;
     }
 
-    static String pairKey(StationId origin, StationId destination) {
-        return origin.value() + "->" + destination.value();
+    private record OverrideKey(FareRoutePairKey pair, TimeCategory category) {
     }
 
     private static <K, V> Map<K, V> uniqueMap(List<V> values, java.util.function.Function<V, K> keyExtractor, String label) {

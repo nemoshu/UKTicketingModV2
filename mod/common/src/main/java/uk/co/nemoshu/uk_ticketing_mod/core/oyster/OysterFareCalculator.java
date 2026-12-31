@@ -12,6 +12,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.fares.QueryResult;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.SingleFareValue;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.SingleFareQuery;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.TravelcardContext;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.StationEvidence;
 
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -180,7 +181,7 @@ public final class OysterFareCalculator {
             Candidate<SingleFareValue> candidate,
             Set<StationId> evidence
     ) {
-        Set<StationId> enRouteStations = stationSet(
+        Set<StationId> enRouteStations = StationEvidence.stations(
                 candidate.qualificationMetadata().getOrDefault("enRouteStations", "[]")
         );
         return !enRouteStations.isEmpty() && enRouteStations.containsAll(evidence);
@@ -189,46 +190,16 @@ public final class OysterFareCalculator {
     private static List<Set<StationId>> qualificationRequirementGroups(Candidate<SingleFareValue> candidate, PeakStatus peakStatus) {
         String encoded = candidate.qualificationMetadata().get("qualificationRequirementGroups." + peakStatus.name());
         if (encoded != null) {
-            return stationGroups(encoded);
+            return StationEvidence.groups(encoded);
         }
         encoded = candidate.qualificationMetadata().get("qualificationRequirementGroups");
         if (encoded != null) {
-            return stationGroups(encoded);
+            return StationEvidence.groups(encoded);
         }
-        Set<StationId> legacy = stationSet(candidate.qualificationMetadata().getOrDefault("requiredStations", "[]"));
+        Set<StationId> legacy = StationEvidence.stations(candidate.qualificationMetadata().getOrDefault("requiredStations", "[]"));
         return legacy.stream()
                 .map(Set::of)
                 .toList();
-    }
-
-    private static List<Set<StationId>> stationGroups(String encoded) {
-        String trimmed = encoded == null ? "" : encoded.trim();
-        if (trimmed.isEmpty() || "[]".equals(trimmed)) {
-            return List.of();
-        }
-        return java.util.Arrays.stream(trimmed.split(";"))
-                .map(OysterFareCalculator::stationSet)
-                .filter(group -> !group.isEmpty())
-                .toList();
-    }
-
-    private static Set<StationId> stationSet(String encoded) {
-        String trimmed = encoded == null ? "" : encoded.trim();
-        if (trimmed.length() < 2 || "[]".equals(trimmed)) {
-            return Set.of();
-        }
-        String body = trimmed;
-        if (body.startsWith("[") && body.endsWith("]")) {
-            body = body.substring(1, body.length() - 1);
-        }
-        Set<StationId> result = new LinkedHashSet<>();
-        for (String value : body.split(",")) {
-            String station = value.trim();
-            if (!station.isEmpty()) {
-                result.add(new StationId(station));
-            }
-        }
-        return Set.copyOf(result);
     }
 
     private static Optional<Zone> maximumZoneFromEncodedSet(String encoded) {

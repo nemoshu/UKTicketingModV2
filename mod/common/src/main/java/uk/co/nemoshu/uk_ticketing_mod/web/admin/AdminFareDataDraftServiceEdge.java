@@ -17,5 +17,5 @@ public record AdminFareDataDraftServiceEdge(
 
     public String zonesText() { return String.join(", ", zonesTraversed.numbers().stream().map(String::valueOf).toList()); }
     public String zoneSequenceText() { return String.join(", ", zoneSequence.stream().map(String::valueOf).toList()); }
-    public String tariffAttributesText() { return String.join(", ", tariffAttributes); }
+    public String tariffAttributesText() { return AdminIdentifierList.format(tariffAttributes); }
 }

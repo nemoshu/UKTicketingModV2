@@ -11,10 +11,8 @@ public record AdminFareDataDraftStationGroup(
         if (groupId == null || groupId.isBlank() || purpose == null || purpose.isBlank() || stationIds == null) {
             throw new IllegalArgumentException("draft station group fields must not be null or blank");
         }
-        groupId = groupId.trim();
         purpose = purpose.trim();
         stationIds = stationIds.stream()
-                .map(String::trim)
                 .filter(value -> !value.isBlank())
                 .distinct()
                 .sorted()
@@ -22,6 +20,6 @@ public record AdminFareDataDraftStationGroup(
     }
 
     public String stationIdsText() {
-        return String.join(", ", stationIds);
+        return AdminIdentifierList.format(stationIds);
     }
 }
