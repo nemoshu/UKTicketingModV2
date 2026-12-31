@@ -300,7 +300,7 @@ public final class AdminBackOfficeService {
     }
 
     private static String editableClassId(String id) {
-        String classId = AdminRouteIdentifiers.checked("concessionClassId", "Class id", required(id, "concession class id"));
+        String classId = required(id, "concession class id");
         if (classId.equals(DiscountEntitlement.ADULT.value())) {
             throw new IllegalArgumentException("the standard adult concession class cannot be edited");
         }
@@ -322,7 +322,7 @@ public final class AdminBackOfficeService {
             boolean available
     ) {
         ConcessionClassConfiguration concessionClass = new ConcessionClassConfiguration(
-                editableClassId(id),
+                AdminRouteIdentifiers.checked("concessionClassId", "Class id", editableClassId(id)),
                 displayName,
                 configuredDiscount(discountEntitlement),
                 optionalPositiveInt(validityDaysText, "validity days"),

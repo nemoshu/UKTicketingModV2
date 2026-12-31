@@ -186,6 +186,12 @@ final class WebTicketingServletSessionRouteTest {
                         Field field = fields.get(i);
                         boolean invalid = (mask & (1 << i)) != 0;
                         assertEquals(invalid, response.body().contains(field.error()), entry.getKey() + " " + field.key());
+                        if (invalid) {
+                            String summary = response.body().split("data-error-summary", 2)[1].split("</ul>", 2)[0];
+                            assertTrue(summary.contains(field.error()));
+                            assertEquals(summary.indexOf(field.error()), summary.lastIndexOf(field.error()),
+                                    entry.getKey() + " repeated " + field.key());
+                        }
                         if (invalid && List.of("discountEntitlement", "railStationId", "tramStopId", "form", "mode")
                                 .contains(field.key())) {
                             assertTrue(response.body().contains("value=\"" + field.bad() + "\" selected"), field.key());
