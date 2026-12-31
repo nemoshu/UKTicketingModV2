@@ -63,6 +63,23 @@ final class AdminBackOfficeServiceTest {
     private Path directory;
 
     @Test
+    void acceptsFullDeviceAndProductKeysWithoutReplacingThemOnALongerSubmission() {
+        Fixture fixture = fixture();
+        String number = "A".repeat(32_767);
+        String id = "🚆".repeat(128);
+        fixture.service.upsertValidationDeviceConfiguration(
+                number, "ENTRY_BARRIER", "STANDARD_ENTRY", "A", "Entry", true, "", "", "", "");
+        fixture.service.upsertTravelcardProduct(id, "Zones", "1-2", "45.20", "7", true);
+        assertThrows(IllegalArgumentException.class, () -> fixture.service.upsertValidationDeviceConfiguration(
+                number + "Z", "ENTRY_BARRIER", "STANDARD_ENTRY", "B", "Other", true, "", "", "", ""));
+        assertThrows(IllegalArgumentException.class, () ->
+                fixture.service.upsertTravelcardProduct(id + "Z", "Other", "1-2", "45.20", "7", true));
+        assertEquals(1, fixture.service.validationDeviceConfigurations().size());
+        assertEquals("Entry", fixture.validationDeviceConfigurationRepository.find(number).orElseThrow().displayLabel());
+        assertEquals("Zones", fixture.service.travelcardProducts().get(0).displayName());
+    }
+
+    @Test
     void managesTravelcardProductCatalogue() {
         Fixture fixture = fixture();
 

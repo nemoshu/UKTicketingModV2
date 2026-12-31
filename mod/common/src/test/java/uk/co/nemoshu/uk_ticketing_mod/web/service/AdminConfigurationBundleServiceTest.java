@@ -54,6 +54,59 @@ final class AdminConfigurationBundleServiceTest {
     private Path directory;
 
     @Test
+    void checksComponentsIndividuallyAndReportsSnapshotAndNestedRowPositionsTogether() {
+        JsonObject snapshot = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        snapshot.remove("travelcardProducts");
+        snapshot.addProperty("snapshotId", "a".repeat(251));
+        String valid = "駅".repeat(256);
+        JsonObject row = new JsonObject();
+        row.addProperty("origin", valid);
+        row.addProperty("destination", valid + "x");
+        row.addProperty("discount", "🚆".repeat(128) + "x");
+        var rows = new com.google.gson.JsonArray();
+        rows.add(row);
+        snapshot.add("stationPairFares", rows);
+        var bundle = JsonParser.parseString("{\"schemaVersion\":1,\"fareDataSnapshots\":[]}").getAsJsonObject();
+        bundle.getAsJsonArray("fareDataSnapshots").add(snapshot);
+        var result = new AdminConfigurationBundleCodec().decode(bundle.toString());
+        assertFalse(result.accepted());
+        assertEquals(List.of("fareDataSnapshots[0].snapshotId", "fareDataSnapshots[0].stationPairFares[0].destination",
+                        "fareDataSnapshots[0].stationPairFares[0].discount"),
+                result.messages().stream().map(AdminValidationMessage::path)
+                        .filter(path -> path.startsWith("fareDataSnapshots[0].")).toList());
+    }
+
+    @Test
+    void reportsEachOverlongKeyAtItsSuppliedRowAndLeavesOmittedLegacyRecordsAlone() {
+        Fixture target = fixture("lengths");
+        UUID admin = target.accountManagementService().createAdminAccount("root", "secretPassword123", NOW).adminId();
+        String legacy = "A".repeat(32_768);
+        target.validationDeviceConfigurationRepository().upsert(new ValidationDeviceConfiguration(
+                legacy, ValidationDeviceForm.ENTRY_BARRIER, ValidationDeviceMode.STANDARD_ENTRY,
+                Optional.of(new StationId("A")), "Gate", true, Optional.empty()));
+        String before = target.bundleService().exportBundle(NOW);
+        JsonObject document = JsonParser.parseString(before).getAsJsonObject();
+        document.remove("administratorAccounts");
+        JsonObject route = new JsonObject();
+        route.addProperty("routeId", "r".repeat(256));
+        route.addProperty("displayName", "Long route");
+        route.addProperty("available", true);
+        document.getAsJsonArray("busRoutes").add(route.deepCopy());
+        route.addProperty("routeId", "r".repeat(257));
+        document.getAsJsonArray("busRoutes").add(route);
+        var rejected = target.bundleService().previewImport(document.toString(), admin, NOW);
+        assertFalse(rejected.accepted());
+        assertEquals(List.of("validationDevices[0].configurationNumber", "busRoutes[1].routeId"),
+                rejected.messages().stream().map(AdminValidationMessage::path).toList());
+        assertEquals(before, target.bundleService().exportBundle(NOW));
+        document.remove("validationDevices");
+        document.getAsJsonArray("busRoutes").remove(1);
+        var retry = target.bundleService().previewImport(document.toString(), admin, NOW);
+        assertTrue(retry.accepted(), retry.messages().toString());
+        assertTrue(target.validationDeviceConfigurationRepository().find(legacy).isPresent());
+    }
+
+    @Test
     void exportsPreviewsAndAppliesImplementedConfigurationSections() {
         Fixture source = fixture("source");
         WebAdminAccount current = source.accountManagementService().createAdminAccount("root", "secretPassword123", NOW);

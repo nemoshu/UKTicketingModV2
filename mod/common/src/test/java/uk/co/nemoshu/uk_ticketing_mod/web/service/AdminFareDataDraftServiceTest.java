@@ -54,6 +54,26 @@ final class AdminFareDataDraftServiceTest {
     private Path directory;
 
     @Test
+    void checksStationAndSnapshotLengthsBeforeWritingAndRetainsInput() {
+        var service = new AdminFareDataDraftService(directory, new RailwayClock());
+        var draft = service.createBlankDraft("Bounds", NOW);
+        String id = "駅".repeat(256);
+        var rejected = service.upsertStation(draft.draftId(), id + "A", "Station", "1", NOW);
+        assertFalse(rejected.accepted());
+        assertEquals(id + "A", rejected.preservedFormValues().value("stationId"));
+        assertTrue(service.draftStations(draft.draftId()).isEmpty());
+        assertTrue(service.upsertStation(draft.draftId(), id, "Station", "1", NOW).accepted());
+        var blank = service.createBlankDraft("Publication", NOW);
+        String key = "s".repeat(250);
+        var tooLong = service.publishDraft(blank.draftId(), key + "x", "2026-07-02", NOW);
+        assertFalse(tooLong.accepted());
+        assertEquals("targetSnapshotId", tooLong.messages().get(0).path());
+        var published = service.publishDraft(blank.draftId(), key, "2026-07-02", NOW);
+        assertTrue(published.accepted(), published.messages().toString());
+        assertEquals(key, published.value().orElseThrow().snapshotId());
+    }
+
+    @Test
     void createsPersistsEditsValidatesAndPublishesFirstSnapshotFromBlankBaseline() {
         Path fareDataDirectory = directory.resolve("fare-data");
         AdminFareDataDraftService service = new AdminFareDataDraftService(fareDataDirectory, new RailwayClock());

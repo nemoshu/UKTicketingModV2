@@ -41,6 +41,7 @@ import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeHistoryView;
 import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeJourneyHistoryProjector;
 import uk.co.nemoshu.uk_ticketing_mod.web.display.DisplaySurface;
 import uk.co.nemoshu.uk_ticketing_mod.web.display.LocationDisplayNameResolver;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminRouteIdentifiers;
 
 import java.nio.file.Path;
 import java.time.Instant;
@@ -233,7 +234,7 @@ public final class AdminBackOfficeService {
             boolean available
     ) {
         TravelcardProductConfiguration product = new TravelcardProductConfiguration(
-                required(id, "Travelcard product id"),
+                AdminRouteIdentifiers.checked("productId", "Product id", required(id, "Travelcard product id")),
                 displayName,
                 parseZoneSet(zonesText),
                 PomMoneyFormatter.parseDecimalPounds(fareText),
@@ -269,7 +270,7 @@ public final class AdminBackOfficeService {
             String validityDaysText,
             boolean available
     ) {
-        String classId = required(id, "concession class id");
+        String classId = AdminRouteIdentifiers.checked("concessionClassId", "Class id", required(id, "concession class id"));
         if (classId.equals(DiscountEntitlement.ADULT.value())) {
             throw new IllegalArgumentException("the standard adult concession class cannot be edited");
         }
@@ -313,7 +314,8 @@ public final class AdminBackOfficeService {
         Optional<BusJourneyContext> busContext = optionalBusContext(busId, routeId, driverSessionId, farewiseJourneyId);
         validateSurfaceTransportReferences(mode, stationId, busContext);
         ValidationDeviceConfiguration configuration = new ValidationDeviceConfiguration(
-                required(configurationNumber, "configuration number"),
+                AdminRouteIdentifiers.checked("configurationNumber", "Configuration number",
+                        required(configurationNumber, "configuration number")),
                 form,
                 mode,
                 stationId,

@@ -22,6 +22,38 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class WebTicketingServerTest {
     @Test
+    void acceptsFullDeviceNumberOnGetAndPostWithOrdinaryHeaders() throws Exception {
+        Server server = WebTicketingServer.createServer(new java.net.InetSocketAddress("127.0.0.1", 0));
+        String path = "/admin/devices/" + "Z".repeat(32_767) + "/delete";
+        ServletContextHandler context = new ServletContextHandler(ServletContextHandler.NO_SESSIONS);
+        context.addServlet(new ServletHolder(new HttpServlet() {
+            @Override
+            protected void service(HttpServletRequest request, HttpServletResponse response) throws IOException {
+                response.getWriter().write(request.getMethod() + " " + request.getRequestURI());
+            }
+        }), "/*");
+        server.setHandler(context);
+        try {
+            server.start();
+            ServerConnector connector = (ServerConnector) server.getConnectors()[0];
+            assertEquals(65_536, connector.getConnectionFactory(org.eclipse.jetty.server.HttpConnectionFactory.class)
+                    .getHttpConfiguration().getRequestHeaderSize());
+            URI uri = URI.create("http://127.0.0.1:" + connector.getLocalPort() + path);
+            HttpClient client = HttpClient.newHttpClient();
+            for (String method : new String[]{"GET", "POST"}) {
+                HttpRequest request = HttpRequest.newBuilder(uri).header("Cookie", "test=" + "a".repeat(1024))
+                        .method(method, HttpRequest.BodyPublishers.noBody()).build();
+                var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, response.statusCode());
+                assertEquals(method + " " + path, response.body());
+            }
+        } finally {
+            server.stop();
+            server.destroy();
+        }
+    }
+
+    @Test
     void acceptsRepositoryConfigurationBundleAboveJettyDefaultFormLimit() throws Exception {
         String bundle = new String(
                 getClass().getResourceAsStream("/v1-migrated-configuration-bundle.json").readAllBytes(),

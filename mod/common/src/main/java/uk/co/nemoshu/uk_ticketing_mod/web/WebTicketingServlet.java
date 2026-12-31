@@ -76,6 +76,7 @@ import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDiscountOptions;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFieldErrorIndex;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFormValues;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminMoneyInput;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminRouteIdentifiers;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminSubmissionResult;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminValidationMessage;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.ValidationDeviceFieldApplicability;
@@ -6151,7 +6152,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 "zones", "Zones",
                 "fare", "Fare",
                 "validityDays", "Validity days"
-        ));
+        ), "productId");
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminTravelcards(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6300,7 +6301,7 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
                 "concessionClassId", "Class id",
                 "discountEntitlement", "Discount entitlement"
-        ));
+        ), "concessionClassId");
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminConcessions(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6439,7 +6440,7 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminFormValues formValues = busRouteFormValues(request);
         AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
                 "routeId", "Route id"
-        ));
+        ), "routeId");
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminBusRoutes(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6576,7 +6577,7 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminFormValues formValues = tramStopFormValues(request);
         AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
                 "stopId", "Stop id"
-        ));
+        ), "stopId");
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminTramStops(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6758,7 +6759,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 "configurationNumber", "Configuration number",
                 "form", "Form",
                 "mode", "Operational mode"
-        ));
+        ), "configurationNumber");
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminDevices(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -7242,7 +7243,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 "linkageId", "Linkage id",
                 "railStationId", "Rail station id",
                 "tramStopId", "Tram stop id"
-        ));
+        ), "linkageId");
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminGatelineLinkages(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -8005,9 +8006,11 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static AdminSubmissionResult<AdminFormValues> requireFields(
             AdminFormValues formValues,
-            Map<String, String> fields
+            Map<String, String> fields,
+            String... routeIdentifiers
     ) {
         List<AdminValidationMessage> messages = new ArrayList<>();
+        AdminRouteIdentifiers.checkForm(formValues, messages, routeIdentifiers);
         for (Map.Entry<String, String> field : fields.entrySet()) {
             String value = formValues.value(field.getKey());
             if (value.isBlank()) {

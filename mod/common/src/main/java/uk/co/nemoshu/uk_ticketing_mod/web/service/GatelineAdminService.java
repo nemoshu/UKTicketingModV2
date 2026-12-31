@@ -5,6 +5,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineLinkage;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineLinkageSet;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.GatelineProcessingSettings;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.GatelineProcessingSettingsRepository;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminRouteIdentifiers;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -53,7 +54,7 @@ public final class GatelineAdminService {
 
     public GatelineLinkage create(String linkageId, String railStationId, String tramStopId, boolean enabled) {
         GatelineProcessingSettings settings = settings();
-        String id = normalise(linkageId, "linkage id");
+        String id = AdminRouteIdentifiers.checked("linkageId", "Linkage id", normalise(linkageId, "linkage id"));
         if (find(settings, id).isPresent()) {
             throw new IllegalArgumentException("Gateline linkage id is already configured.");
         }
