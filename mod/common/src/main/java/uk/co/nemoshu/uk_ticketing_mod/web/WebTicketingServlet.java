@@ -309,7 +309,7 @@ public final class WebTicketingServlet extends HttpServlet {
             case "/admin/tram-stops" -> postAdminTramStop(request, response);
             case "/admin/devices" -> postAdminDevice(request, response);
             case "/admin/gateline-linkages" -> postAdminGatelineLinkage(request, response);
-            case "/admin/gateline-linkages/settings" -> postAdminGatelineSettings(request, response);
+            case "/admin/gateline-linkages/settings" -> postAdminGatelineSettings(request, response, path);
             default -> {
                 if (path.startsWith("/customer/cards/")) {
                     customerCardPost(request, response, path);
@@ -589,6 +589,10 @@ public final class WebTicketingServlet extends HttpServlet {
     }
 
     private void customerCardGet(HttpServletRequest request, HttpServletResponse response, String path) throws IOException {
+        if (cardNumber(path).isPresent()) {
+            customerCardSummary(request, response, path, customerQueueMessage(param(request, "queued")));
+            return;
+        }
         if (path.endsWith("/history")) {
             customerHistory(request, response, path.substring(0, path.length() - "/history".length()));
             return;
@@ -601,7 +605,7 @@ public final class WebTicketingServlet extends HttpServlet {
             customerTravelcards(request, response, path.substring(0, path.length() - "/travelcards".length()), "");
             return;
         }
-        customerCardSummary(request, response, path, customerQueueMessage(param(request, "queued")));
+        response.sendError(HttpServletResponse.SC_NOT_FOUND);
     }
 
     private void customerCardPost(HttpServletRequest request, HttpServletResponse response, String path) throws IOException {
@@ -6909,6 +6913,10 @@ public final class WebTicketingServlet extends HttpServlet {
             HttpServletResponse response,
             String path
     ) throws IOException {
+        if (adminCardNumber(path, "").isPresent()) {
+            adminCardSummary(request, response, path, "");
+            return;
+        }
         if (path.endsWith("/history")) {
             adminCardHistory(request, response, path);
             return;
@@ -6917,7 +6925,7 @@ public final class WebTicketingServlet extends HttpServlet {
             adminCardDisableConfirmation(request, response, path, "");
             return;
         }
-        adminCardSummary(request, response, path, "");
+        response.sendError(HttpServletResponse.SC_NOT_FOUND);
     }
 
     private void adminCardDisableConfirmation(
@@ -7279,13 +7287,27 @@ public final class WebTicketingServlet extends HttpServlet {
         }
     }
 
-    private void postAdminGatelineSettings(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    private void postAdminGatelineSettings(
+            HttpServletRequest request, HttpServletResponse response, String path
+    ) throws IOException {
+        // The window form and a linkage named "settings" share this POST address.
+        boolean linkage = request.getParameter("railStationId") != null
+                || request.getParameter("tramStopId") != null || request.getParameter("enabled") != null;
+        if (linkage && request.getParameter("absorptionWindowSeconds") == null) {
+            postAdminGatelineLinkageUpdate(request, response, path);
+            return;
+        }
         Optional<AdminContext> context = adminContext(request, response);
         if (context.isEmpty()) {
             return;
         }
         if (!csrfValid(request, context.get().session())) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        if (linkage) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            adminGatelineLinkages(request, response, "Submit the linkage and the exit absorption window separately.");
             return;
         }
         AdminFormValues formValues = gatelineSettingsFormValues(request);
@@ -7311,7 +7333,7 @@ public final class WebTicketingServlet extends HttpServlet {
             HttpServletResponse response,
             String path
     ) throws IOException {
-        if (path.endsWith("/delete")) {
+        if (linkageId(path, "/delete").isPresent()) {
             postAdminGatelineLinkageDelete(request, response, path);
             return;
         }

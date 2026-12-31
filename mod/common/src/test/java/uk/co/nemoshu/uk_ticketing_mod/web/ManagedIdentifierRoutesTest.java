@@ -195,6 +195,53 @@ class ManagedIdentifierRoutesTest {
         }
     }
 
+    @Test
+    void actionWordsCanBeWholeCardNumbers() throws Exception {
+        var customer = services.authService().registerCustomer("reader", "test-passphrase", Instant.now());
+        var holder = services.sessionService().create(PrincipalType.CUSTOMER, customer.customerId(), Instant.now());
+        for (String key : new String[]{"history", "disable", "top-up", "travelcards", "associate"}) {
+            services.oysterCardRepository().save(FirmwareFixtures.card(new CardNumber(key), 4200));
+            services.customerBackOfficeService().associateCard(customer.customerId(), key);
+            String adminPath = "/admin/cards/" + key;
+            String customerPath = "/customer/cards/" + key;
+            assertTrue(get(admin, adminPath, 200).body().contains("42.00"));
+            assertTrue(get(holder, customerPath, 200).body().contains("42.00"));
+            get(admin, adminPath + "/history", 200);
+            get(admin, adminPath + "/disable", 200);
+            get(holder, customerPath + "/history", 200);
+            get(holder, customerPath + "/top-up", 200);
+            get(holder, customerPath + "/travelcards", 200);
+        }
+    }
+
+    @Test
+    void linkageEditsAreDistinctFromRemovalAndWindowSettings() throws Exception {
+        services.surfaceTransportAdminService().upsertTramStop("T", "Stop", true);
+        var links = services.gatelineAdminService();
+        String basePath = "/admin/gateline-linkages/";
+        String settings = basePath + "settings";
+        post(admin, settings, "absorptionWindowSeconds=90", 303);
+        for (String key : new String[]{"delete", "settings"}) {
+            links.create(key, "P", "T", false);
+            String path = basePath + key;
+            assertTrue(get(admin, path + "/edit", 200).body().contains("action=\"" + path + "\""));
+            post(admin, path, "railStationId=Q&tramStopId=T", 303);
+            assertEquals("Q", links.find(key).orElseThrow().railStationId().value());
+            assertEquals(90, links.settings().inGatelineExitAbsorptionWindow().toSeconds());
+        }
+        post(admin, settings, "railStationId=P&tramStopId=T&absorptionWindowSeconds=120", 400);
+        assertEquals(90, links.settings().inGatelineExitAbsorptionWindow().toSeconds());
+        assertEquals("Q", links.find("settings").orElseThrow().railStationId().value());
+        post(admin, settings, "absorptionWindowSeconds=120", 303);
+        assertEquals(120, links.settings().inGatelineExitAbsorptionWindow().toSeconds());
+        assertEquals("Q", links.find("settings").orElseThrow().railStationId().value());
+        post(admin, basePath + "delete/delete", "", 400);
+        assertTrue(links.find("delete").isPresent());
+        post(admin, basePath + "delete/delete", "confirm=delete", 303);
+        assertTrue(links.find("delete").isEmpty());
+        assertTrue(links.find("settings").isPresent());
+    }
+
     private HttpResponse<String> get(WebSession session, String path, int status) throws Exception {
         var request = HttpRequest.newBuilder(URI.create(base + path))
                 .header("Cookie", WebSessionService.COOKIE_NAME + "=" + session.sessionId()).build();
