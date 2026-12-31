@@ -24,6 +24,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -78,14 +79,12 @@ public final class BackOfficeJourneyHistoryProjector {
                 .flatMap(record -> HistoryTapComponents.split(record).stream())
                 .toList();
         Map<FirmwareTapRecord, Money> effectiveChanges = effectiveChanges(chronological);
-        List<BackOfficeHistoryItem> items = new ArrayList<>();
-        List<BackOfficeHistoryItem> collectedCredits = new ArrayList<>();
+        // Anchor each journey at its last component, including a rail exit split from a tram tap.
+        Map<FirmwareTapRecord, BackOfficeHistoryItem> journeys = new IdentityHashMap<>();
         Map<String, FrameBuilder> frames = new LinkedHashMap<>();
         FrameBuilder frame = null;
 
         for (FirmwareTapRecord record : chronological) {
-            collectedCredits.addAll(reversalBalanceItems(record));
-            collectedCredits.addAll(fulBalanceItems(record));
             OysterTapAction action = record.oysterTapAction().orElse(OysterTapAction.REJECTED);
             if (suppressed(action)) {
                 continue;
@@ -120,10 +119,22 @@ public final class BackOfficeJourneyHistoryProjector {
                 standalone = withJourney(standalone, startedAt, netChange, chargeDisplay, status,
                         List.of(record.interactionTime()));
             }
-            items.add(standalone);
+            journeys.put(record, standalone);
         }
-        frames.values().forEach(value -> items.add(value.finish()));
-        items.addAll(collectedCredits);
+        frames.values().forEach(value -> journeys.put(value.lastRecord, value.finish()));
+
+        // The stable time sort preserves append order within a tie. Read both the taps and
+        // their effects newest first: instructions precede cancellation, then the new fare.
+        List<BackOfficeHistoryItem> items = new ArrayList<>();
+        for (int i = chronological.size() - 1; i >= 0; i--) {
+            FirmwareTapRecord record = chronological.get(i);
+            BackOfficeHistoryItem journey = journeys.get(record);
+            if (journey != null) {
+                items.add(journey);
+            }
+            items.addAll(reversalBalanceItems(record));
+            items.addAll(fulBalanceItems(record));
+        }
         return items;
     }
 
@@ -362,18 +373,34 @@ public final class BackOfficeJourneyHistoryProjector {
             if (reversal == null) {
                 continue;
             }
-            String displayLocation = record.reversalDetails().stream()
-                    .filter(detail -> detail.reversalAction() == reversal)
-                    .flatMap(detail -> detail.displayStation().stream()).findFirst()
-                    .map(station -> record.deviceClass() == DeviceClass.TRAM_READER
-                            ? locationResolver.tramStopName(station, record.interactionTime(), displaySurface) + " tram stop"
-                            : stationName(station, record.interactionTime()))
-                    .orElseGet(() -> location(record));
-            items.add(item("reversal-" + UUID.randomUUID(), record.interactionTime(), time(record.interactionTime()),
-                    "Previous touch in cancelled, " + displayLocation,
-                    PomMoneyFormatter.tableCharge(movement.amount()), PomMoneyFormatter.balance(balance), List.of()));
+            items.add(cancellation(record, reversal, movement.amount(), balance));
+        }
+        // A free touch has a reversal reference but no refund movement. Its cancellation
+        // occurs after any collected credits and before the new journey, even on refusal.
+        if (items.isEmpty() && !record.reversalDetails().isEmpty()) {
+            Optional<Money> unchanged = record.resultingBalance().map(value -> value.minus(balanceChange(record)));
+            for (var detail : record.reversalDetails()) {
+                if (detail.reversalAction() == OysterTapAction.PRIOR_TRAM_TAP_REVERSED
+                        || detail.reversalAction() == OysterTapAction.PRIOR_RAIL_ENTRY_REVERSED) {
+                    items.add(cancellation(record, detail.reversalAction(), Money.ZERO, unchanged));
+                }
+            }
         }
         return items;
+    }
+
+    private BackOfficeHistoryItem cancellation(FirmwareTapRecord record, OysterTapAction reversal,
+                                               Money amount, Optional<Money> balance) {
+        String displayLocation = record.reversalDetails().stream()
+                .filter(detail -> detail.reversalAction() == reversal)
+                .flatMap(detail -> detail.displayStation().stream()).findFirst()
+                .map(station -> record.deviceClass() == DeviceClass.TRAM_READER
+                        ? locationResolver.tramStopName(station, record.interactionTime(), displaySurface) + " tram stop"
+                        : stationName(station, record.interactionTime()))
+                .orElseGet(() -> location(record));
+        return item("reversal-" + UUID.randomUUID(), record.interactionTime(), time(record.interactionTime()),
+                "Previous touch in cancelled, " + displayLocation,
+                PomMoneyFormatter.tableCharge(amount), PomMoneyFormatter.balance(balance), List.of());
     }
 
     private String busOrTramAction(FirmwareTapRecord record) {
@@ -431,7 +458,7 @@ public final class BackOfficeJourneyHistoryProjector {
         private Money balanceChange = Money.ZERO;
         private Optional<String> destination = Optional.empty();
         private Optional<Money> finalBalance = Optional.empty();
-        private Instant latestAt;
+        private FirmwareTapRecord lastRecord;
         private final FirmwareTapRecord firstRecord;
         private final JourneyFareAssessmentResolver attribution;
         private final boolean cancelledEntry;
@@ -439,7 +466,7 @@ public final class BackOfficeJourneyHistoryProjector {
 
         private FrameBuilder(FirmwareTapRecord touchIn, JourneyFareAssessmentResolver attribution, boolean cancelledEntry) {
             startedAt = touchIn.interactionTime();
-            latestAt = touchIn.interactionTime();
+            lastRecord = touchIn;
             origin = location(touchIn);
             firstRecord = touchIn;
             this.attribution = attribution;
@@ -450,7 +477,7 @@ public final class BackOfficeJourneyHistoryProjector {
             details.add(detail(record, clock.railwayDate(startedAt)));
             balanceChange = balanceChange.plus(effectiveChange);
             interactionTimes.add(record.interactionTime());
-            latestAt = record.interactionTime();
+            lastRecord = record;
             finalBalance = record.resultingBalance();
             OysterTapAction action = record.oysterTapAction().orElse(OysterTapAction.REJECTED);
             if (action == OysterTapAction.TOUCH_OUT
@@ -467,6 +494,7 @@ public final class BackOfficeJourneyHistoryProjector {
                         "Touch in, " + origin, PomMoneyFormatter.tableCharge(balanceChange(firstRecord)),
                         PomMoneyFormatter.balance(firstRecord.resultingBalance()), List.of());
             }
+            Instant latestAt = lastRecord.interactionTime();
             String action = origin + " to " + destination.orElse("[No touch-out]");
             LocalDate headingDate = clock.railwayDate(startedAt);
             String timeDisplay = time(startedAt, headingDate);
