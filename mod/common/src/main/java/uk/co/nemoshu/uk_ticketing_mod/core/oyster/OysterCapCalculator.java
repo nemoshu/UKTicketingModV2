@@ -144,6 +144,10 @@ public final class OysterCapCalculator {
             PeakStatus peakStatus,
             Optional<StationId> originStation
     ) {
+        // Oyster Cards Order art 14(1), (1A) and (10) reserve these qualifications for rail.
+        if (mode == TransportMode.BUS || mode == TransportMode.TRAM) {
+            return true;
+        }
         String rules = candidate.qualificationMetadata().get("applicabilityRules");
         if (rules == null || rules.isBlank()) {
             return candidate.qualificationMetadata()
