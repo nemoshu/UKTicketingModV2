@@ -36,7 +36,7 @@ final class DeviceConfigurationResultPacketTest {
     void saveLimitCountsTheWholeEncodedPacketInBytes() {
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         try {
-            for (int bytes : new int[]{32_767, 32_768}) {
+            for (int units : new int[]{32_745, 32_746, 32_767}) {
                 buf.clear();
                 buf.writeBlockPos(net.minecraft.core.BlockPos.ZERO);
                 buf.writeUtf("BUS");
@@ -44,10 +44,10 @@ final class DeviceConfigurationResultPacketTest {
                 buf.writeUtf("");
                 buf.writeBoolean(true);
                 for (int i = 0; i < 4; ++i) buf.writeUtf("");
-                int numberLength = bytes - buf.readableBytes() - 3; // three-byte length prefix
-                DeviceConfigurationPayloads.writeConfigurationNumber(buf, "N".repeat(numberLength));
-                assertEquals(bytes, buf.readableBytes());
-                assertEquals(bytes == 32_767, DeviceConfigurationPayloads.fitsSavePacket(buf));
+                DeviceConfigurationPayloads.writeConfigurationNumber(buf, "N".repeat(units));
+                // BUS with the six local fields empty uses 22 bytes including the number prefix.
+                assertEquals(units + 22, buf.readableBytes());
+                assertEquals(units == 32_745, DeviceConfigurationPayloads.fitsSavePacket(buf));
             }
         } finally {
             buf.release();

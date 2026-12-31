@@ -13,7 +13,9 @@ import uk.co.nemoshu.uk_ticketing_mod.minecraft.service.ValidationDeviceBindingR
 import uk.co.nemoshu.uk_ticketing_mod.web.service.AdminPublishedFareDataReferences;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -50,6 +52,18 @@ public final class DeviceConfigurationPayloads {
                         buf.readUtf(MAX_TEXT_LENGTH), buf.readUtf(MAX_TEXT_LENGTH), buf.readBoolean(),
                         buf.readUtf(MAX_TEXT_LENGTH), buf.readUtf(MAX_TEXT_LENGTH), buf.readUtf(MAX_TEXT_LENGTH),
                         buf.readUtf(MAX_TEXT_LENGTH), buf.readUtf(MAX_IDENTIFIER_LENGTH)));
+
+        public boolean fitsSavePacket() {
+            // Measure the full encoded body, including UTF-8 bytes and length prefixes.
+            // This codec uses only positions, strings and a flag, with no registry lookups.
+            var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+            try {
+                CODEC.encode(buf, this);
+                return buf.readableBytes() <= 32_767;
+            } finally {
+                buf.release();
+            }
+        }
 
         @Override
         public Type<Save> type() { return SAVE; }

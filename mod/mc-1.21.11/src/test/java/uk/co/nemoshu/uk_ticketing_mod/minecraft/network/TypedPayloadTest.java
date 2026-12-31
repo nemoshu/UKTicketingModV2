@@ -31,6 +31,24 @@ class TypedPayloadTest {
     }
 
     @Test
+    void saveLimitCountsTheWholeEncodedPacketInBytes() {
+        for (int units : new int[]{32_745, 32_746, 32_767}) {
+            var save = new DeviceConfigurationPayloads.Save(BlockPos.ZERO, "BUS", "", "", true,
+                    "", "", "", "", "N".repeat(units));
+            var buf = buffer();
+            try {
+                DeviceConfigurationPayloads.Save.CODEC.encode(buf, save);
+                // BUS with the six local fields empty uses 22 bytes including the number prefix.
+                assertEquals(units + 22, buf.readableBytes());
+                assertEquals(units == 32_745, save.fitsSavePacket());
+                assertEquals("N".repeat(units), save.configurationNumber());
+            } finally {
+                buf.release();
+            }
+        }
+    }
+
+    @Test
     void localFieldsAndResultModeKeepTheirLimits() {
         String ok = "x".repeat(128);
         roundTrip(DeviceConfigurationPayloads.Save.CODEC, new DeviceConfigurationPayloads.Save(
