@@ -7,7 +7,10 @@ import org.eclipse.jetty.servlet.ServletContextHandler;
 import org.eclipse.jetty.servlet.ServletHolder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.Money;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.JsonFareDataSnapshotStore;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.TravelcardProductConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.WorldTicketingDirectory;
 import uk.co.nemoshu.uk_ticketing_mod.testing.FareDataFixtures;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.PrincipalType;
@@ -44,7 +47,8 @@ class DraftIdentifierRoutesTest {
         var ids = List.of("TP", " TP ", " TP", "TP ", "TP+West", "TP West", "50%", "TP%2C West",
                 "TP, West", "南", "P;West", "P[West]", "P|West");
         var world = new WorldTicketingDirectory(directory);
-        var snapshot = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        var snapshot = JsonParser.parseString(
+                FareDataFixtures.withScheduleCase19AlternativeWithoutPartialMjts()).getAsJsonObject();
         snapshot.remove("travelcardProducts");
         for (int index = 0; index < ids.size(); index++) {
             var station = new JsonObject();
@@ -53,8 +57,13 @@ class DraftIdentifierRoutesTest {
             station.add("zones", JsonParser.parseString("[2]"));
             snapshot.getAsJsonArray("stations").add(station);
         }
+        addDraftItems(snapshot, ids);
         new JsonFareDataSnapshotStore(world.fareDataDirectory()).publish(snapshot.toString());
         var services = new WebTicketingServices(world);
+        for (int i = 0; i < ids.size(); i++) {
+            services.travelcardProductRepository().upsert(new TravelcardProductConfiguration(
+                    ids.get(i), "Product-" + i + "-name", ZoneSet.fromNumbers(1, 2), Money.ofPence(500), 7, true));
+        }
         var now = Instant.now();
         var admin = services.adminAccountManagementService().createAdminAccount("root", "test-passphrase", now);
         var session = services.sessionService().create(PrincipalType.ADMIN, admin.adminId(), now.minusSeconds(60));
@@ -69,7 +78,9 @@ class DraftIdentifierRoutesTest {
         try {
             server.start();
             base = "http://127.0.0.1:" + ((ServerConnector) server.getConnectors()[0]).getLocalPort();
-            String collection = "/admin/fare-data/drafts/" + draft.draftId() + "/stations";
+            String root = "/admin/fare-data/drafts/" + draft.draftId();
+            checkOtherSegments(root, ids);
+            String collection = root + "/stations";
             String list = get(collection, 200);
             var before = files();
             for (String id : List.of("%20", "missing", "TP%2520West")) {
@@ -80,7 +91,7 @@ class DraftIdentifierRoutesTest {
             }
             for (int index = 0; index < ids.size(); index++) {
                 String id = ids.get(index);
-                String path = collection + "/" + URLEncoder.encode(id, StandardCharsets.UTF_8).replace("+", "%20");
+                String path = collection + "/" + segment(id);
                 for (String suffix : List.of("", "/delete")) {
                     assertTrue(list.contains("href=\"" + path + suffix + "\""), path);
                     String html = get(path + suffix, 200);
@@ -104,6 +115,54 @@ class DraftIdentifierRoutesTest {
             server.stop();
             server.destroy();
         }
+    }
+
+    private static void addDraftItems(JsonObject snapshot, List<String> ids) {
+        for (int i = 0; i < ids.size(); i++) {
+            String id = ids.get(i);
+            var group = new JsonObject();
+            group.addProperty("id", id);
+            group.addProperty("purpose", "CAP_APPLICABILITY");
+            group.add("stations", JsonParser.parseString("[\"A\"]"));
+            snapshot.getAsJsonArray("stationGroups").add(group);
+
+            var scale = new JsonObject();
+            scale.addProperty("id", id);
+            scale.addProperty("name", "Scale-" + i + "-name");
+            scale.addProperty("family", "CURRENT_Z1_9");
+            snapshot.getAsJsonArray("fareScales").add(scale);
+
+            var routes = snapshot.getAsJsonArray("fareRouteCandidates");
+            var candidate = routes.get(0).getAsJsonObject().deepCopy();
+            candidate.addProperty("id", id);
+            candidate.addProperty("origin", id);
+            candidate.addProperty("description", "Route-" + i + "-description");
+            routes.add(candidate);
+        }
+    }
+
+    private static String segment(String id) {
+        return URLEncoder.encode(id, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private void checkOtherSegments(String root, List<String> ids) throws Exception {
+        String products = get("/admin/travelcards", 200);
+        String groups = get(root + "/station-groups", 200);
+        String scales = get(root + "/fare-scales", 200);
+        String candidates = get(root + "/route-candidates", 200);
+        for (int i = 0; i < ids.size(); i++) {
+            String id = ids.get(i);
+            String part = segment(id);
+            checkLink(products, "/admin/travelcards/" + part + "/delete", "Product-" + i + "-name");
+            checkLink(groups, root + "/station-groups/" + part, "name=\"groupId\" value=\"" + id + "\"");
+            checkLink(scales, root + "/fare-scales/" + part, "value=\"Scale-" + i + "-name\"");
+            checkLink(candidates, root + "/route-candidates/" + part + "/evidence", "Route-" + i + "-description");
+        }
+    }
+
+    private void checkLink(String listing, String path, String marker) throws Exception {
+        assertTrue(listing.contains("href=\"" + path + "\""), "Missing link " + path);
+        assertTrue(get(path, 200).contains(marker), "Wrong record for " + path);
     }
 
     private String get(String path, int expected) throws Exception {
