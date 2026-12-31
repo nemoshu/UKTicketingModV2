@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
@@ -53,7 +55,9 @@ public final class JsonPomHistoryEventRepository implements PomHistoryEventRepos
         try (Stream<Path> files = Files.list(eventsDirectory)) {
             return files
                     .filter(path -> path.getFileName().toString().endsWith(".jsonl"))
-                    .flatMap(this::readEvents)
+                    // Give the stable time sort an ordered stream, newest append first within each file.
+                    .sorted()
+                    .flatMap(file -> readEvents(file, true))
                     .filter(event -> event.cardNumber().equals(cardNumber))
                     .sorted(Comparator.comparing(PomHistoryEvent::occurredAt).reversed())
                     .limit(limit)
@@ -83,8 +87,17 @@ public final class JsonPomHistoryEventRepository implements PomHistoryEventRepos
     }
 
     private Stream<PomHistoryEvent> readEvents(Path file) {
+        return readEvents(file, false);
+    }
+
+    private Stream<PomHistoryEvent> readEvents(Path file, boolean reverseAppendOrder) {
         try {
-            return Files.readAllLines(file).stream()
+            List<String> lines = Files.readAllLines(file);
+            if (reverseAppendOrder) {
+                lines = new ArrayList<>(lines);
+                Collections.reverse(lines);
+            }
+            return lines.stream()
                     .filter(line -> !line.isBlank())
                     .map(line -> gson.fromJson(line, PomHistoryEvent.class));
         } catch (IOException exception) {
