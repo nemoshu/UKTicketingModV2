@@ -7,6 +7,7 @@ import org.eclipse.jetty.servlet.ServletHolder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.RouteId;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.JsonFareDataSnapshotStore;
 import uk.co.nemoshu.uk_ticketing_mod.core.firmware.BusJourneyContext;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceForm;
@@ -163,7 +164,7 @@ final class WebTicketingServletSessionRouteTest {
             HttpClient client = HttpClient.newHttpClient();
             String route = base + "/admin/bus-routes/route-1/delete";
             String stop = base + "/admin/tram-stops/tram-a/delete";
-            String reader = base + "/admin/devices/bus-reader/delete";
+            String reader = base + "/admin/devices/bus-reader-1/delete";
             String link = base + "/admin/gateline-linkages/tram-link/delete";
             var session = services.sessionService().create(PrincipalType.ADMIN, account.adminId(), Instant.now().minusSeconds(60));
             String cookie = WebSessionService.COOKIE_NAME + "=" + session.sessionId();
@@ -172,26 +173,52 @@ final class WebTicketingServletSessionRouteTest {
             // The dependencies appear after the administrator opens the confirmations.
             assertEquals(200, request(client, route, cookie, null).statusCode());
             assertEquals(200, request(client, stop, cookie, null).statusCode());
-            services.validationDeviceConfigurationRepository().upsert(new ValidationDeviceConfiguration(
-                    "bus-reader", ValidationDeviceForm.BUS_READER, ValidationDeviceMode.BUS,
-                    Optional.empty(), "Bus reader", true,
-                    Optional.of(new BusJourneyContext("bus-1", new RouteId("route-1"), "driver", "journey"))));
+            var devices = services.validationDeviceConfigurationRepository();
+            for (String suffix : List.of("1", "2")) {
+                devices.upsert(new ValidationDeviceConfiguration(
+                        "bus-reader-" + suffix, ValidationDeviceForm.BUS_READER, ValidationDeviceMode.BUS,
+                        Optional.empty(), "Bus reader", true,
+                        Optional.of(new BusJourneyContext("bus-" + suffix, new RouteId("route-1"), "driver", "journey"))));
+                devices.upsert(new ValidationDeviceConfiguration(
+                        "tram-reader-" + suffix, ValidationDeviceForm.STANDALONE_VALIDATOR, ValidationDeviceMode.TRAM,
+                        Optional.of(new StationId("tram-a")), "Tram reader", true, Optional.empty()));
+            }
             services.gatelineAdminService().create("tram-link", "A", "tram-a", true);
 
             var before = storedFiles();
             String confirm = csrf + "&confirm=delete";
             var busRefusal = request(client, route, cookie, confirm);
             assertEquals(400, busRefusal.statusCode());
-            assertTrue(busRefusal.body().contains("bus-reader"));
+            assertTrue(busRefusal.body().contains("bus-reader-1"));
+            assertTrue(busRefusal.body().contains("bus-reader-2"));
+            assertFalse(busRefusal.body().contains("tram-reader-"));
             assertEquals(before, storedFiles());
             var tramRefusal = request(client, stop, cookie, confirm);
             assertEquals(400, tramRefusal.statusCode());
+            assertTrue(tramRefusal.body().contains("tram-reader-1"));
+            assertTrue(tramRefusal.body().contains("tram-reader-2"));
             assertTrue(tramRefusal.body().contains("tram-link"));
+            assertFalse(tramRefusal.body().contains("bus-reader-"));
             assertEquals(before, storedFiles());
             for (String url : List.of(reader, link)) {
                 assertEquals(400, request(client, url, cookie, csrf).statusCode());
                 assertEquals(before, storedFiles(), url);
             }
+
+            devices.delete("bus-reader-2");
+            devices.delete("tram-reader-1");
+            devices.delete("tram-reader-2");
+            var remaining = storedFiles();
+            var busRetry = request(client, route, cookie, confirm);
+            assertEquals(400, busRetry.statusCode());
+            assertTrue(busRetry.body().contains("Bus route is referenced by validation device bus-reader-1."));
+            assertFalse(busRetry.body().contains("bus-reader-2"));
+            assertEquals(remaining, storedFiles());
+            var tramRetry = request(client, stop, cookie, confirm);
+            assertEquals(400, tramRetry.statusCode());
+            assertTrue(tramRetry.body().contains("Tram stop is referenced by gateline linkage tram-link."));
+            assertFalse(tramRetry.body().contains("tram-reader-"));
+            assertEquals(remaining, storedFiles());
 
             for (String url : List.of(reader, link, route, stop)) {
                 // Isolate each successful POST from any session activity on the confirmation GET.
@@ -206,7 +233,7 @@ final class WebTicketingServletSessionRouteTest {
             assertTrue(catalogue.busRoutes().isEmpty());
             assertTrue(catalogue.tramStops().isEmpty());
             assertTrue(services.gatelineAdminService().linkages().isEmpty());
-            assertTrue(services.validationDeviceConfigurationRepository().find("bus-reader").isEmpty());
+            assertTrue(devices.all().isEmpty());
         } finally {
             server.stop();
             server.destroy();
