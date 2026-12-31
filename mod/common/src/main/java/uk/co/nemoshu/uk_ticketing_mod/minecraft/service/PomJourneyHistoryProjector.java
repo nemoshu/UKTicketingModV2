@@ -203,7 +203,8 @@ public final class PomJourneyHistoryProjector {
             }
             travel.put(record, List.of(new VisibleRow(
                     record.interactionTime(),
-                    location(record),
+                    action == OysterTapAction.IN_GATELINE_EXIT_ABSORBED
+                            ? "Touch out, " + location(record) : location(record),
                     PomMoneyFormatter.tableCharge(balanceChange(record)),
                     PomMoneyFormatter.balance(record.resultingBalance())
             )));

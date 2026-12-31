@@ -13,6 +13,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.oyster.BalanceMovement;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OutcomeCategory;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.OysterTapAction;
 import uk.co.nemoshu.uk_ticketing_mod.testing.ExampleFareDataFixtures;
+import uk.co.nemoshu.uk_ticketing_mod.web.display.DisplaySurface;
 import uk.co.nemoshu.uk_ticketing_mod.web.display.FareDataLocationDisplayNameResolver;
 import uk.co.nemoshu.uk_ticketing_mod.web.display.LocationDisplayNameResolver;
 import org.junit.jupiter.api.Test;
@@ -360,6 +361,42 @@ final class PomJourneyHistoryProjectorTest {
         assertEquals(8, rows.size());
         assertEquals("+£5.08", rows.get(0).chargeDisplay());
         assertEquals("+£5.01", rows.get(7).chargeDisplay());
+    }
+
+    @Test
+    void absorbedExitIsDistinctFromACoveredEntryAtTheSameStation() {
+        var station = new StationId("A");
+        var balance = Money.ofPence(4825);
+        var exit = tapRecord(new DeviceId("out"), DeviceClass.EXIT_BARRIER, TEN_AM,
+                OysterTapAction.IN_GATELINE_EXIT_ABSORBED, Optional.of(station), List.of(), balance);
+        var entry = tapRecord(new DeviceId("in"), DeviceClass.ENTRY_BARRIER, TEN_AM,
+                OysterTapAction.TOUCH_IN, Optional.of(station), List.of(), balance);
+        var active = new uk.co.nemoshu.uk_ticketing_mod.core.oyster.JourneyState(station, TEN_AM,
+                uk.co.nemoshu.uk_ticketing_mod.core.oyster.JourneyStatus.ACTIVE, Optional.empty(), Optional.empty(),
+                Money.ZERO, Money.ZERO, List.of(), List.of(), Optional.empty());
+        var machine = new PomJourneyHistoryProjector((id, time, surface) ->
+                surface == DisplaySurface.POM ? "Ash" : "Ash Station");
+
+        assertEquals(List.of(new PomHistoryRow("Wed 17 Jun", "10:00", "Touch out, Ash", "£0.00", "£48.25")),
+                machine.project(List.of(), List.of(exit)));
+        assertEquals(List.of(new PomHistoryRow("Wed 17 Jun", "10:00", "Ash", "£0.00", "£48.25")),
+                machine.project(List.of(), List.of(entry), Optional.of(active)));
+    }
+
+    @Test
+    void absorbedExitKeepsItsPlaceBetweenTiedDirectCreditAndEarlierTramTouch() {
+        var balance = Money.ofPence(5000);
+        var tram = tapRecord(new DeviceId("tram"), DeviceClass.TRAM_READER, TEN_AM,
+                OysterTapAction.BUS_TRAM_TOUCH, Optional.of(new StationId("Market")), List.of(), balance);
+        var exit = tapRecord(new DeviceId("out"), DeviceClass.EXIT_BARRIER, TEN_AM,
+                OysterTapAction.IN_GATELINE_EXIT_ABSORBED, Optional.of(new StationId("Ash")), List.of(), balance);
+        var credit = PomHistoryEvent.refund(CARD_NUMBER, TEN_AM, Money.ofPence(100), Optional.of(Money.ofPence(5100)));
+
+        assertEquals(List.of(
+                new PomHistoryRow("Wed 17 Jun", "10:00", "Pay As You Go", "+£1.00", "£51.00"),
+                new PomHistoryRow("", "", "Touch out, Ash", "£0.00", "£50.00"),
+                new PomHistoryRow("", "", "No. TRAM Tram", "£0.00", "£50.00")
+        ), projector.project(List.of(credit), List.of(tram, exit)));
     }
 
     @Test
