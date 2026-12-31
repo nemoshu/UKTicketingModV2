@@ -91,7 +91,7 @@
     <section class="panel">
         <h2>Publish draft</h2>
         {{defects}}
-        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftId}}/publish">
+        <form class="form" method="post" action="/admin/fare-data/drafts/{{draftUrlPart}}/publish">
             <input type="hidden" name="_csrf" value="{{csrf}}">
             <label for="fare-data-publish-target-snapshot-id">Target snapshot id</label>
             <input id="fare-data-publish-target-snapshot-id" name="targetSnapshotId" value="{{targetSnapshotId}}" required {{targetSnapshotIdAttributes}}>

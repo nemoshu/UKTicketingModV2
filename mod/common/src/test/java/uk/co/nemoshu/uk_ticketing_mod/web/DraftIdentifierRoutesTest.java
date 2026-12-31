@@ -45,7 +45,7 @@ class DraftIdentifierRoutesTest {
     @Test
     void generatedLinksKeepTheirStationAndMissingTargetsLeaveTheSessionAlone() throws Exception {
         var ids = List.of("TP", " TP ", " TP", "TP ", "TP+West", "TP West", "50%", "TP%2C West",
-                "TP, West", "南", "P;West", "P[West]", "P|West");
+                "TP, West", "南", "P;West", "P[West]", "P|West", "A/B", ".", "..", "~QS9C");
         var world = new WorldTicketingDirectory(directory);
         var snapshot = JsonParser.parseString(
                 FareDataFixtures.withScheduleCase19AlternativeWithoutPartialMjts()).getAsJsonObject();
@@ -142,7 +142,13 @@ class DraftIdentifierRoutesTest {
     }
 
     private static String segment(String id) {
-        return URLEncoder.encode(id, StandardCharsets.UTF_8).replace("+", "%20");
+        return switch (id) {
+            case "A/B" -> "~QS9C";
+            case "." -> "~Lg";
+            case ".." -> "~Li4";
+            case "~QS9C" -> "~flFTOUM";
+            default -> URLEncoder.encode(id, StandardCharsets.UTF_8).replace("+", "%20");
+        };
     }
 
     private void checkOtherSegments(String root, List<String> ids) throws Exception {
