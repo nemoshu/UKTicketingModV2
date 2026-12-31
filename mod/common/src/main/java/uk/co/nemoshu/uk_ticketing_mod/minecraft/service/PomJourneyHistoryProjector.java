@@ -56,11 +56,7 @@ public final class PomJourneyHistoryProjector {
 
     private List<PomHistoryRow> materialise(List<VisibleRow> rows) {
         List<VisibleRow> newestFirst = rows.stream()
-                .sorted(Comparator.comparing(VisibleRow::groupLatestAt).reversed()
-                        .thenComparing(VisibleRow::collectedCredit)
-                        // A combined exit and tram touch share an instant. Keep the rail group intact.
-                        .thenComparing(row -> row.journeyStart().orElse(row.occurredAt()))
-                        .thenComparing(VisibleRow::occurredAt, Comparator.reverseOrder()))
+                .sorted(Comparator.comparing(VisibleRow::groupLatestAt).reversed())
                 .limit(MAX_ROWS)
                 .toList();
         List<PomHistoryRow> result = new ArrayList<>();
@@ -117,11 +113,9 @@ public final class PomJourneyHistoryProjector {
                 .sorted(Comparator.comparing(FirmwareTapRecord::interactionTime))
                 .flatMap(record -> HistoryTapComponents.split(record).stream())
                 .toList();
-        List<VisibleRow> rows = new ArrayList<>();
+        // A journey can finish after intervening taps. Keep it at its last travel component.
+        Map<FirmwareTapRecord, List<VisibleRow>> travel = new IdentityHashMap<>();
         JourneySegment journey = null;
-
-        // Collect credits once, even when a single tap splits into rail and tram parts.
-        tapRecords.forEach(tap -> addCollectedCredits(rows, tap));
         Map<ReversedPart, FirmwareTapRecord> reversals = new HashMap<>();
         for (FirmwareTapRecord tap : chronological) {
             tap.reversalDetails().forEach(detail -> detail.reversedTransactionId().ifPresent(id ->
@@ -146,7 +140,7 @@ public final class PomJourneyHistoryProjector {
                     if (rail) {
                         journey.applySettlement(record, "SAME_STATION_REFUND");
                     }
-                    rows.addAll(journey.finish());
+                    travel.put(journey.lastRecord, journey.finish());
                     journey = null;
                 }
 
@@ -169,7 +163,7 @@ public final class PomJourneyHistoryProjector {
                 }
 
                 // A refusal may still settle a prior charge, but adds no journey part.
-                JourneySegment entry = new JourneySegment(label, record.interactionTime(),
+                JourneySegment entry = new JourneySegment(label, record,
                         record.resultingBalance(), movement, parts);
                 reversal.filter(tap -> tap.resultCode() != 0).ifPresent(tap ->
                         entry.applySettlement(tap, rail ? "RAIL_ENTRY_REVERSAL" : "TRAM_TOUCH_REVERSAL"));
@@ -178,7 +172,7 @@ public final class PomJourneyHistoryProjector {
                 } else {
                     TransportMode mode = record.deviceClass() == DeviceClass.TRAM_READER
                             ? TransportMode.TRAM : TransportMode.BUS;
-                    rows.addAll(entry.finishSurface(attribution.forRecord(record, mode).capReducedCharge()));
+                    travel.put(record, entry.finishSurface(attribution.forRecord(record, mode).capReducedCharge()));
                 }
                 continue;
             }
@@ -194,28 +188,38 @@ public final class PomJourneyHistoryProjector {
                     journey.close(record, location(record),
                             attribution.forRecord(record, TransportMode.RAIL).capReducedCharge());
                 } else {
-                    rows.add(unknownExitRow(record).withCap(attribution.forRecord(record, TransportMode.RAIL).capReducedCharge()));
+                    travel.put(record, List.of(unknownExitRow(record)
+                            .withCap(attribution.forRecord(record, TransportMode.RAIL).capReducedCharge())));
                 }
                 continue;
             }
             if (action == OysterTapAction.INCOMPLETE_EXIT_CHARGE) {
                 if (journey != null) {
-                    rows.addAll(journey.finish());
+                    travel.put(journey.lastRecord, journey.finish());
                 }
-                rows.add(unknownExitRow(record));
+                travel.put(record, List.of(unknownExitRow(record)));
                 journey = null;
                 continue;
             }
-            rows.add(new VisibleRow(
+            travel.put(record, List.of(new VisibleRow(
                     record.interactionTime(),
                     location(record),
                     PomMoneyFormatter.tableCharge(balanceChange(record)),
                     PomMoneyFormatter.balance(record.resultingBalance())
-            ));
+            )));
         }
 
         if (journey != null) {
-            rows.addAll(journey.finish(activeTouchIn.filter(journey.touchInTime::equals).isPresent()));
+            travel.put(journey.lastRecord, journey.finish(activeTouchIn.filter(journey.touchInTime::equals).isPresent()));
+        }
+
+        // Stable time sorting preserves append order. Read components backwards: tram before
+        // rail, then any credits collected before travel (kept on the first component only).
+        List<VisibleRow> rows = new ArrayList<>();
+        for (int i = chronological.size() - 1; i >= 0; i--) {
+            FirmwareTapRecord record = chronological.get(i);
+            rows.addAll(travel.getOrDefault(record, List.of()));
+            addCollectedCredits(rows, record);
         }
         return rows;
     }
@@ -247,7 +251,7 @@ public final class PomJourneyHistoryProjector {
             if (isCollectedCredit(movement)) {
                 rows.add(new VisibleRow(tap.interactionTime(), "Pay As You Go, " + tapLocation(tap),
                         PomMoneyFormatter.tableCharge(movement.amount()), PomMoneyFormatter.balance(balance),
-                        false, false, Optional.empty(), tap.interactionTime(), true));
+                        false, false, Optional.empty(), tap.interactionTime()));
             }
             balance = balance.map(value -> value.minus(movement.amount()));
         }
@@ -339,11 +343,10 @@ public final class PomJourneyHistoryProjector {
             boolean capReducedCharge,
             boolean incomplete,
             Optional<Instant> journeyStart,
-            Instant groupLatestAt,
-            boolean collectedCredit
+            Instant groupLatestAt
     ) {
         VisibleRow(Instant occurredAt, String action, String chargeDisplay, String balanceDisplay, boolean capped) {
-            this(occurredAt, action, chargeDisplay, balanceDisplay, capped, false, Optional.empty(), occurredAt, false);
+            this(occurredAt, action, chargeDisplay, balanceDisplay, capped, false, Optional.empty(), occurredAt);
         }
 
         VisibleRow(Instant occurredAt, String action, String chargeDisplay, String balanceDisplay) {
@@ -352,17 +355,17 @@ public final class PomJourneyHistoryProjector {
 
         VisibleRow withCap(boolean capped) {
             return new VisibleRow(occurredAt, action, chargeDisplay, balanceDisplay, capped, incomplete,
-                    journeyStart, groupLatestAt, collectedCredit);
+                    journeyStart, groupLatestAt);
         }
 
         VisibleRow withIncomplete(boolean value) {
             return new VisibleRow(occurredAt, action, chargeDisplay, balanceDisplay, capReducedCharge, value,
-                    journeyStart, groupLatestAt, collectedCredit);
+                    journeyStart, groupLatestAt);
         }
 
         VisibleRow inJourney(Instant start, Instant latest) {
             return new VisibleRow(occurredAt, action, chargeDisplay, balanceDisplay, capReducedCharge, incomplete,
-                    Optional.of(start), latest, collectedCredit);
+                    Optional.of(start), latest);
         }
     }
 
@@ -384,19 +387,19 @@ public final class PomJourneyHistoryProjector {
         private final Instant touchInTime;
         private final Optional<Money> preJourneyBalance;
         private final List<VisibleRow> segmentRows = new ArrayList<>();
-        private Instant latestInteractionTime;
+        private FirmwareTapRecord lastRecord;
         private Optional<Money> latestBalance;
         private Money journeyMovement;
         private boolean capReducedCharge;
         private boolean open = true;
 
-        private JourneySegment(String origin, Instant touchInTime, Optional<Money> touchInBalance,
+        private JourneySegment(String origin, FirmwareTapRecord touchIn, Optional<Money> touchInBalance,
                                Money entryMovement, LinkedParts parts) {
             this.origin = origin;
-            this.touchInTime = touchInTime;
+            this.touchInTime = touchIn.interactionTime();
             this.journeyMovement = parts.movement.plus(entryMovement);
             this.preJourneyBalance = touchInBalance.map(balance -> balance.minus(journeyMovement));
-            this.latestInteractionTime = touchInTime;
+            this.lastRecord = touchIn;
             this.latestBalance = touchInBalance;
             this.segmentRows.addAll(parts.rows);
         }
@@ -414,7 +417,7 @@ public final class PomJourneyHistoryProjector {
 
         void add(FirmwareTapRecord record) {
             journeyMovement = journeyMovement.plus(balanceChange(record));
-            latestInteractionTime = record.interactionTime();
+            lastRecord = record;
             latestBalance = record.resultingBalance();
         }
 
@@ -459,14 +462,14 @@ public final class PomJourneyHistoryProjector {
             List<VisibleRow> displayRows = new ArrayList<>(segmentRows);
             if (open) {
                 displayRows.add(new VisibleRow(
-                        latestInteractionTime,
+                        lastRecord.interactionTime(),
                         active ? origin : origin + " to [No touch-out]",
                         "",
                         PomMoneyFormatter.balance(latestBalance)
                 ).withIncomplete(!active));
             }
             List<VisibleRow> result = new ArrayList<>(displayRows.size());
-            for (int index = 0; index < displayRows.size(); index++) {
+            for (int index = displayRows.size() - 1; index >= 0; index--) {
                 VisibleRow row = displayRows.get(index);
                 boolean latest = index == displayRows.size() - 1;
                 result.add(new VisibleRow(
@@ -475,7 +478,7 @@ public final class PomJourneyHistoryProjector {
                         PomMoneyFormatter.tableCharge(latest ? journeyMovement : Money.ZERO),
                         latest ? PomMoneyFormatter.balance(latestBalance) : PomMoneyFormatter.balance(preJourneyBalance),
                         latest && capReducedCharge
-                ).withIncomplete(row.incomplete()).inJourney(touchInTime, latestInteractionTime));
+                ).withIncomplete(row.incomplete()).inJourney(touchInTime, lastRecord.interactionTime()));
             }
             return result;
         }
