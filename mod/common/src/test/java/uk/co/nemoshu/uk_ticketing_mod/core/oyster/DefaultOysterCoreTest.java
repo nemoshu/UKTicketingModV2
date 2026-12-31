@@ -9,6 +9,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.DeviceId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.DiscountEntitlement;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.FulInstructionId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.Money;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.PeakStatus;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.RailwayClock;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.StationId;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.TransportMode;
@@ -16,6 +17,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.TravelcardEntitlement;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.Zone;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.DefaultFareFinderCore;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataJsonCodec;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareDataSnapshot;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareFinderCore;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.JsonFareDataRepository;
@@ -1529,6 +1531,56 @@ class DefaultOysterCoreTest {
         assertEquals(Money.ofPence(90), assessment.committedFareAfter());
         assertEquals(touchIn.journeyChainId().orElseThrow(), assessment.journeyChainId());
         assertEquals(TEN_AM, assessment.journeyStartedAt());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "Morning | Rail, A, A, true",
+            "First;Second, A, A, true",
+            "Morning, 'A, West', 'A, West', true",
+            "Morning, 'A, West', A, false",
+            "Morning, 'A, West', West, false",
+            "Morning, 'A|West;南', 'A|West;南', true",
+            "Morning, *, A, false",
+            "Morning, *, *, true",
+            "Morning, 'A,B', A%2CB, false",
+            "Morning, A%2CB, 'A,B', false",
+            "Morning, ' A ', A, false",
+            "Morning, ' A ', ' A ', true"
+    })
+    void capRulesMatchWholeIdentifiers(String ruleId, String restriction, String origin, boolean eligible) {
+        var data = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        data.remove("travelcardProducts");
+        data.add("capLevels", JsonParser.parseString("""
+                [{"capIdentity":"all_day","zones":[1,2],"discount":"adult","amountPence":100}]
+                """));
+        for (String station : List.of(restriction, origin).stream().distinct().toList()) {
+            if (!station.equals("A")) {
+                var row = JsonParser.parseString("{\"zones\":[2]}").getAsJsonObject();
+                row.addProperty("id", station);
+                row.addProperty("name", "Station " + station);
+                data.getAsJsonArray("stations").add(row);
+            }
+        }
+        for (var element : data.getAsJsonArray("capIdentities")) {
+            var identity = element.getAsJsonObject();
+            if (identity.get("id").getAsString().equals("all_day")) {
+                var rule = identity.getAsJsonArray("applicabilityRules").get(0).getAsJsonObject();
+                rule.addProperty("id", ruleId);
+                var origins = new JsonArray();
+                origins.add(restriction);
+                rule.add("originStations", origins);
+            }
+        }
+        var fares = fareFinder(new FareDataJsonCodec().decodeStrictAdminSubmission(data));
+        var result = new OysterCapCalculator().apply(fares, card(5000), TEN_AM, DiscountEntitlement.ADULT,
+                TransportMode.RAIL, PeakStatus.OFF_PEAK, Optional.of(new StationId(origin)),
+                Money.ZERO, Money.ofPence(390), Optional.of(new Zone(2)));
+        assertEquals(Money.ofPence(eligible ? 100 : 390), result.incrementalCharge());
+        assertEquals(eligible ? 1 : 0, result.capLedgers().size());
+        if (eligible) {
+            assertEquals(Money.ofPence(100), result.capLedgers().get(0).spentTotal());
+        }
     }
 
     @Test

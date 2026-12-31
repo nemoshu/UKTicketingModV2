@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 public final class DefaultFareFinderCore implements FareFinderCore {
     private final FareDataRepository repository;
@@ -360,6 +361,7 @@ public final class DefaultFareFinderCore implements FareFinderCore {
         metadata.put("zones", zones.numbers().toString());
         metadata.put("applicabilityWindows", capWindows(windows));
         metadata.put("applicabilityDetails", capApplicabilityDetails(windows, index));
+        metadata.put(CapRuleIdentifiers.ENCODING_KEY, CapRuleIdentifiers.ENCODING);
         metadata.put("applicabilityRules", capApplicabilityRules(windows, index));
         metadata.put("eligibleJourneys", eligibleJourneys(windows));
         return new QueryResult<>(List.of(new Candidate<>(amount, metadata)));
@@ -1096,7 +1098,7 @@ public final class DefaultFareFinderCore implements FareFinderCore {
     private static String capApplicabilityRules(List<CapApplicabilityWindow> windows, FareDataIndex index) {
         List<String> values = new ArrayList<>();
         for (CapApplicabilityWindow window : windows) {
-            values.add(window.ruleId()
+            values.add(CapRuleIdentifiers.encode(window.ruleId())
                     + "|" + window.startRailwayTime()
                     + "|" + window.endRailwayTime()
                     + "|" + sortedValues(window.farePeakStatuses())
@@ -1116,7 +1118,7 @@ public final class DefaultFareFinderCore implements FareFinderCore {
 
     private static String capOrigins(CapApplicabilityWindow window, FareDataIndex index) {
         TreeSet<String> values = capOriginIds(window, index);
-        return values.isEmpty() ? "*" : String.join(",", values);
+        return values.isEmpty() ? "*" : values.stream().map(CapRuleIdentifiers::encode).collect(Collectors.joining(","));
     }
 
     private static TreeSet<String> capOriginIds(CapApplicabilityWindow window, FareDataIndex index) {
