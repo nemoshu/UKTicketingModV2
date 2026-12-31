@@ -257,13 +257,9 @@ public final class WebTicketingServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         String path = path(request);
-        // A rejected identifier must leave the session file unchanged, including when
-        // rendering the error page performs another administrator lookup.
-        if (path.startsWith("/admin/fare-data/drafts/") || switch (path) {
-            case "/admin/travelcards", "/admin/concessions", "/admin/bus-routes", "/admin/tram-stops",
-                    "/admin/devices", "/admin/gateline-linkages", "/admin/configuration/import" -> true;
-            default -> false;
-        }) {
+        // Failed identifier checks and dependency refusals must also preserve the session
+        // when rendering the error page requires a second administrator lookup.
+        if (deferSessionRenewal(path)) {
             AdminSubmission submission = new AdminSubmission(request);
             dispatchPost(submission, response, path);
             if (submission.authenticated != null && response.getStatus() < 400) {
@@ -272,6 +268,21 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         dispatchPost(request, response, path);
+    }
+
+    private static boolean deferSessionRenewal(String path) {
+        if (path.startsWith("/admin/fare-data/drafts/")) {
+            return true;
+        }
+        if (path.endsWith("/delete")) {
+            return path.startsWith("/admin/devices/") || path.startsWith("/admin/gateline-linkages/")
+                    || path.startsWith("/admin/bus-routes/") || path.startsWith("/admin/tram-stops/");
+        }
+        return switch (path) {
+            case "/admin/travelcards", "/admin/concessions", "/admin/bus-routes", "/admin/tram-stops",
+                    "/admin/devices", "/admin/gateline-linkages", "/admin/configuration/import" -> true;
+            default -> false;
+        };
     }
 
     private static final class AdminSubmission extends HttpServletRequestWrapper {
