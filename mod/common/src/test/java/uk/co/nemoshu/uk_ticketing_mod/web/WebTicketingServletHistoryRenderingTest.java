@@ -140,7 +140,8 @@ final class WebTicketingServletHistoryRenderingTest {
         var credit = new BackOfficeHistoryItem("credit", at.minusSeconds(86400), LocalDate.parse("2026-06-16"),
                 "Tuesday, 16 June 2026", "10:10", "Topped up, Alpha Central", "+£10.00", "£50.00", List.of());
         String html = new HtmlTemplateRenderer().renderWithTrustedHtml("customer-history.html", Map.of(
-                "cardNumber", "synthetic-preview", "message", "", "fromDate", "2026-06-10", "untilDate", "2026-06-17",
+                "cardNumber", "synthetic-preview", "cardUrlPart", "synthetic-preview",
+                "message", "", "fromDate", "2026-06-10", "untilDate", "2026-06-17",
                 "minDate", "2026-04-22", "maxDate", "2026-06-17"), Map.of(
                 "periodOptions", "<option value=\"recent\" selected>Last seven days</option><option value=\"custom\">Custom date range</option>",
                 "historyRows", render(List.of(capped, incomplete, credit))));

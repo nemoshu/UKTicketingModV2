@@ -8,11 +8,11 @@
 </head>
 <body>
 <main class="shell">
-    <p><a href="/customer/cards/{{cardNumber}}">Card {{cardNumber}}</a></p>
+    <p><a href="/customer/cards/{{cardUrlPart}}">Card {{cardNumber}}</a></p>
     <h1>Top up</h1>
     <p class="message" role="status" aria-live="polite">{{message}}</p>
     <p class="muted">This queues a top-up. Afterwards, present the card at a barrier or validator to add it to the card.</p>
-    <form class="form" method="post" action="/customer/cards/{{cardNumber}}/top-up">
+    <form class="form" method="post" action="/customer/cards/{{cardUrlPart}}/top-up">
         <input type="hidden" name="_csrf" value="{{csrf}}">
         <label>Amount
             <select name="amountPence" required>

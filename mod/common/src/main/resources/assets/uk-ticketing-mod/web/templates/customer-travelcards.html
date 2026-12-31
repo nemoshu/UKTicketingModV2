@@ -8,11 +8,11 @@
 </head>
 <body>
 <main class="shell">
-    <p><a href="/customer/cards/{{cardNumber}}">Card {{cardNumber}}</a></p>
+    <p><a href="/customer/cards/{{cardUrlPart}}">Card {{cardNumber}}</a></p>
     <h1>Travelcards</h1>
     <p class="message" role="status" aria-live="polite">{{message}}</p>
     <p class="muted">This queues a Travelcard. Afterwards, present the card at a barrier or validator to load it onto the card.</p>
-    <form class="form" method="post" action="/customer/cards/{{cardNumber}}/travelcards">
+    <form class="form" method="post" action="/customer/cards/{{cardUrlPart}}/travelcards">
         <input type="hidden" name="_csrf" value="{{csrf}}">
         <label>Product
             <select name="productId" required>
