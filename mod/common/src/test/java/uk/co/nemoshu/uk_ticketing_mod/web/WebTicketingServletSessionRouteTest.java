@@ -58,6 +58,72 @@ final class WebTicketingServletSessionRouteTest {
     }
 
     @Test
+    void fareTableReportsEveryIndependentErrorAndKeepsWithdrawnScaleForCorrection() throws Exception {
+        var world = new WorldTicketingDirectory(folder);
+        new JsonFareDataSnapshotStore(world.fareDataDirectory()).publish(FareDataFixtures.BASE_SNAPSHOT);
+        var services = new WebTicketingServices(world);
+        var drafts = services.adminFareDataDraftService();
+        var draft = drafts.createDraftFromSnapshot("2026-01-01", "Fare checks", Instant.now());
+        String id = draft.draftId();
+        String scale = drafts.draftFareScales(id).get(0).fareScaleId();
+        assertTrue(drafts.upsertFareScale(id, "old", "Previous", "CURRENT_Z1_9", Instant.now()).accepted());
+        var account = services.adminAccountManagementService().createAdminAccount("root", "test-passphrase", Instant.now());
+        var session = services.sessionService().create(PrincipalType.ADMIN, account.adminId(), Instant.now());
+        String cookie = WebSessionService.COOKIE_NAME + "=" + session.sessionId();
+        var server = WebTicketingServer.createServer(new InetSocketAddress("127.0.0.1", 0));
+        var context = new ServletContextHandler(ServletContextHandler.NO_SESSIONS);
+        WebTicketingServer.configureFormHandling(context);
+        context.addServlet(new ServletHolder(new WebTicketingServlet(services)), "/*");
+        server.setHandler(context);
+        try {
+            server.start();
+            String url = "http://127.0.0.1:" + ((ServerConnector) server.getConnectors()[0]).getLocalPort()
+                    + "/admin/fare-data/drafts/" + id + "/fare-table";
+            var client = HttpClient.newHttpClient();
+            assertTrue(request(client, url, cookie, null).body().contains("value=\"old\""));
+            assertTrue(drafts.deleteFareScale(id, "old", Instant.now()).accepted());
+            var before = storedFiles();
+            var controls = List.of("zones", "amount-pounds", "new-discount-id", "fare-scale", "peak-status");
+            var conflict = request(client, url, cookie, "_csrf=" + session.csrfToken()
+                    + "&zone=1&amountPounds=3.99&peakStatus=PEAK&fareScaleId=" + scale
+                    + "&discountMode=new&discountSelection=adult&newDiscountId=" + "d".repeat(257));
+            assertEquals(400, conflict.statusCode());
+            assertTrue(conflict.body().contains("not both"));
+            assertTrue(conflict.body().contains("at most 256"));
+            assertEquals(before, storedFiles());
+            for (int mask = 31; mask >= 0; mask--) {
+                String discount = "d".repeat((mask & 4) == 0 ? 256 : 257);
+                String selected = (mask & 8) == 0 ? scale : "old";
+                String peak = (mask & 16) == 0 ? "PEAK" : "OTHER";
+                String price = (mask & 2) == 0 ? "3.99" : "3.999";
+                String form = "_csrf=" + session.csrfToken() + ((mask & 1) == 0 ? "&zone=1" : "")
+                        + "&discountMode=new&newDiscountId=" + discount + "&fareScaleId=" + selected
+                        + "&peakStatus=" + peak + "&amountPounds=" + price;
+                var response = request(client, url, cookie, form);
+                if (mask == 0) {
+                    assertEquals(303, response.statusCode());
+                    break;
+                }
+                assertEquals(400, response.statusCode());
+                assertEquals(before, storedFiles());
+                String html = response.body();
+                for (int i = 0; i < controls.size(); i++) {
+                    String control = controls.get(i);
+                    assertEquals((mask & (1 << i)) != 0, html.contains("href=\"#fare-table-" + control + "\""),
+                            mask + " " + control);
+                }
+                assertTrue(html.contains("value=\"" + selected + "\" selected"));
+                assertTrue(html.contains("value=\"" + peak + "\" selected"));
+                assertTrue(html.contains("value=\"" + discount + "\""));
+                assertTrue(html.contains("value=\"" + price + "\""));
+            }
+        } finally {
+            server.stop();
+            server.destroy();
+        }
+    }
+
+    @Test
     void identifierRefusalsKeepAllFilesIncludingSessionAndSuccessfulRetryRenews() throws Exception {
         WorldTicketingDirectory world = new WorldTicketingDirectory(folder);
         new JsonFareDataSnapshotStore(world.fareDataDirectory()).publish(FareDataFixtures.BASE_SNAPSHOT);

@@ -4552,13 +4552,6 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         GuidedFareTableSubmission submission = guidedFareTableSubmission(request);
-        if (!submission.messages().isEmpty()) {
-            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            renderAdminFareDataDraftFareTable(
-                    response, context.get(), draft.get(), "", submission.messages(), submission.formValues()
-            );
-            return;
-        }
         AdminSubmissionResult<AdminFareDataDraftFareTableEntry> result = services.adminFareDataDraftService().upsertFareTableEntry(
                 draftId,
                 param(request, "rowKey"),
@@ -4567,7 +4560,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 submission.discount(),
                 param(request, "peakStatus"),
                 submission.amountPence(),
-                Instant.now()
+                Instant.now(),
+                submission.messages()
         );
         if (!result.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -6143,6 +6137,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("peakSelected", formValues.selectedAttribute("peakStatus", "PEAK")),
                 Map.entry("offPeakSelected", formValues.selectedAttribute("peakStatus", "OFF_PEAK"))
         ), Map.ofEntries(
+                Map.entry("previousPeak", messages.stream().anyMatch(error -> error.path().equals("peakStatus"))
+                        ? unavailableOption(formValues.value("peakStatus")) : ""),
                 Map.entry("fareTableEntries", adminFareDataDraftFareTableEntriesFragment(
                         draft.draftId(),
                         entries
@@ -7810,6 +7806,17 @@ public final class WebTicketingServlet extends HttpServlet {
             messages.add(AdminValidationMessage.error("discount", "Choose a discount entitlement input mode."));
         }
 
+        // Conflicting choices still have independently checkable identifier lengths.
+        if (discount.isEmpty()) {
+            for (String candidate : List.of(discountSelection, newDiscountId)) {
+                try {
+                    AdminRouteIdentifiers.checked("discount", "Identifier", candidate);
+                } catch (IllegalArgumentException exception) {
+                    messages.add(AdminValidationMessage.error("discount", exception.getMessage(), candidate));
+                }
+            }
+        }
+
         String amountPounds;
         String amountPence;
         if (guidedSubmission) {
@@ -9128,11 +9135,20 @@ public final class WebTicketingServlet extends HttpServlet {
         return html.append("</tbody></table>").toString();
     }
 
+    private static String unavailableOption(String value) {
+        String escaped = HtmlTemplateRenderer.escape(value);
+        return "<option value=\"" + escaped + "\" selected>" + escaped + " (unavailable)</option>";
+    }
+
     private static String adminFareDataDraftFareScaleOptionsFragment(
             List<AdminFareDataDraftFareScale> fareScales,
             String selectedFareScaleId
     ) {
         StringBuilder html = new StringBuilder();
+        if (!selectedFareScaleId.isBlank()
+                && fareScales.stream().noneMatch(row -> row.fareScaleId().equals(selectedFareScaleId))) {
+            html.append(unavailableOption(selectedFareScaleId));
+        }
         for (AdminFareDataDraftFareScale fareScale : fareScales) {
             html.append("<option value=\"")
                     .append(HtmlTemplateRenderer.escape(fareScale.fareScaleId()))
@@ -9260,6 +9276,10 @@ public final class WebTicketingServlet extends HttpServlet {
             String selectedDiscount
     ) {
         StringBuilder html = new StringBuilder();
+        if (!selectedDiscount.isBlank()
+                && options.stream().noneMatch(row -> row.value().equals(selectedDiscount))) {
+            html.append(unavailableOption(selectedDiscount));
+        }
         for (AdminFareDiscountOption option : options) {
             html.append("<option value=\"")
                     .append(HtmlTemplateRenderer.escape(option.value()))

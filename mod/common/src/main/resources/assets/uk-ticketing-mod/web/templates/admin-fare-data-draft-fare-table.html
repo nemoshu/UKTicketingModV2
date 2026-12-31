@@ -61,6 +61,7 @@
             </fieldset>
             <label>Peak status
                 <select id="fare-table-peak-status" name="peakStatus" {{peakStatusAttributes}} required>
+                    {{previousPeak}}
                     <option value="PEAK" {{peakSelected}}>Peak</option>
                     <option value="OFF_PEAK" {{offPeakSelected}}>Off peak</option>
                 </select>

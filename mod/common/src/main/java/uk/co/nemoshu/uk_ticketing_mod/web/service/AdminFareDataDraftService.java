@@ -1658,6 +1658,22 @@ public final class AdminFareDataDraftService {
             String amountPenceText,
             Instant now
     ) {
+        return upsertFareTableEntry(draftId, originalRowKey, zonesText, fareScaleId, discount, peakStatusText,
+                amountPenceText, now, List.of());
+    }
+
+    // A parsing error rules out saving, but other fields still need their independent checks.
+    public AdminSubmissionResult<AdminFareDataDraftFareTableEntry> upsertFareTableEntry(
+            String draftId,
+            String originalRowKey,
+            String zonesText,
+            String fareScaleId,
+            String discount,
+            String peakStatusText,
+            String amountPenceText,
+            Instant now,
+            List<AdminValidationMessage> inputErrors
+    ) {
         AdminFormValues formValues = fareTableEntryFormValues(
                 originalRowKey,
                 zonesText,
@@ -1666,24 +1682,27 @@ public final class AdminFareDataDraftService {
                 peakStatusText,
                 amountPenceText
         );
-        List<AdminValidationMessage> messages = new ArrayList<>();
+        List<AdminValidationMessage> messages = new ArrayList<>(inputErrors);
         AdminRouteIdentifiers.checkForm(formValues, messages, "fareScaleId", "discount");
         ZoneSet zones = null;
-        try {
-            zones = parseZoneSet(zonesText);
-        } catch (IllegalArgumentException exception) {
-            messages.add(AdminValidationMessage.error("zones", exception.getMessage(), zonesText));
+        if (inputErrors.stream().noneMatch(error -> error.path().equals("zones"))) {
+            try {
+                zones = parseZoneSet(zonesText);
+            } catch (IllegalArgumentException exception) {
+                messages.add(AdminValidationMessage.error("zones", exception.getMessage(), zonesText));
+            }
         }
         String normalisedFareScaleId = normalised(fareScaleId);
         String normalisedDiscount = normalised(discount);
         if (normalisedFareScaleId.isBlank()) {
             messages.add(AdminValidationMessage.error("fareScaleId", "Fare scale is required.", fareScaleId));
         }
-        if (normalisedDiscount.isBlank()) {
+        if (normalisedDiscount.isBlank() && inputErrors.stream().noneMatch(error -> error.path().equals("discount"))) {
             messages.add(AdminValidationMessage.error("discount", "Discount entitlement is required.", discount));
         }
         PeakStatus peakStatus = parsePeakStatus(peakStatusText, messages);
-        Money amount = parseMoneyPence(amountPenceText, "amountPence", messages);
+        Money amount = inputErrors.stream().anyMatch(error -> error.path().equals("amountPounds"))
+                ? null : parseMoneyPence(amountPenceText, "amountPence", messages);
         if (!normalisedFareScaleId.isBlank()) {
             Set<String> knownFareScales = draftFareScales(draftId).stream()
                     .map(AdminFareDataDraftFareScale::fareScaleId)
