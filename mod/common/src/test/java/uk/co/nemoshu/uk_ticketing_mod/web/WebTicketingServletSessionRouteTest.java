@@ -6,7 +6,12 @@ import org.eclipse.jetty.servlet.ServletContextHandler;
 import org.eclipse.jetty.servlet.ServletHolder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import uk.co.nemoshu.uk_ticketing_mod.core.common.RouteId;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.JsonFareDataSnapshotStore;
+import uk.co.nemoshu.uk_ticketing_mod.core.firmware.BusJourneyContext;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceForm;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.block.entity.ValidationDeviceMode;
+import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.ValidationDeviceConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.WorldTicketingDirectory;
 import uk.co.nemoshu.uk_ticketing_mod.testing.FareDataFixtures;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.PrincipalType;
@@ -23,6 +28,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.Map;
 import java.util.TreeMap;
@@ -131,6 +137,76 @@ final class WebTicketingServletSessionRouteTest {
             assertEquals(303, request(client, base + "/admin/bus-routes", cookie, csrf + form).statusCode());
             var current = services.sessionService().readValid(session.sessionId(), Instant.now()).orElseThrow();
             assertTrue(current.lastSeenAt().isAfter(session.lastSeenAt()));
+        } finally {
+            server.stop();
+            server.destroy();
+        }
+    }
+
+    @Test
+    void refusedRemovalsPreserveEveryFileAndSuccessfulRetryRenews() throws Exception {
+        var world = new WorldTicketingDirectory(folder);
+        new JsonFareDataSnapshotStore(world.fareDataDirectory()).publish(FareDataFixtures.BASE_SNAPSHOT);
+        var services = new WebTicketingServices(world);
+        var catalogue = services.surfaceTransportAdminService();
+        catalogue.upsertBusRoute("route-1", "Route 1", true);
+        catalogue.upsertTramStop("tram-a", "Tram A", true);
+        var account = services.adminAccountManagementService().createAdminAccount("root", "test-passphrase", Instant.now());
+        Server server = WebTicketingServer.createServer(new InetSocketAddress("127.0.0.1", 0));
+        var context = new ServletContextHandler(ServletContextHandler.NO_SESSIONS);
+        WebTicketingServer.configureFormHandling(context);
+        context.addServlet(new ServletHolder(new WebTicketingServlet(services)), "/*");
+        server.setHandler(context);
+        try {
+            server.start();
+            String base = "http://127.0.0.1:" + ((ServerConnector) server.getConnectors()[0]).getLocalPort();
+            HttpClient client = HttpClient.newHttpClient();
+            String route = base + "/admin/bus-routes/route-1/delete";
+            String stop = base + "/admin/tram-stops/tram-a/delete";
+            String reader = base + "/admin/devices/bus-reader/delete";
+            String link = base + "/admin/gateline-linkages/tram-link/delete";
+            var session = services.sessionService().create(PrincipalType.ADMIN, account.adminId(), Instant.now().minusSeconds(60));
+            String cookie = WebSessionService.COOKIE_NAME + "=" + session.sessionId();
+            String csrf = "_csrf=" + session.csrfToken();
+
+            // The dependencies appear after the administrator opens the confirmations.
+            assertEquals(200, request(client, route, cookie, null).statusCode());
+            assertEquals(200, request(client, stop, cookie, null).statusCode());
+            services.validationDeviceConfigurationRepository().upsert(new ValidationDeviceConfiguration(
+                    "bus-reader", ValidationDeviceForm.BUS_READER, ValidationDeviceMode.BUS,
+                    Optional.empty(), "Bus reader", true,
+                    Optional.of(new BusJourneyContext("bus-1", new RouteId("route-1"), "driver", "journey"))));
+            services.gatelineAdminService().create("tram-link", "A", "tram-a", true);
+
+            var before = storedFiles();
+            String confirm = csrf + "&confirm=delete";
+            var busRefusal = request(client, route, cookie, confirm);
+            assertEquals(400, busRefusal.statusCode());
+            assertTrue(busRefusal.body().contains("bus-reader"));
+            assertEquals(before, storedFiles());
+            var tramRefusal = request(client, stop, cookie, confirm);
+            assertEquals(400, tramRefusal.statusCode());
+            assertTrue(tramRefusal.body().contains("tram-link"));
+            assertEquals(before, storedFiles());
+            for (String url : List.of(reader, link)) {
+                assertEquals(400, request(client, url, cookie, csrf).statusCode());
+                assertEquals(before, storedFiles(), url);
+            }
+
+            for (String url : List.of(reader, link, route, stop)) {
+                // Isolate each successful POST from any session activity on the confirmation GET.
+                assertEquals(200, request(client, url, cookie, null).statusCode());
+                var retry = services.sessionService().create(PrincipalType.ADMIN, account.adminId(), Instant.now().minusSeconds(60));
+                String retryCookie = WebSessionService.COOKIE_NAME + "=" + retry.sessionId();
+                String retryForm = "_csrf=" + retry.csrfToken() + "&confirm=delete";
+                assertEquals(303, request(client, url, retryCookie, retryForm).statusCode(), url);
+                var renewed = services.sessionService().readValid(retry.sessionId(), Instant.now()).orElseThrow();
+                assertTrue(renewed.lastSeenAt().isAfter(retry.lastSeenAt()), url);
+            }
+            assertTrue(catalogue.busRoutes().isEmpty());
+            assertTrue(catalogue.tramStops().isEmpty());
+            assertTrue(services.gatelineAdminService().linkages().isEmpty());
+            assertTrue(services.validationDeviceConfigurationRepository().find("bus-reader").isEmpty());
         } finally {
             server.stop();
             server.destroy();
