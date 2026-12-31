@@ -25,16 +25,21 @@ public record ValidationDeviceConfiguration(
         if (configurationNumber == null || configurationNumber.isBlank() || form == null || mode == null) {
             throw new IllegalArgumentException("validation device configuration required fields must be present");
         }
-        configurationNumber = configurationNumber.trim();
-        if (!configurationNumber.matches("[A-Za-z0-9_.-]+")) {
-            throw new IllegalArgumentException("configuration number must contain only letters, numbers, dots, underscores, and hyphens");
-        }
+        configurationNumber = normaliseNumber(configurationNumber);
         if (!mode.isAllowedFor(form)) {
             throw new IllegalArgumentException("mode is not valid for the selected device form");
         }
         stationId = stationId == null ? Optional.empty() : stationId;
         displayLabel = displayLabel == null ? "" : displayLabel.trim();
         busJourneyContext = busJourneyContext == null ? Optional.empty() : busJourneyContext;
+    }
+
+    public static String normaliseNumber(String configurationNumber) {
+        configurationNumber = configurationNumber.trim();
+        if (!configurationNumber.matches("[A-Za-z0-9_.-]+")) {
+            throw new IllegalArgumentException("configuration number must contain only letters, numbers, dots, underscores, and hyphens");
+        }
+        return configurationNumber;
     }
 
     public DeviceClass effectiveDeviceClass() {

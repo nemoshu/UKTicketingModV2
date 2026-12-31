@@ -54,6 +54,34 @@ final class AdminConfigurationBundleServiceTest {
     private Path directory;
 
     @Test
+    void previewReportsIndependentPolicyAndDocumentErrorsWithoutAssumingMissingRows() {
+        Fixture target = fixture("independent");
+        UUID admin = UUID.randomUUID();
+        target.validationDeviceConfigurationRepository().upsert(new ValidationDeviceConfiguration(
+                "bus-7", ValidationDeviceForm.BUS_READER, ValidationDeviceMode.BUS, Optional.empty(),
+                "Bus 7", true,
+                Optional.of(new BusJourneyContext("bus-7", new RouteId("route-1"), "driver", "journey"))
+        ));
+        String document = """
+                {"schemaVersion":99, "unexpected":true, "exportedAt":"wrong",
+                 "administratorAccounts":[], "busRoutes":[]}
+                """;
+        var result = target.bundleService().previewImport(document, admin, NOW);
+        assertFalse(result.accepted());
+        assertEquals(List.of("bundle.unexpected", "bundle.schemaVersion", "bundle.exportedAt",
+                        "administratorAccounts", "validationDevices"),
+                result.messages().stream().map(AdminValidationMessage::path).toList());
+        assertTrue(result.preservedFormValues().value("bundleJson").contains("unexpected"));
+
+        var incomplete = target.bundleService().previewImport(document.replace("[]", "[null]"), admin, NOW);
+        String errors = messages(incomplete.messages());
+        assertTrue(errors.contains("administratorAccounts[0]"), errors);
+        assertTrue(errors.contains("busRoutes[0]"), errors);
+        assertFalse(errors.contains("remove the current administrator"), errors);
+        assertFalse(errors.contains("unknown bus route"), errors);
+    }
+
+    @Test
     void checksComponentsIndividuallyAndReportsSnapshotAndNestedRowPositionsTogether() {
         JsonObject snapshot = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
         snapshot.remove("travelcardProducts");

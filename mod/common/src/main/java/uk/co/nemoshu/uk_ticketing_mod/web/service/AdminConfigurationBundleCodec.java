@@ -37,6 +37,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -151,11 +152,13 @@ public final class AdminConfigurationBundleCodec {
     }
 
     public AdminSubmissionResult<AdminConfigurationBundle> decode(String rawJson) {
-        return decode(rawJson, List::of);
+        return decode(rawJson, List::of, (bundle, incomplete) -> List.of());
     }
 
     AdminSubmissionResult<AdminConfigurationBundle> decode(
-            String rawJson, Supplier<List<ValidationDeviceConfiguration>> retainedDevices
+            String rawJson,
+            Supplier<List<ValidationDeviceConfiguration>> retainedDevices,
+            BiFunction<AdminConfigurationBundle, Set<String>, List<AdminValidationMessage>> policy
     ) {
         List<AdminValidationMessage> messages = new ArrayList<>();
         AdminFormValues preservedValues = preservedFormValues(rawJson);
@@ -195,10 +198,7 @@ public final class AdminConfigurationBundleCodec {
         Optional<List<TramStopConfiguration>> tramStops = decodeTramStops(root, messages);
         Optional<GatelineProcessingSettings> gatelineSettings = decodeGatelineSettings(root, messages);
 
-        if (!messages.isEmpty()) {
-            return AdminSubmissionResult.rejected(messages, preservedValues);
-        }
-        return AdminSubmissionResult.accepted(new AdminConfigurationBundle(
+        AdminConfigurationBundle bundle = new AdminConfigurationBundle(
                 exportedAt,
                 administratorAccounts,
                 fareDataSnapshots,
@@ -208,7 +208,26 @@ public final class AdminConfigurationBundleCodec {
                 tramStops,
                 validationDevices,
                 gatelineSettings
-        ));
+        );
+        // A malformed row may still stand for a referenced item. Only complete lists
+        // can establish absence. Independent checks on other sections still apply.
+        Set<String> incomplete = new HashSet<>();
+        checkCompleteness(root, "administratorAccounts", administratorAccounts, incomplete);
+        checkCompleteness(root, "busRoutes", busRoutes, incomplete);
+        checkCompleteness(root, "tramStops", tramStops, incomplete);
+        messages.addAll(policy.apply(bundle, Set.copyOf(incomplete)));
+        return messages.isEmpty() ? AdminSubmissionResult.accepted(bundle)
+                : AdminSubmissionResult.rejected(messages, preservedValues);
+    }
+
+    private static void checkCompleteness(
+            JsonObject root, String section, Optional<? extends List<?>> decoded, Set<String> incomplete
+    ) {
+        JsonElement source = root.get(section);
+        if (source != null && (!source.isJsonArray() || decoded.isEmpty()
+                || source.getAsJsonArray().size() != decoded.get().size())) {
+            incomplete.add(section);
+        }
     }
 
     public AdminFormValues preservedFormValues(String rawJson) {

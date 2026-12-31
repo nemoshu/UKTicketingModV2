@@ -90,6 +90,7 @@ import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeHistoryItem;
 import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeHistoryPeriod;
 import uk.co.nemoshu.uk_ticketing_mod.web.customer.BackOfficeHistoryView;
 import uk.co.nemoshu.uk_ticketing_mod.web.customer.CustomerCardSummary;
+import uk.co.nemoshu.uk_ticketing_mod.web.service.AdminFareDataDraftService;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.PublicCapQueryInput;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.PublicFareFinderInputService;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.AdminConfigurationBundleService.OmittedInterchange;
@@ -257,7 +258,7 @@ public final class WebTicketingServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         String path = path(request);
-        // Failed identifier checks and dependency refusals must also preserve the session
+        // A rejected administrator submission must preserve the session even
         // when rendering the error page requires a second administrator lookup.
         if (deferSessionRenewal(path)) {
             AdminSubmission submission = new AdminSubmission(request);
@@ -271,18 +272,7 @@ public final class WebTicketingServlet extends HttpServlet {
     }
 
     private static boolean deferSessionRenewal(String path) {
-        if (path.startsWith("/admin/fare-data/drafts/")) {
-            return true;
-        }
-        if (path.endsWith("/delete")) {
-            return path.startsWith("/admin/devices/") || path.startsWith("/admin/gateline-linkages/")
-                    || path.startsWith("/admin/bus-routes/") || path.startsWith("/admin/tram-stops/");
-        }
-        return switch (path) {
-            case "/admin/travelcards", "/admin/concessions", "/admin/bus-routes", "/admin/tram-stops",
-                    "/admin/devices", "/admin/gateline-linkages", "/admin/configuration/import" -> true;
-            default -> false;
-        };
+        return path.startsWith("/admin/") && !path.equals("/admin/login") && !path.equals("/admin/logout");
     }
 
     private static final class AdminSubmission extends HttpServletRequestWrapper {
@@ -921,19 +911,18 @@ public final class WebTicketingServlet extends HttpServlet {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
-        AdminFormValues formValues = adminAccountCreateFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "username", "Username",
-                "password", "Password"
-        ));
-        if (!validation.accepted()) {
+        String username = param(request, "username");
+        String password = param(request, "password");
+        AdminFormValues formValues = AdminFormValues.submittedBuilder().value("username", username).build();
+        var errors = services.adminAccountManagementService().checkNewAccount(username, password);
+        if (!errors.isEmpty()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            adminAccountNew(request, response, "", validation.messages(), validation.preservedFormValues());
+            adminAccountNew(request, response, "", errors, formValues);
             return;
         }
         try {
             WebAdminAccount account = services.adminAccountManagementService()
-                    .createAdminAccount(param(request, "username"), param(request, "password"), Instant.now());
+                    .createAdminAccount(username, password, Instant.now());
             redirect(request, response, "/admin/accounts/" + urlPart(account.adminId().toString()));
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -1004,17 +993,15 @@ public final class WebTicketingServlet extends HttpServlet {
         if (account.isEmpty()) {
             return;
         }
-        AdminFormValues formValues = adminAccountPasswordFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "password", "New password"
-        ));
-        if (!validation.accepted()) {
+        String password = param(request, "password");
+        if (password.isBlank()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            renderAdminAccountDetail(response, context.get(), account.get(), "", validation.messages());
+            renderAdminAccountDetail(response, context.get(), account.get(), "",
+                    List.of(AdminValidationMessage.error("password", "New password is required.")));
             return;
         }
         try {
-            services.adminAccountManagementService().resetCredentials(adminId.get(), param(request, "password"));
+            services.adminAccountManagementService().resetCredentials(adminId.get(), password);
             redirect(request, response, "/admin/accounts/" + urlPart(adminId.get()));
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -1321,9 +1308,14 @@ public final class WebTicketingServlet extends HttpServlet {
         if (context.isEmpty()) {
             return;
         }
-        List<OmittedInterchange> omitted = services.adminConfigurationBundleService().exportOmissions();
+        renderExportConfirmation(response, context.get(), message, services.adminConfigurationBundleService().exportOmissions());
+    }
+
+    private void renderExportConfirmation(
+            HttpServletResponse response, AdminContext context, String message, List<OmittedInterchange> omitted
+    ) throws IOException {
         renderHtml(response, "admin-configuration-export-confirm.html", Map.of(
-                "csrf", context.get().session().csrfToken(),
+                "csrf", context.session().csrfToken(),
                 "omissionCheck", omissionCheck(omitted),
                 "message", message
         ), Map.of("omissionNotice", omissionNotice(omitted)));
@@ -1371,18 +1363,23 @@ public final class WebTicketingServlet extends HttpServlet {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
+        String reviewed = param(request, "omissionCheck");
+        String changed = "The list of omitted interchanges has changed. Review the export and confirm again.";
         if (!actionConfirmed(request, "export")) {
+            List<OmittedInterchange> omitted = services.adminConfigurationBundleService().exportOmissions();
+            String message = "Confirm export to download the full configuration bundle.";
+            if (!omissionCheck(omitted).equals(reviewed)) {
+                message += " " + changed;
+            }
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            adminConfigurationExportConfirmation(request, response, "Confirm export to download the full configuration bundle.");
+            renderExportConfirmation(response, context.get(), message, omitted);
             return;
         }
-        String reviewed = param(request, "omissionCheck");
         Optional<String> export = services.adminConfigurationBundleService().exportBundle(
                 Instant.now(), omitted -> omissionCheck(omitted).equals(reviewed));
         if (export.isEmpty()) {
             response.setStatus(HttpServletResponse.SC_CONFLICT);
-            adminConfigurationExportConfirmation(request, response,
-                    "The list of omitted interchanges has changed. Review the export and confirm again.");
+            adminConfigurationExportConfirmation(request, response, changed);
             return;
         }
         response.setContentType("application/json; charset=UTF-8");
@@ -3044,29 +3041,11 @@ public final class WebTicketingServlet extends HttpServlet {
             AdminFareDataDraftRouteCandidate candidate,
             DraftRouteEvidenceEditorPath editorPath
     ) throws IOException {
-        int groupIndex;
-        try {
-            groupIndex = nonNegativeIndex(param(request, "requirementGroupIndex"));
-        } catch (IllegalArgumentException exception) {
-            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            renderAdminFareDataDraftRouteEvidence(
-                    response,
-                    context,
-                    draft,
-                    candidate,
-                    List.of(AdminValidationMessage.error(
-                            "requirementGroupIndex", "Evidence group is required.", param(request, "requirementGroupIndex")
-                    )),
-                    AdminFormValues.empty(),
-                    routeEvidenceRequirementFormValues(request)
-            );
-            return;
-        }
         AdminSubmissionResult<AdminFareDataDraftRouteEvidenceRequirement> result = services.adminFareDataDraftService()
                 .upsertRouteEvidenceRequirement(
                         editorPath.draftId(),
                         editorPath.candidateId(),
-                        groupIndex,
+                        param(request, "requirementGroupIndex"),
                         param(request, "originalRequirementGroupIndex"),
                         param(request, "originalRequirementIndex"),
                         param(request, "stationId"),
@@ -4552,13 +4531,6 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         GuidedFareTableSubmission submission = guidedFareTableSubmission(request);
-        if (!submission.messages().isEmpty()) {
-            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            renderAdminFareDataDraftFareTable(
-                    response, context.get(), draft.get(), "", submission.messages(), submission.formValues()
-            );
-            return;
-        }
         AdminSubmissionResult<AdminFareDataDraftFareTableEntry> result = services.adminFareDataDraftService().upsertFareTableEntry(
                 draftId,
                 param(request, "rowKey"),
@@ -4567,7 +4539,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 submission.discount(),
                 param(request, "peakStatus"),
                 submission.amountPence(),
-                Instant.now()
+                Instant.now(),
+                submission.messages()
         );
         if (!result.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
@@ -5100,7 +5073,7 @@ public final class WebTicketingServlet extends HttpServlet {
         String targetSnapshotId = formValues.submitted()
                 ? formValues.value("targetSnapshotId")
                 : services.adminFareDataDraftService().suggestedTargetSnapshotId(draft);
-        String validFrom = formValues.submitted() && !formValues.value("validFrom").isBlank()
+        String validFrom = formValues.submitted()
                 ? formValues.value("validFrom")
                 : summary.validFrom();
         String[] fields = {"targetSnapshotId", "validFrom"};
@@ -5316,13 +5289,7 @@ public final class WebTicketingServlet extends HttpServlet {
         AdminFormValues values = networkLinkFormValues(request);
         AdminSubmissionResult<?> result;
         if (checkbox(request, "delete")) {
-            if (!checkbox(request, "confirmed")) {
-                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                renderAdminFareDataDraftNetworkLinks(response, context.get(), draft.get(),
-                        List.of(AdminValidationMessage.error("delete", "Confirm deletion before removing the network item.")), values);
-                return;
-            }
-            result = services.adminFareDataDraftService().deleteNetworkLink(draftId, kind, param(request, "id"), Instant.now());
+            result = services.adminFareDataDraftService().deleteNetworkLink(draftId, values, Instant.now());
         } else if (kind.equals("serviceEdges")) {
             result = services.adminFareDataDraftService().upsertServiceEdge(
                     draftId, param(request, "edgeId"), param(request, "fromNodeId"), param(request, "toNodeId"),
@@ -5370,6 +5337,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("railwayDaySelected", window.isBlank() || window.equals("RAILWAY_DAY") ? "selected" : ""),
                 Map.entry("railwayWeekSelected", window.equals("RAILWAY_WEEK") ? "selected" : "")
         ), trustedWithFieldErrors(Map.of(
+                "previousAccountingWindow", previousOption(window, "RAILWAY_DAY", "RAILWAY_WEEK"),
                 "capRules", adminCapRulesFragment(
                         draft.draftId(), context.session().csrfToken(),
                         services.adminFareDataDraftService().draftCapRules(draft.draftId())
@@ -5386,25 +5354,8 @@ public final class WebTicketingServlet extends HttpServlet {
         Optional<AdminFareDataDraft> draft = services.adminFareDataDraftService().draft(draftId);
         if (draft.isEmpty()) { response.sendError(HttpServletResponse.SC_NOT_FOUND); return; }
         AdminFormValues values = capRuleFormValues(request); AdminSubmissionResult<?> result;
-        if (checkbox(request, "deleteRule")) {
-            if (!checkbox(request, "confirmed")) {
-                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                renderAdminFareDataDraftCapIdentities(response, context.get(), draft.get(),
-                        List.of(AdminValidationMessage.error("delete", "Confirm deletion before removing the cap rule.")), values);
-                return;
-            }
-            result = services.adminFareDataDraftService().deleteCapConfiguration(
-                    draftId, param(request, "identityId"), param(request, "overrideDate"),
-                    param(request, "ruleId"), false, Instant.now());
-        } else if (checkbox(request, "deleteIdentity")) {
-            if (!checkbox(request, "confirmed")) {
-                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                renderAdminFareDataDraftCapIdentities(response, context.get(), draft.get(),
-                        List.of(AdminValidationMessage.error("delete", "Confirm deletion before removing the cap identity.")), values);
-                return;
-            }
-            result = services.adminFareDataDraftService().deleteCapConfiguration(
-                    draftId, param(request, "identityId"), "", "", true, Instant.now());
+        if (checkbox(request, "deleteRule") || checkbox(request, "deleteIdentity")) {
+            result = services.adminFareDataDraftService().deleteCapConfiguration(draftId, values, Instant.now());
         } else {
             result = services.adminFareDataDraftService().upsertCapRule(
                     draftId, param(request, "identityId"), param(request, "accountingWindow"), checkbox(request, "zonal"),
@@ -5658,6 +5609,9 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("fixedAmountOverrideSelected",
                         formValues.selectedAttribute("pricingType", "FIXED_AMOUNT_OVERRIDE"))
         ), trustedWithFieldErrors(Map.of(
+                "previousPeakStatus", previousOption(formValues.value("peakStatus"), "PEAK", "OFF_PEAK"),
+                "previousPricingType", previousOption(
+                        formValues.value("pricingType"), "FARE_TABLE_REFERENCE", "FIXED_AMOUNT_OVERRIDE"),
                 "routePricingRows", adminFareDataDraftRoutePricingFragment(
                         draft.draftId(), services.adminFareDataDraftService().draftRoutePricing(draft.draftId())
                 ),
@@ -5709,6 +5663,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("generatedSelected", formValues.selectedAttribute("source", "GENERATED")),
                 Map.entry("manualSelected", formValues.selectedAttribute("source", "MANUAL"))
         ), trustedWithFieldErrors(Map.of(
+                "previousRoutingType", previousOption(formValues.value("routingType"), "DEFAULT", "ALTERNATIVE"),
+                "previousSource", previousOption(formValues.value("source"), "OPERATOR_TABLE", "GENERATED", "MANUAL"),
                 "routeCandidates", adminFareDataDraftRouteCandidatesFragment(
                         draft.draftId(),
                         services.adminFareDataDraftService().draftRouteCandidates(draft.draftId())
@@ -5790,6 +5746,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("tramEligibleTravelcardZones",
                         policyFormValues.value("tramEligibleTravelcardZones"))
         ), trustedWithFieldErrors(Map.of(
+                "previousMode", previousOption(fareFormValues.value("mode"), "BUS", "TRAM"),
                 "busTramFares", adminFareDataDraftBusTramFaresFragment(
                         draft.draftId(), services.adminFareDataDraftService().draftBusTramFares(draft.draftId())
                 )
@@ -5816,6 +5773,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("sundayHolidaySelected",
                         formValues.selectedAttribute("timeCategory", "SUNDAY_PUBLIC_HOLIDAY"))
         ), trustedWithFieldErrors(Map.of(
+                "previousTimeCategory", previousOption(
+                        formValues.value("timeCategory"), "WEEKDAY_DAYTIME", "WEEKDAY_EVENING_SATURDAY", "SUNDAY_PUBLIC_HOLIDAY"),
                 "overrides", adminFareDataDraftMjtOverridesFragment(
                         draft.draftId(), services.adminFareDataDraftService().draftMjtOverrides(draft.draftId())),
                 "originStationOptions", adminFareDataDraftStationOptionsFragment(
@@ -5891,7 +5850,13 @@ public final class WebTicketingServlet extends HttpServlet {
                         formValues.checkedAttribute("requireObservableEvidenceForAlternativeFare", true)),
                 Map.entry("collapseEquivalentChecked",
                         formValues.checkedAttribute("collapseEquivalentFareCandidates", true))
-        ), trustedWithFieldErrors(Map.of(), errors, fields));
+        ), trustedWithFieldErrors(Map.of(
+                "previousDefaultPathStrategy", previousOption(formValues.value("defaultPathStrategy"), "LOWEST_WEIGHT"),
+                "previousAlternativePathStrategy", previousOption(
+                        formValues.value("alternativePathStrategy"), "BOUNDED_K_SHORTEST"),
+                "previousReasonablenessStrategy", previousOption(
+                        formValues.value("reasonablenessStrategy"), "CONFIGURED_BOUNDS")
+        ), errors, fields));
     }
 
     private void renderAdminFareDataDraftMjtExtraChunks(
@@ -5949,6 +5914,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("peakSelected", formValues.selectedAttribute("peakStatus", "PEAK")),
                 Map.entry("offPeakSelected", formValues.selectedAttribute("peakStatus", "OFF_PEAK"))
         ), trustedWithFieldErrors(Map.of(
+                "previousPeakStatus", previousOption(formValues.value("peakStatus"), "PEAK", "OFF_PEAK"),
                 "stationCharges", adminFareDataDraftStationChargesFragment(draft.draftId(), charges, editor),
                 "stationOptions", adminFareDataDraftStationOptionsFragment(
                         stations, formValues.value("stationId")
@@ -5981,6 +5947,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("peakSelected", formValues.selectedAttribute("peakStatus", "PEAK")),
                 Map.entry("offPeakSelected", formValues.selectedAttribute("peakStatus", "OFF_PEAK"))
         ), trustedWithFieldErrors(Map.of(
+                "previousPeakStatus", previousOption(formValues.value("peakStatus"), "PEAK", "OFF_PEAK"),
                 "stationPairFares", adminFareDataDraftStationPairFaresFragment(
                         draft.draftId(), services.adminFareDataDraftService().draftStationPairFares(draft.draftId())
                 ),
@@ -6143,6 +6110,8 @@ public final class WebTicketingServlet extends HttpServlet {
                 Map.entry("peakSelected", formValues.selectedAttribute("peakStatus", "PEAK")),
                 Map.entry("offPeakSelected", formValues.selectedAttribute("peakStatus", "OFF_PEAK"))
         ), Map.ofEntries(
+                Map.entry("previousPeak", messages.stream().anyMatch(error -> error.path().equals("peakStatus"))
+                        ? unavailableOption(formValues.value("peakStatus")) : ""),
                 Map.entry("fareTableEntries", adminFareDataDraftFareTableEntriesFragment(
                         draft.draftId(),
                         entries
@@ -6186,12 +6155,7 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         AdminFormValues formValues = travelcardFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "productId", "Product id",
-                "zones", "Zones",
-                "fare", "Fare",
-                "validityDays", "Validity days"
-        ), "productId");
+        var validation = services.adminBackOfficeService().checkTravelcard(formValues);
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminTravelcards(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6337,10 +6301,7 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         AdminFormValues formValues = concessionFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "concessionClassId", "Class id",
-                "discountEntitlement", "Discount entitlement"
-        ), "concessionClassId");
+        var validation = services.adminBackOfficeService().checkConcession(formValues);
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminConcessions(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6477,9 +6438,7 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         AdminFormValues formValues = busRouteFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "routeId", "Route id"
-        ), "routeId");
+        var validation = services.surfaceTransportAdminService().checkBusRoute(formValues);
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminBusRoutes(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6614,9 +6573,7 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         AdminFormValues formValues = tramStopFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "stopId", "Stop id"
-        ), "stopId");
+        var validation = services.surfaceTransportAdminService().checkTramStop(formValues);
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminTramStops(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -6794,11 +6751,7 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         AdminFormValues formValues = deviceFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "configurationNumber", "Configuration number",
-                "form", "Form",
-                "mode", "Operational mode"
-        ), "configurationNumber");
+        var validation = services.adminBackOfficeService().checkDevice(formValues);
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminDevices(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -7020,6 +6973,16 @@ public final class WebTicketingServlet extends HttpServlet {
             String cardPath,
             String message
     ) throws IOException {
+        adminCardSummary(request, response, cardPath, message, AdminFormValues.empty());
+    }
+
+    private void adminCardSummary(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String cardPath,
+            String message,
+            AdminFormValues fields
+    ) throws IOException {
         Optional<CardNumber> cardNumber = adminCardNumber(cardPath, "");
         if (cardNumber.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
@@ -7039,12 +7002,14 @@ public final class WebTicketingServlet extends HttpServlet {
                     "balance", PomMoneyFormatter.pounds(summary.cardState().balance()),
                     "status", summary.cardState().terminated() ? "Terminated" : "Active",
                     "concession", concession(summary.cardState().concessionEntitlement()),
-                    "startDate", LocalDate.now(RailwayClock.LONDON).toString()
+                    "refundAmount", fields.value("amount"),
+                    "startDate", fields.values().getOrDefault("validFrom", LocalDate.now(RailwayClock.LONDON).toString())
             ), Map.of(
                     "travelcards", travelcardsFragment(summary.cardState().travelcards()),
                     "pendingFul", pendingFulFragment(summary.pendingFulInstructions(), true),
                     "failedFul", failedFulFragment(summary.failedFulInstructions(), true),
-                    "concessionOptions", adminConcessionOptionsFragment(services.adminBackOfficeService().availableConcessionClasses())
+                    "concessionOptions", adminConcessionOptionsFragment(
+                            services.adminBackOfficeService().availableConcessionClasses(), fields.value("concessionClassId"))
             ));
         } catch (IllegalArgumentException exception) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND, exception.getMessage());
@@ -7109,7 +7074,9 @@ public final class WebTicketingServlet extends HttpServlet {
             redirect(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()));
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            adminCardSummary(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()), exception.getMessage());
+            adminCardSummary(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()),
+                    exception.getMessage(), AdminFormValues.submittedBuilder()
+                            .value("amount", param(request, "amount")).build());
         }
     }
 
@@ -7141,7 +7108,10 @@ public final class WebTicketingServlet extends HttpServlet {
             redirect(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()));
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            adminCardSummary(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()), exception.getMessage());
+            adminCardSummary(request, response, "/admin/cards/" + urlPart(cardNumber.get().value()),
+                    exception.getMessage(), AdminFormValues.submittedBuilder()
+                            .value("concessionClassId", param(request, "concessionClassId"))
+                            .value("validFrom", param(request, "validFrom")).build());
         }
     }
 
@@ -7278,11 +7248,7 @@ public final class WebTicketingServlet extends HttpServlet {
             return;
         }
         AdminFormValues formValues = gatelineLinkageFormValues(request);
-        AdminSubmissionResult<AdminFormValues> validation = requireFields(formValues, Map.of(
-                "linkageId", "Linkage id",
-                "railStationId", "Rail station id",
-                "tramStopId", "Tram stop id"
-        ), "linkageId");
+        var validation = services.gatelineAdminService().checkLinkage(formValues, Optional.empty());
         if (!validation.accepted()) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             adminGatelineLinkages(request, response, "", validation.messages(), validation.preservedFormValues());
@@ -7362,6 +7328,15 @@ public final class WebTicketingServlet extends HttpServlet {
         String railStationId = param(request, "railStationId");
         String tramStopId = param(request, "tramStopId");
         boolean enabled = checkbox(request, "enabled");
+        var validation = services.gatelineAdminService().checkLinkage(gatelineLinkageFormValues(request), linkageId);
+        if (!validation.accepted()) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            String problems = validation.messages().stream().map(AdminValidationMessage::message)
+                    .collect(java.util.stream.Collectors.joining(" "));
+            renderAdminGatelineLinkageEdit(response, context.get(), linkageId.get(), railStationId, tramStopId,
+                    enabled, problems);
+            return;
+        }
         try {
             services.gatelineAdminService().update(linkageId.get(), railStationId, tramStopId, enabled);
             redirect(request, response, "/admin/gateline-linkages");
@@ -7488,7 +7463,7 @@ public final class WebTicketingServlet extends HttpServlet {
         ), Map.of(
                 "railStationOptions", adminReferenceOptionsFragment(
                         services.adminPublishedFareDataReferences().references(Instant.now()).stations(),
-                        railStationId, false
+                        railStationId, true
                 ),
                 "tramStopOptions", tramStopOptionsFragment(services.surfaceTransportAdminService().tramStops(), tramStopId, true)
         ));
@@ -7552,19 +7527,6 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static boolean actionConfirmed(HttpServletRequest request, String expectedValue) {
         return expectedValue.equals(param(request, "confirm"));
-    }
-
-    private static AdminFormValues adminAccountCreateFormValues(HttpServletRequest request) {
-        return AdminFormValues.submittedBuilder()
-                .value("username", param(request, "username"))
-                .value("password", param(request, "password"))
-                .build();
-    }
-
-    private static AdminFormValues adminAccountPasswordFormValues(HttpServletRequest request) {
-        return AdminFormValues.submittedBuilder()
-                .value("password", param(request, "password"))
-                .build();
     }
 
     private static AdminValidationMessage adminAccountValidationError(IllegalArgumentException exception) {
@@ -7637,6 +7599,7 @@ public final class WebTicketingServlet extends HttpServlet {
     private static AdminFormValues networkLinkFormValues(HttpServletRequest request) {
         return AdminFormValues.submittedBuilder()
                 .value("networkKind", param(request, "networkKind"))
+                .value("id", param(request, "id")).checked("confirmed", checkbox(request, "confirmed"))
                 .value("edgeId", param(request, "edgeId")).value("fromNodeId", param(request, "fromNodeId"))
                 .value("toNodeId", param(request, "toNodeId")).value("serviceGroup", param(request, "serviceGroup"))
                 .value("zones", param(request, "zones")).value("zoneSequence", param(request, "zoneSequence"))
@@ -7652,6 +7615,9 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static AdminFormValues capRuleFormValues(HttpServletRequest request) {
         return AdminFormValues.submittedBuilder()
+                .checked("confirmed", checkbox(request, "confirmed"))
+                .checked("deleteRule", checkbox(request, "deleteRule"))
+                .checked("deleteIdentity", checkbox(request, "deleteIdentity"))
                 .value("identityId", param(request, "identityId")).value("accountingWindow", param(request, "accountingWindow"))
                 .value("ruleId", param(request, "ruleId")).value("overrideDate", param(request, "overrideDate"))
                 .value("overrideReason", param(request, "overrideReason")).value("eligibleJourneys", param(request, "eligibleJourneys"))
@@ -7807,7 +7773,20 @@ public final class WebTicketingServlet extends HttpServlet {
                 }
             }
         } else {
-            messages.add(AdminValidationMessage.error("discount", "Choose a discount entitlement input mode."));
+            messages.add(AdminValidationMessage.error(
+                    "discount", "Choose a discount entitlement input mode.", discountMode
+            ));
+        }
+
+        // Conflicting choices still have independently checkable identifier lengths.
+        if (discount.isEmpty()) {
+            for (String candidate : List.of(discountSelection, newDiscountId)) {
+                try {
+                    AdminRouteIdentifiers.checked("discount", "Identifier", candidate);
+                } catch (IllegalArgumentException exception) {
+                    messages.add(AdminValidationMessage.error("discount", exception.getMessage(), candidate));
+                }
+            }
         }
 
         String amountPounds;
@@ -8009,20 +7988,6 @@ public final class WebTicketingServlet extends HttpServlet {
         return AdminFormValues.submittedBuilder()
                 .value("groupIndex", String.valueOf(group.groupIndex()))
                 .value("groupId", group.groupId())
-                .build();
-    }
-
-    private static AdminFormValues routeEvidenceRequirementFormValues(HttpServletRequest request) {
-        return AdminFormValues.submittedBuilder()
-                .value("requirementGroupIndex", param(request, "requirementGroupIndex"))
-                .value("originalRequirementGroupIndex", param(request, "originalRequirementGroupIndex"))
-                .value("originalRequirementIndex", param(request, "originalRequirementIndex"))
-                .value("stationId", param(request, "stationId"))
-                .checked("osi", checkbox(request, "osi"))
-                .checked("continuationEntryAsOsi", checkbox(request, "continuationEntryAsOsi"))
-                .checked("pinkReader", checkbox(request, "pinkReader"))
-                .checked("requiredEvidence", checkbox(request, "requiredEvidence"))
-                .checked("pinkCountsForHigherFare", checkbox(request, "pinkCountsForHigherFare"))
                 .build();
     }
 
@@ -8801,6 +8766,10 @@ public final class WebTicketingServlet extends HttpServlet {
             String selectedSnapshotId
     ) {
         StringBuilder html = new StringBuilder();
+        if (selectedSnapshotId != null && !selectedSnapshotId.isBlank() && !BLANK_FARE_DATA_BASE.equals(selectedSnapshotId)
+                && (snapshots == null || snapshots.stream().noneMatch(row -> row.snapshotId().equals(selectedSnapshotId)))) {
+            html.append(unavailableOption(selectedSnapshotId));
+        }
         if (snapshots == null || snapshots.isEmpty()) {
             return html.append("<option value=\"")
                     .append(BLANK_FARE_DATA_BASE)
@@ -8974,6 +8943,8 @@ public final class WebTicketingServlet extends HttpServlet {
                     .append(HtmlTemplateRenderer.escape(node.nodeId() + " (" + node.stationId() + ")"))
                     .append("</option>");
         }
+        appendPreservedUnknownOption(html, selectedNodeId,
+                nodes.stream().anyMatch(node -> node.nodeId().equals(selectedNodeId)));
         return html.toString();
     }
 
@@ -9128,11 +9099,24 @@ public final class WebTicketingServlet extends HttpServlet {
         return html.append("</tbody></table>").toString();
     }
 
+    private static String previousOption(String value, String... choices) {
+        return value.isBlank() || List.of(choices).contains(value) ? "" : unavailableOption(value);
+    }
+
+    private static String unavailableOption(String value) {
+        String escaped = HtmlTemplateRenderer.escape(value);
+        return "<option value=\"" + escaped + "\" selected>" + escaped + " (unavailable)</option>";
+    }
+
     private static String adminFareDataDraftFareScaleOptionsFragment(
             List<AdminFareDataDraftFareScale> fareScales,
             String selectedFareScaleId
     ) {
         StringBuilder html = new StringBuilder();
+        if (!selectedFareScaleId.isBlank()
+                && fareScales.stream().noneMatch(row -> row.fareScaleId().equals(selectedFareScaleId))) {
+            html.append(unavailableOption(selectedFareScaleId));
+        }
         for (AdminFareDataDraftFareScale fareScale : fareScales) {
             html.append("<option value=\"")
                     .append(HtmlTemplateRenderer.escape(fareScale.fareScaleId()))
@@ -9235,10 +9219,12 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static String adminFareTableZoneCheckboxesFragment(String selectedZones) {
         java.util.Set<Integer> selected = new java.util.HashSet<>();
-        for (String token : selectedZones == null ? new String[0] : selectedZones.split("[, ]+")) {
+        for (String token : selectedZones == null ? new String[0] : selectedZones.split("[,\\s]+")) {
+            if (token.isBlank()) continue;
             try {
-                selected.add(Integer.parseInt(token));
-            } catch (NumberFormatException ignored) {
+                // Direct submissions can contain ranges as well as individual zones.
+                selected.addAll(AdminFareDataDraftService.parseZoneSet(token).numbers());
+            } catch (IllegalArgumentException ignored) {
                 // Invalid compatibility input remains represented by the linked summary.
             }
         }
@@ -9260,6 +9246,10 @@ public final class WebTicketingServlet extends HttpServlet {
             String selectedDiscount
     ) {
         StringBuilder html = new StringBuilder();
+        if (!selectedDiscount.isBlank()
+                && options.stream().noneMatch(row -> row.value().equals(selectedDiscount))) {
+            html.append(unavailableOption(selectedDiscount));
+        }
         for (AdminFareDiscountOption option : options) {
             html.append("<option value=\"")
                     .append(HtmlTemplateRenderer.escape(option.value()))
@@ -9380,7 +9370,8 @@ public final class WebTicketingServlet extends HttpServlet {
             String selectedIdentityId
     ) {
         if (identities == null || identities.isEmpty()) {
-            return "<option value=\"\" disabled>No cap identities configured</option>";
+            return (selectedIdentityId == null || selectedIdentityId.isBlank() ? "" : unavailableOption(selectedIdentityId))
+                    + "<option value=\"\" disabled>No cap identities configured</option>";
         }
         StringBuilder html = new StringBuilder();
         for (AdminFareDataDraftCapIdentityOption identity : identities) {
@@ -9395,6 +9386,8 @@ public final class WebTicketingServlet extends HttpServlet {
                     .append(identity.zonal() ? " (zonal)" : " (non-zonal)")
                     .append("</option>");
         }
+        appendPreservedUnknownOption(html, selectedIdentityId,
+                identities.stream().anyMatch(identity -> identity.capIdentityId().equals(selectedIdentityId)));
         return html.toString();
     }
 
@@ -9670,6 +9663,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 .append("<option value=\"\"")
                 .append(method.isBlank() ? " selected" : "")
                 .append(">No initial evidence</option>")
+                .append(previousOption(method, "OSI", "CONTINUATION_ENTRY_AS_OSI", "PINK_READER"))
                 .append("<option value=\"OSI\"")
                 .append("OSI".equals(method) ? " selected" : "")
                 .append(">OSI</option>")
@@ -10185,6 +10179,10 @@ public final class WebTicketingServlet extends HttpServlet {
         if (includeBlank) {
             html.append("<option value=\"\"></option>");
         }
+        if (includeBlank && !selected.isEmpty()
+                && options.stream().noneMatch(option -> option.value().equals(selected))) {
+            html.append(unavailableOption(selected));
+        }
         for (AdminPublishedFareDataReferences.Option option : options) {
             html.append("<option value=\"")
                     .append(HtmlTemplateRenderer.escape(option.value()))
@@ -10206,7 +10204,11 @@ public final class WebTicketingServlet extends HttpServlet {
             List<TramStopConfiguration> tramStops,
             String selectedValue
     ) {
-        return "<option value=\"\"></option><optgroup label=\"Rail stations\">"
+        boolean unavailable = !selectedValue.isBlank()
+                && railStations.stream().noneMatch(station -> station.value().equals(selectedValue))
+                && tramStops.stream().noneMatch(stop -> stop.stopId().equals(selectedValue));
+        return (unavailable ? unavailableOption(selectedValue) : "")
+                + "<option value=\"\"></option><optgroup label=\"Rail stations\">"
                 + adminReferenceOptionsFragment(railStations, selectedValue, false)
                 + "</optgroup><optgroup label=\"Tram stops\">"
                 + tramStopOptionsFragment(tramStops, selectedValue, false)
@@ -10385,15 +10387,20 @@ public final class WebTicketingServlet extends HttpServlet {
         return html.append("</tbody></table>").toString();
     }
 
-    private static String adminConcessionOptionsFragment(List<ConcessionClassConfiguration> concessionClasses) {
-        if (concessionClasses.isEmpty()) {
-            return "<option value=\"\" disabled>No concession classes configured</option>";
-        }
+    private static String adminConcessionOptionsFragment(
+            List<ConcessionClassConfiguration> concessionClasses, String selected
+    ) {
         StringBuilder html = new StringBuilder();
+        if (!selected.isBlank() && concessionClasses.stream().noneMatch(row -> row.id().equals(selected))) {
+            html.append(unavailableOption(selected));
+        }
+        if (concessionClasses.isEmpty()) {
+            return html.append("<option value=\"\" disabled>No concession classes configured</option>").toString();
+        }
         for (ConcessionClassConfiguration concessionClass : concessionClasses) {
             html.append("<option value=\"")
                     .append(HtmlTemplateRenderer.escape(concessionClass.id()))
-                    .append("\">")
+                    .append(concessionClass.id().equals(selected) ? "\" selected>" : "\">")
                     .append(HtmlTemplateRenderer.escape(concessionClass.displayName()))
                     .append("</option>");
         }
@@ -10447,6 +10454,9 @@ public final class WebTicketingServlet extends HttpServlet {
         if (includeBlank) {
             html.append("<option value=\"\"></option>");
         }
+        if (!selectedRouteId.isBlank() && routes.stream().noneMatch(route -> route.routeId().equals(selectedRouteId))) {
+            html.append(unavailableOption(selectedRouteId));
+        }
         for (BusRouteConfiguration route : routes) {
             html.append("<option value=\"")
                     .append(HtmlTemplateRenderer.escape(route.routeId()))
@@ -10472,6 +10482,10 @@ public final class WebTicketingServlet extends HttpServlet {
         StringBuilder html = new StringBuilder();
         if (includeBlank) {
             html.append("<option value=\"\"></option>");
+        }
+        if (includeBlank && !selectedStopId.isBlank()
+                && stops.stream().noneMatch(stop -> stop.stopId().equals(selectedStopId))) {
+            html.append(unavailableOption(selectedStopId));
         }
         for (TramStopConfiguration stop : stops) {
             html.append("<option value=\"")
@@ -10528,6 +10542,10 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static String validationDeviceFormOptionsFragment(String selectedForm) {
         StringBuilder html = new StringBuilder();
+        if (!selectedForm.isBlank() && java.util.Arrays.stream(ValidationDeviceForm.values())
+                .noneMatch(form -> form.name().equals(selectedForm))) {
+            html.append(unavailableOption(selectedForm));
+        }
         for (ValidationDeviceForm form : ValidationDeviceForm.values()) {
             html.append("<option value=\"")
                     .append(form.name())
@@ -10544,6 +10562,9 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private static String validationDeviceModeOptionsFragment(String selectedMode) {
         StringBuilder html = new StringBuilder();
+        if (!selectedMode.isBlank() && ValidationDeviceMode.parse(selectedMode).isEmpty()) {
+            html.append(unavailableOption(selectedMode));
+        }
         for (ValidationDeviceMode mode : ValidationDeviceMode.values()) {
             html.append("<option value=\"")
                     .append(mode.name())

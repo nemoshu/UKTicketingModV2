@@ -41,7 +41,7 @@
                 {{routeIdError}}
             </label>
             <label>Routing type
-                <select id="route-candidate-routing-type" name="routingType" {{routingTypeAttributes}} required>
+                <select id="route-candidate-routing-type" name="routingType" {{routingTypeAttributes}} required>{{previousRoutingType}}
                     <option value="DEFAULT" {{defaultSelected}}>DEFAULT</option>
                     <option value="ALTERNATIVE" {{alternativeSelected}}>ALTERNATIVE</option>
                 </select>
@@ -85,7 +85,7 @@
                 {{enRouteStationIdsError}}
             </label>
             <label>Catalogue source
-                <select id="route-candidate-source" name="source" {{sourceAttributes}} required>
+                <select id="route-candidate-source" name="source" {{sourceAttributes}} required>{{previousSource}}
                     <option value="OPERATOR_TABLE" {{operatorTableSelected}}>OPERATOR_TABLE</option>
                     <option value="GENERATED" {{generatedSelected}}>GENERATED</option>
                     <option value="MANUAL" {{manualSelected}}>MANUAL</option>

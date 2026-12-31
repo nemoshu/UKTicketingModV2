@@ -133,15 +133,12 @@ public final class AdminConfigurationBundleService {
     ) {
         cleanupExpired(now);
         AdminSubmissionResult<AdminConfigurationBundle> decoded =
-                codec.decode(rawJson, validationDeviceConfigurationRepository::all);
+                codec.decode(rawJson, validationDeviceConfigurationRepository::all,
+                        (candidate, incomplete) -> policyMessages(candidate, currentAdminId, incomplete));
         if (!decoded.accepted()) {
             return AdminSubmissionResult.rejected(decoded.messages(), decoded.preservedFormValues());
         }
         AdminConfigurationBundle bundle = decoded.value().orElseThrow();
-        List<AdminValidationMessage> policyMessages = policyMessages(bundle, currentAdminId);
-        if (!policyMessages.isEmpty()) {
-            return AdminSubmissionResult.rejected(policyMessages, codec.preservedFormValues(rawJson));
-        }
         List<AdminBundleSectionChange> changes = sectionChanges(bundle);
         String token = UUID.randomUUID().toString();
         pendingImports.put(token, new PendingImport(
@@ -184,7 +181,7 @@ public final class AdminConfigurationBundleService {
             );
         }
         AdminConfigurationBundle bundle = pending.bundle();
-        List<AdminValidationMessage> policyMessages = new ArrayList<>(policyMessages(bundle, currentAdminId));
+        List<AdminValidationMessage> policyMessages = new ArrayList<>(policyMessages(bundle, currentAdminId, Set.of()));
         // The retained catalogue may have changed since the preview, even though the document is fixed.
         bundle.fareDataSnapshots().ifPresent(snapshots -> {
             Set<String> numbers = ids(bundle.validationDevices().orElseGet(validationDeviceConfigurationRepository::all),
@@ -215,28 +212,30 @@ public final class AdminConfigurationBundleService {
         return AdminSubmissionResult.accepted(new AdminConfigurationBundleApplyResult(pending.changes()));
     }
 
-    private List<AdminValidationMessage> policyMessages(AdminConfigurationBundle bundle, UUID currentAdminId) {
+    private List<AdminValidationMessage> policyMessages(
+            AdminConfigurationBundle bundle, UUID currentAdminId, Set<String> incomplete
+    ) {
         List<AdminValidationMessage> messages = new ArrayList<>();
         if (currentAdminId == null || bundle.administratorAccounts().isEmpty()) {
-            messages.addAll(surfaceTransportPolicyMessages(bundle));
+            messages.addAll(surfaceTransportPolicyMessages(bundle, incomplete));
             return List.copyOf(messages);
         }
         List<WebAdminAccount> accounts = bundle.administratorAccounts().get();
         Optional<WebAdminAccount> currentAdmin = accounts.stream()
                 .filter(account -> account.adminId().equals(currentAdminId))
                 .findFirst();
-        if (currentAdmin.isEmpty()) {
+        if (currentAdmin.isEmpty() && !incomplete.contains("administratorAccounts")) {
             messages.add(AdminValidationMessage.error(
                     "administratorAccounts",
                     "The imported administrator account section would remove the current administrator."
             ));
-        } else if (currentAdmin.get().disabled()) {
+        } else if (currentAdmin.isPresent() && currentAdmin.get().disabled()) {
             messages.add(AdminValidationMessage.error(
                     "administratorAccounts",
                     "The imported administrator account section would disable the current administrator."
             ));
         }
-        messages.addAll(surfaceTransportPolicyMessages(bundle));
+        messages.addAll(surfaceTransportPolicyMessages(bundle, incomplete));
         return List.copyOf(messages);
     }
 
@@ -285,7 +284,9 @@ public final class AdminConfigurationBundleService {
         return List.copyOf(changes);
     }
 
-    private List<AdminValidationMessage> surfaceTransportPolicyMessages(AdminConfigurationBundle bundle) {
+    private List<AdminValidationMessage> surfaceTransportPolicyMessages(
+            AdminConfigurationBundle bundle, Set<String> incomplete
+    ) {
         if (bundle.busRoutes().isEmpty()
                 && bundle.tramStops().isEmpty()
                 && bundle.validationDevices().isEmpty()
@@ -312,7 +313,7 @@ public final class AdminConfigurationBundleService {
                     ));
                     continue;
                 }
-                if (!busRouteIds.contains(context.get().routeId().value())) {
+                if (!incomplete.contains("busRoutes") && !busRouteIds.contains(context.get().routeId().value())) {
                     messages.add(AdminValidationMessage.error(
                             "validationDevices",
                             "Bus validation device " + device.configurationNumber() + " references unknown bus route id: "
@@ -322,7 +323,8 @@ public final class AdminConfigurationBundleService {
             }
             if (device.mode() == ValidationDeviceMode.TRAM) {
                 Optional<String> tramStopId = device.stationId().map(stationId -> stationId.value());
-                if (tramStopId.isEmpty() || !tramStopIds.contains(tramStopId.get())) {
+                if (tramStopId.isEmpty()
+                        || (!incomplete.contains("tramStops") && !tramStopIds.contains(tramStopId.get()))) {
                     messages.add(AdminValidationMessage.error(
                             "validationDevices",
                             "Tram validation device " + device.configurationNumber() + " references unknown tram stop id: "
@@ -336,7 +338,7 @@ public final class AdminConfigurationBundleService {
                 .orElseGet(gatelineProcessingSettingsRepository::load)
                 .linkages()
                 .linkages()) {
-            if (!tramStopIds.contains(linkage.tramStopId().value())) {
+            if (!incomplete.contains("tramStops") && !tramStopIds.contains(linkage.tramStopId().value())) {
                 messages.add(AdminValidationMessage.error(
                         "gatelineSettings",
                         "Gateline linkage " + linkage.linkageId() + " references unknown tram stop id: " + linkage.tramStopId().value()

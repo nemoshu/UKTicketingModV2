@@ -22,7 +22,7 @@
             <select id="mjt-override-destination-station-id" name="destinationStationId" required {{destinationStationIdAttributes}}>{{destinationStationOptions}}</select>
             {{destinationStationIdError}}
             <label for="mjt-override-time-category">Time category</label>
-                <select id="mjt-override-time-category" name="timeCategory" required {{timeCategoryAttributes}}>
+                <select id="mjt-override-time-category" name="timeCategory" required {{timeCategoryAttributes}}>{{previousTimeCategory}}
                     <option value="WEEKDAY_DAYTIME" {{weekdayDaytimeSelected}}>WEEKDAY_DAYTIME</option>
                     <option value="WEEKDAY_EVENING_SATURDAY" {{weekdayEveningSelected}}>WEEKDAY_EVENING_SATURDAY</option>
                     <option value="SUNDAY_PUBLIC_HOLIDAY" {{sundayHolidaySelected}}>SUNDAY_PUBLIC_HOLIDAY</option>

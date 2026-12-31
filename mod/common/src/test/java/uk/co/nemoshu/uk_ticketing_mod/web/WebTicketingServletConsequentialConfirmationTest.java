@@ -160,6 +160,36 @@ final class WebTicketingServletConsequentialConfirmationTest {
     }
 
     @Test
+    void directFareCorrectionKeepsTheZonesInARangeAndAnUnrecognisedMode() throws Exception {
+        var store = new JsonFareDataSnapshotStore(new WorldTicketingDirectory(directory).fareDataDirectory());
+        store.publish(FareDataFixtures.BASE_SNAPSHOT);
+        var draft = services.adminFareDataDraftService().createDraftFromSnapshot("2026-01-01", "Fares", Instant.now());
+        String path = "/admin/fare-data/drafts/" + draft.draftId() + "/fare-table";
+        var result = post(path, Map.of("_csrf", adminSession.csrfToken(), "zones", "1-3",
+                "discount", "adult", "amountPence", "wrong", "fareScaleId", "tfl_lu", "peakStatus", "PEAK"));
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, result.status);
+        for (int zone = 1; zone <= 15; zone++) {
+            assertEquals(zone <= 3, result.body().contains("name=\"zone\" value=\"" + zone + "\" checked"));
+        }
+        var mode = post(path, Map.of("_csrf", adminSession.csrfToken(), "zone", "1",
+                "discountMode", "old<mode", "amountPounds", "2.00", "fareScaleId", "tfl_lu", "peakStatus", "PEAK"));
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, mode.status);
+        assertTrue(mode.body().contains("old&lt;mode"));
+    }
+
+    @Test
+    void reportsStaleOmissionsEvenWithoutConfirmationAndDoesNotDownload() throws Exception {
+        var result = post("/admin/configuration/export", Map.of(
+                "_csrf", adminSession.csrfToken(), "omissionCheck", "stale"
+        ));
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, result.status);
+        assertTrue(result.body().contains("Confirm export"));
+        assertTrue(result.body().contains("omitted interchanges has changed"));
+        assertFalse(result.headers.containsKey("Content-Disposition"));
+        assertFalse(result.body().contains("passwordHash"));
+    }
+
+    @Test
     void exportPostRequiresCsrfAndExactConfirmationWithoutChangingBundleContent() throws Exception {
         CapturedResponse badCsrf = post("/admin/configuration/export", Map.of(
                 "_csrf", "wrong",

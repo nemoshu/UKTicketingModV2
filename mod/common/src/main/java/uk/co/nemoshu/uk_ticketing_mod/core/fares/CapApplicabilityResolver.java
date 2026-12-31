@@ -51,7 +51,7 @@ public final class CapApplicabilityResolver {
         return List.copyOf(result);
     }
 
-    static LocalTime parseRailwayTime(String value) {
+    public static LocalTime parseRailwayTime(String value) {
         String normalized = value.endsWith("_NEXT_DAY") ? value.substring(0, value.length() - "_NEXT_DAY".length()) : value;
         try {
             return LocalTime.parse(normalized);

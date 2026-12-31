@@ -32,7 +32,7 @@
             <label for="station-pair-fare-discount">Discount</label>
             <input id="station-pair-fare-discount" name="discount" value="{{discount}}" required {{discountAttributes}}>{{discountError}}
             <label for="station-pair-fare-peak-status">Peak status</label>
-                <select id="station-pair-fare-peak-status" name="peakStatus" required {{peakStatusAttributes}}>
+                <select id="station-pair-fare-peak-status" name="peakStatus" required {{peakStatusAttributes}}>{{previousPeakStatus}}
                     <option value="PEAK" {{peakSelected}}>PEAK</option>
                     <option value="OFF_PEAK" {{offPeakSelected}}>OFF_PEAK</option>
                 </select>
