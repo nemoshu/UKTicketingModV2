@@ -78,11 +78,11 @@ public record AdminFareDataDraftRouteCandidate(
     }
 
     public String tariffAttributesText() {
-        return String.join(", ", tariffAttributes);
+        return AdminIdentifierList.format(tariffAttributes);
     }
 
     public String enRouteStationIdsText() {
-        return String.join(", ", enRouteStationIds);
+        return AdminIdentifierList.format(enRouteStationIds);
     }
 
     private static String required(String value, String name) {

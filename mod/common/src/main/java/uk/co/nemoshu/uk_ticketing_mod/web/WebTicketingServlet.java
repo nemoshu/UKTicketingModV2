@@ -18,6 +18,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.fares.PublicFarePrices;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.QueryResult;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.SnapshotValidationException;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.SingleFareValue;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.StationEvidence;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstruction;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstructionFailure;
 import uk.co.nemoshu.uk_ticketing_mod.core.oyster.FulInstructionFailureReason;
@@ -68,6 +69,7 @@ import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftSummary;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftStation;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftStationCharge;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftStationGroup;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminIdentifierList;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftStationPairFare;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftSurfaceFarePolicy;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataSnapshotSummary;
@@ -8904,7 +8906,7 @@ public final class WebTicketingServlet extends HttpServlet {
         StringBuilder html = new StringBuilder();
         for (AdminFareDataDraftStation station : stations) {
             html.append("<option value=\"")
-                    .append(HtmlTemplateRenderer.escape(station.stationId()))
+                    .append(HtmlTemplateRenderer.escape(AdminIdentifierList.token(station.stationId())))
                     .append("\">")
                     .append(HtmlTemplateRenderer.escape(station.displayName()))
                     .append("</option>");
@@ -10279,18 +10281,10 @@ public final class WebTicketingServlet extends HttpServlet {
             return "No route demonstration is needed for this fare.";
         }
         List<String> descriptions = new ArrayList<>();
-        for (String group : groups.split(";")) {
-            String cleaned = group.replace("[", "").replace("]", "").trim();
-            if (cleaned.isBlank()) {
-                continue;
-            }
-            List<String> stations = new ArrayList<>();
-            for (String station : cleaned.split(",")) {
-                if (!station.trim().isBlank()) {
-                    String stationId = station.trim();
-                    stations.add(stationDisplayNames.getOrDefault(new StationId(stationId), stationId));
-                }
-            }
+        for (var group : StationEvidence.groups(groups)) {
+            List<String> stations = group.stream()
+                    .map(id -> stationDisplayNames.getOrDefault(id, id.value()))
+                    .toList();
             if (stations.size() == 1) {
                 descriptions.add(stations.get(0));
             } else if (!stations.isEmpty()) {

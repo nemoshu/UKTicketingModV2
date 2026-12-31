@@ -341,12 +341,12 @@ public final class JsonFareDataSnapshotStore {
     }
 
     private static FareDataRouteCatalogueSummary routeCatalogueSummary(FareDataSnapshot snapshot) {
-        Set<String> orderedPairs = new HashSet<>();
+        Set<FareRoutePairKey> orderedPairs = new HashSet<>();
         int defaultCandidates = 0;
         int alternativeCandidates = 0;
         int generatedCandidates = 0;
         for (FareRouteCandidate candidate : snapshot.fareRouteCandidates()) {
-            orderedPairs.add(candidate.origin().value() + "|" + candidate.destination().value());
+            orderedPairs.add(new FareRoutePairKey(candidate.origin(), candidate.destination()));
             if (candidate.routingType() == RoutingType.DEFAULT) {
                 defaultCandidates++;
             } else if (candidate.routingType() == RoutingType.ALTERNATIVE) {
@@ -399,7 +399,7 @@ public final class JsonFareDataSnapshotStore {
             Set<TimeCategory> coveredCategories = EnumSet.noneOf(TimeCategory.class);
             coveredCategories.addAll(candidate.mjtOverrideByTimeCategory().keySet());
             for (MaximumJourneyTimeOverride override : snapshot.index().maximumJourneyTimeOverridesByPair().getOrDefault(
-                    FareDataIndex.pairKey(candidate.origin(), candidate.destination()),
+                    new FareRoutePairKey(candidate.origin(), candidate.destination()),
                     List.of()
             )) {
                 coveredCategories.add(override.timeCategory());

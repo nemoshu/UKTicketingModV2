@@ -51,6 +51,7 @@
             <label for="osi-link-weight">Graph weight</label>
             <input id="osi-link-weight" type="number" min="0" name="weight" value="{{weight}}" required {{weightAttributes}}>
             {{weightError}}
+            <p class="muted">Separate station ids with commas or spaces. Use double quotes around a single value containing either, for example <code>"A, West"</code>.</p>
             <label for="osi-link-demonstrates-station-ids">Demonstrated station ids</label>
             <input id="osi-link-demonstrates-station-ids" name="demonstratesStationIds" value="{{demonstratesStationIds}}" placeholder="A, B" {{demonstratesStationIdsAttributes}}>
             {{demonstratesStationIdsError}}

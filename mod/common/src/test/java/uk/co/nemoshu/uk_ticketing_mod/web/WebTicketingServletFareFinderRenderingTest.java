@@ -126,6 +126,21 @@ final class WebTicketingServletFareFinderRenderingTest {
     }
 
     @Test
+    void oneStationWithSeparatorsNamesOnlyThatStation() throws Exception {
+        String html = renderSingleFare(new PublicSingleFareResult(new QueryResult<>(List.of(new Candidate<>(
+                new SingleFareValue(Map.of(PeakStatus.OFF_PEAK, Money.ofPence(280))),
+                Map.of("qualificationRequirementGroups", "json:[[\"P, West;[Q]\"]]")
+        ))), Map.of(), Map.of(
+                new StationId("P, West;[Q]"), "Main & West",
+                new StationId("P"), "Other Platform",
+                new StationId("West"), "West Cross"
+        )));
+        assertTrue(html.contains("through Main &amp; West."));
+        assertFalse(html.contains("Other Platform"));
+        assertFalse(html.contains("West Cross"));
+    }
+
+    @Test
     void fallsBackToStableStationIdentifierWhenDisplayNameIsMissing() throws Exception {
         String html = renderSingleFare(new PublicSingleFareResult(new QueryResult<>(List.of(new Candidate<>(
                 new SingleFareValue(Map.of(PeakStatus.OFF_PEAK, Money.ofPence(310))),

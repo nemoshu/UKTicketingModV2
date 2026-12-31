@@ -708,6 +708,11 @@ final class FareMetadata {
     static final String FARE_SOURCE = "fareSource";
     static final String TRAVELCARD_TREATMENT = "travelcardTreatment";
 
+    /** Preserve the boundaries between generated path steps and between the two parts of an OSI step. */
+    static String component(String id) {
+        return id.replace("%", "%25").replace("|", "%7C").replace(">", "%3E");
+    }
+
     private FareMetadata() {
     }
 }

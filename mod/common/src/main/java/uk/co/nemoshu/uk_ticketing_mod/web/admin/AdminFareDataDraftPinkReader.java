@@ -10,5 +10,5 @@ public record AdminFareDataDraftPinkReader(
         transferEdgeIds = transferEdgeIds == null ? List.of() : List.copyOf(transferEdgeIds);
     }
 
-    public String transferEdgesText() { return String.join(", ", transferEdgeIds); }
+    public String transferEdgesText() { return AdminIdentifierList.format(transferEdgeIds); }
 }

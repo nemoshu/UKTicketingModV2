@@ -259,15 +259,16 @@ public final class RouteGenerator {
             List<PinkReaderLocation> pinkReaders
     ) {
         static PathStep service(ServiceEdge edge, NetworkNode to) {
-            return new PathStep(to, "S:" + edge.id(), edge.weight(), edge, null, null, List.of());
+            return new PathStep(to, "S:" + FareMetadata.component(edge.id()), edge.weight(), edge, null, null, List.of());
         }
 
         static PathStep transfer(TransferEdge edge, NetworkNode to, List<PinkReaderLocation> pinkReaders) {
-            return new PathStep(to, "T:" + edge.id(), edge.weight(), null, edge, null, pinkReaders);
+            return new PathStep(to, "T:" + FareMetadata.component(edge.id()), edge.weight(), null, edge, null, pinkReaders);
         }
 
         static PathStep osi(OsiLink link, NetworkNode to) {
-            return new PathStep(to, "O:" + link.id() + ">" + to.id().value(), link.weight(), null, null, link, List.of());
+            return new PathStep(to, "O:" + FareMetadata.component(link.id()) + ">" + FareMetadata.component(to.id().value()),
+                    link.weight(), null, null, link, List.of());
         }
     }
 

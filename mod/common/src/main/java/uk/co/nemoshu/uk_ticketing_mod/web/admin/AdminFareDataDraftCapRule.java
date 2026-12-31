@@ -18,5 +18,8 @@ public record AdminFareDataDraftCapRule(
         originStationIds = originStationIds == null ? List.of() : List.copyOf(originStationIds);
         originStationGroupIds = originStationGroupIds == null ? List.of() : List.copyOf(originStationGroupIds);
     }
-    public String rowKey() { return identityId + "|" + overrideDate.orElse("") + "|" + ruleId; }
+
+    public String rowKey() {
+        return identityId.length() + ":" + identityId + overrideDate.orElse("") + "|" + ruleId;
+    }
 }

@@ -44,6 +44,7 @@ import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftStation;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.Station;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftStationCharge;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftStationGroup;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminIdentifierList;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftStationPairFare;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraftSurfaceFarePolicy;
 import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFormValues;
@@ -879,8 +880,8 @@ public final class AdminFareDataDraftService {
         if (normalisedPurpose.isBlank()) {
             messages.add(AdminValidationMessage.error("purpose", "Purpose is required.", purpose));
         }
-        List<String> stationIds = parseStationIds(stationIdsText);
-        if (stationIds.isEmpty()) {
+        List<String> stationIds = AdminIdentifierList.parse(stationIdsText, "stationIds", messages);
+        if (stationIds.isEmpty() && messages.stream().noneMatch(error -> error.path().equals("stationIds"))) {
             messages.add(AdminValidationMessage.error("stationIds", "At least one station id is required.", stationIdsText));
         }
 
@@ -893,7 +894,7 @@ public final class AdminFareDataDraftService {
                     .filter(stationId -> !knownStationIds.contains(stationId))
                     .toList();
             if (!unknown.isEmpty()) {
-                messages.add(AdminValidationMessage.error("stationIds", "Unknown station ids: " + String.join(", ", unknown), stationIdsText));
+                messages.add(AdminValidationMessage.error("stationIds", "Unknown station ids: " + AdminIdentifierList.format(unknown), stationIdsText));
             }
         }
         if (!messages.isEmpty()) {
@@ -1112,7 +1113,7 @@ public final class AdminFareDataDraftService {
                 windowSecondsText, "windowSeconds", "Window must be a non-negative whole number.", messages
         );
         Integer weight = parseNonNegativeInteger(weightText, "weight", messages);
-        List<String> demonstratesStations = parseStationIds(demonstratesStationIdsText);
+        List<String> demonstratesStations = AdminIdentifierList.parse(demonstratesStationIdsText, "demonstratesStationIds", messages);
 
         AdminFareDataDraft draft = requireDraft(draftId);
         List<AdminFareDataDraftOsiLink> existingLinks = draftOsiLinks(draftId);
@@ -1139,7 +1140,7 @@ public final class AdminFareDataDraftService {
         if (!unknownDemonstratedStations.isEmpty()) {
             messages.add(AdminValidationMessage.error(
                     "demonstratesStationIds",
-                    "Unknown demonstrated station ids: " + String.join(", ", unknownDemonstratedStations),
+                    "Unknown demonstrated station ids: " + AdminIdentifierList.format(unknownDemonstratedStations),
                     demonstratesStationIdsText
             ));
         }
@@ -1227,7 +1228,7 @@ public final class AdminFareDataDraftService {
         catch (IllegalArgumentException exception) { messages.add(AdminValidationMessage.error("zones", exception.getMessage(), zonesText)); }
         List<Integer> sequence = parsePositiveIntegerList(zoneSequenceText, "zoneSequence", messages);
         Integer weight = parseNonNegativeInteger(weightText, "weight", messages);
-        List<String> attributes = parseStationIds(tariffAttributesText);
+        List<String> attributes = AdminIdentifierList.parse(tariffAttributesText, "tariffAttributes", messages);
         if (!messages.isEmpty()) return AdminSubmissionResult.rejected(messages, values);
         AdminFareDataDraftServiceEdge value = new AdminFareDataDraftServiceEdge(
                 id, from, to, directional, normalised(serviceGroup), zones, sequence, weight, attributes, inService
@@ -1271,11 +1272,11 @@ public final class AdminFareDataDraftService {
                 .collect(java.util.stream.Collectors.toSet());
         if (!knownStations.contains(station)) messages.add(AdminValidationMessage.error("stationId", "Pink-reader station is not recognised.", stationId));
         if (!knownStations.contains(demonstrates)) messages.add(AdminValidationMessage.error("demonstratesStationId", "Demonstrated station is not recognised.", demonstratesStationId));
-        List<String> edgeIds = parseStationIds(transferEdgeIdsText);
+        List<String> edgeIds = AdminIdentifierList.parse(transferEdgeIdsText, "transferEdgeIds", messages);
         Set<String> knownEdges = draftTransferEdges(draftId).stream().map(AdminFareDataDraftTransferEdge::edgeId)
                 .collect(java.util.stream.Collectors.toSet());
         List<String> unknown = edgeIds.stream().filter(edge -> !knownEdges.contains(edge)).toList();
-        if (!unknown.isEmpty()) messages.add(AdminValidationMessage.error("transferEdgeIds", "Unknown transfer edge ids: " + String.join(", ", unknown), transferEdgeIdsText));
+        if (!unknown.isEmpty()) messages.add(AdminValidationMessage.error("transferEdgeIds", "Unknown transfer edge ids: " + AdminIdentifierList.format(unknown), transferEdgeIdsText));
         if (!messages.isEmpty()) return AdminSubmissionResult.rejected(messages, values);
         AdminFareDataDraftPinkReader value = new AdminFareDataDraftPinkReader(id, station, demonstrates, edgeIds, inService);
         return saveNetworkRow(draftId, "pinkReaders", id, pinkReaderObject(value), value, values, now);
@@ -1389,8 +1390,8 @@ public final class AdminFareDataDraftService {
         if (!Set.of("RAILWAY_DAY", "RAILWAY_WEEK").contains(window))
             messages.add(AdminValidationMessage.error("accountingWindow", "Accounting window is not recognised.", accountingWindow));
         List<String> journeys = parseJourneyApplicabilities(eligibleJourneysText, messages);
-        List<String> calendars = parseStationIds(calendarSelectorsText);
-        List<String> peaks = parseStationIds(farePeakStatusesText);
+        List<String> calendars = parseEnumTokens(calendarSelectorsText);
+        List<String> peaks = parseEnumTokens(farePeakStatusesText);
         if (calendars.isEmpty() || calendars.stream().anyMatch(value -> !Set.of("ANY", "PUBLIC_HOLIDAY", "SATURDAY", "SUNDAY", "WEEKDAY_NON_PUBLIC_HOLIDAY").contains(value)))
             messages.add(AdminValidationMessage.error("calendarSelectors", "Calendar selectors contain an unknown value.", calendarSelectorsText));
         if (peaks.isEmpty() || peaks.stream().anyMatch(value -> !Set.of("ANY", "PEAK", "OFF_PEAK").contains(value)))
@@ -1401,14 +1402,14 @@ public final class AdminFareDataDraftService {
             try { LocalDate.parse(normalised(overrideDate)); }
             catch (DateTimeParseException exception) { messages.add(AdminValidationMessage.error("overrideDate", "Choose a valid override date.", overrideDate)); }
         }
-        List<String> originStations = parseStationIds(originStationIdsText);
+        List<String> originStations = AdminIdentifierList.parse(originStationIdsText, "originStationIds", messages);
         Set<String> knownStations = draftStations(draftId).stream().map(AdminFareDataDraftStation::stationId).collect(java.util.stream.Collectors.toSet());
         List<String> unknownStations = originStations.stream().filter(id -> !knownStations.contains(id)).toList();
-        if (!unknownStations.isEmpty()) messages.add(AdminValidationMessage.error("originStationIds", "Unknown origin station ids: " + String.join(", ", unknownStations), originStationIdsText));
-        List<String> originGroups = parseStationIds(originStationGroupIdsText);
+        if (!unknownStations.isEmpty()) messages.add(AdminValidationMessage.error("originStationIds", "Unknown origin station ids: " + AdminIdentifierList.format(unknownStations), originStationIdsText));
+        List<String> originGroups = AdminIdentifierList.parse(originStationGroupIdsText, "originStationGroupIds", messages);
         Set<String> knownGroups = draftStationGroups(draftId).stream().map(AdminFareDataDraftStationGroup::groupId).collect(java.util.stream.Collectors.toSet());
         List<String> unknownGroups = originGroups.stream().filter(id -> !knownGroups.contains(id)).toList();
-        if (!unknownGroups.isEmpty()) messages.add(AdminValidationMessage.error("originStationGroupIds", "Unknown origin station-group ids: " + String.join(", ", unknownGroups), originStationGroupIdsText));
+        if (!unknownGroups.isEmpty()) messages.add(AdminValidationMessage.error("originStationGroupIds", "Unknown origin station-group ids: " + AdminIdentifierList.format(unknownGroups), originStationGroupIdsText));
         if (!messages.isEmpty()) return AdminSubmissionResult.rejected(messages, form);
 
         AdminFareDataDraft draft = requireDraft(draftId); JsonObject snapshot = draft.snapshotCopy();
@@ -1638,22 +1639,23 @@ public final class AdminFareDataDraftService {
             messages.add(AdminValidationMessage.error("fareScaleId", "Fare scale is required.", fareScaleId));
         }
         Integer priority = parseInteger(priorityText, "priority", messages);
-        List<String> requiredAny = parseAttributeList(requiredAnyAttributesText);
-        List<String> requiredAll = parseAttributeList(requiredAllAttributesText);
-        List<String> permitted = parseAttributeList(permittedAttributesText);
+        List<String> requiredAny = AdminIdentifierList.parse(requiredAnyAttributesText, "requiredAnyAttributes", messages);
+        List<String> requiredAll = AdminIdentifierList.parse(requiredAllAttributesText, "requiredAllAttributes", messages);
+        List<String> permitted = AdminIdentifierList.parse(permittedAttributesText, "permittedAttributes", messages);
+        boolean parsedPermitted = messages.stream().noneMatch(error -> error.path().equals("permittedAttributes"));
         List<String> requiredAllButNotPermitted = requiredAll.stream()
                 .filter(attribute -> !permitted.contains(attribute))
                 .sorted()
                 .toList();
-        if (!requiredAllButNotPermitted.isEmpty()) {
+        if (parsedPermitted && !requiredAllButNotPermitted.isEmpty()) {
             messages.add(AdminValidationMessage.error(
                     "permittedAttributes",
                     "Permitted attributes must include every required-all attribute: "
-                            + String.join(", ", requiredAllButNotPermitted),
+                            + AdminIdentifierList.format(requiredAllButNotPermitted),
                     permittedAttributesText
             ));
         }
-        if (!requiredAny.isEmpty() && requiredAny.stream().noneMatch(permitted::contains)) {
+        if (parsedPermitted && !requiredAny.isEmpty() && requiredAny.stream().noneMatch(permitted::contains)) {
             messages.add(AdminValidationMessage.error(
                     "permittedAttributes",
                     "Permitted attributes must include at least one required-any attribute.",
@@ -3048,8 +3050,9 @@ public final class AdminFareDataDraftService {
                 ));
             }
         }
-        List<String> enRouteStationIds = parseStationIds(enRouteStationIdsText);
-        if ("ALTERNATIVE".equals(normalisedRoutingType)) {
+        List<String> enRouteStationIds = AdminIdentifierList.parse(enRouteStationIdsText, "enRouteStationIds", messages);
+        if ("ALTERNATIVE".equals(normalisedRoutingType)
+                && messages.stream().noneMatch(error -> error.path().equals("enRouteStationIds"))) {
             if (enRouteStationIds.isEmpty()) {
                 messages.add(AdminValidationMessage.error(
                         "enRouteStationIds",
@@ -3099,7 +3102,7 @@ public final class AdminFareDataDraftService {
         if (!unknownEnRouteStations.isEmpty()) {
             messages.add(AdminValidationMessage.error(
                     "enRouteStationIds",
-                    "Unknown en-route station ids: " + String.join(", ", unknownEnRouteStations),
+                    "Unknown en-route station ids: " + AdminIdentifierList.format(unknownEnRouteStations),
                     enRouteStationIdsText
             ));
         }
@@ -3121,7 +3124,7 @@ public final class AdminFareDataDraftService {
                     "highZone", "High zone must not be lower than low zone.", highZoneText
             ));
         }
-        List<String> tariffAttributes = parseAttributeList(tariffAttributesText);
+        List<String> tariffAttributes = AdminIdentifierList.parse(tariffAttributesText, "tariffAttributes", messages);
         if (!messages.isEmpty()) {
             return AdminSubmissionResult.rejected(messages, formValues);
         }
@@ -4536,7 +4539,7 @@ public final class AdminFareDataDraftService {
         }
         TreeSet<String> result = new TreeSet<>();
         for (int i = 0; i < array.size(); i++) {
-            String value = array.get(i).getAsString().trim();
+            String value = array.get(i).getAsString();
             if (!value.isBlank()) {
                 result.add(value);
             }
@@ -4590,7 +4593,7 @@ public final class AdminFareDataDraftService {
                 .toList();
     }
 
-    private static List<String> parseStationIds(String stationIdsText) {
+    private static List<String> parseEnumTokens(String stationIdsText) {
         if (stationIdsText == null || stationIdsText.isBlank()) {
             return List.of();
         }
@@ -4625,7 +4628,7 @@ public final class AdminFareDataDraftService {
     private static List<String> parseJourneyApplicabilities(
             String text, List<AdminValidationMessage> messages
     ) {
-        List<String> values = parseStationIds(text);
+        List<String> values = parseEnumTokens(text);
         if (values.isEmpty()) {
             messages.add(AdminValidationMessage.error("eligibleJourneys", "At least one eligible journey is required.", text));
             return List.of();
@@ -4641,20 +4644,6 @@ public final class AdminFareDataDraftService {
             }
         }
         return values;
-    }
-
-    private static List<String> parseAttributeList(String text) {
-        if (text == null || text.isBlank()) {
-            return List.of();
-        }
-        TreeSet<String> result = new TreeSet<>();
-        for (String token : text.split("[,\\s]+")) {
-            String value = token.trim();
-            if (!value.isBlank()) {
-                result.add(value);
-            }
-        }
-        return List.copyOf(result);
     }
 
     private static List<String> evidenceMethods(
@@ -5459,7 +5448,11 @@ public final class AdminFareDataDraftService {
             DiscountEntitlement discount,
             PeakStatus peakStatus
     ) {
-        String canonical = zoneKey(zones) + "|" + fareScale.value() + "|" + discount.value() + "|" + peakStatus.name();
+        // Preserve existing unambiguous edit links. Never let a stale ambiguous key select either row.
+        String canonical = fareScale.value().contains("|") || discount.value().contains("|")
+                ? ":" + zoneKey(zones) + ":" + fareScale.value().length() + ":" + fareScale.value()
+                        + discount.value().length() + ":" + discount.value() + peakStatus.name()
+                : zoneKey(zones) + "|" + fareScale.value() + "|" + discount.value() + "|" + peakStatus.name();
         return Base64.getUrlEncoder().withoutPadding().encodeToString(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 

@@ -23,20 +23,19 @@ public record AdminFareDataDraftFareScaleRule(
     }
 
     public String requiredAnyAttributesText() {
-        return String.join(", ", requiredAnyAttributes);
+        return AdminIdentifierList.format(requiredAnyAttributes);
     }
 
     public String requiredAllAttributesText() {
-        return String.join(", ", requiredAllAttributes);
+        return AdminIdentifierList.format(requiredAllAttributes);
     }
 
     public String permittedAttributesText() {
-        return String.join(", ", permittedAttributes);
+        return AdminIdentifierList.format(permittedAttributes);
     }
 
     private static List<String> normalise(List<String> values) {
         return values.stream()
-                .map(String::trim)
                 .filter(value -> !value.isBlank())
                 .distinct()
                 .sorted()
