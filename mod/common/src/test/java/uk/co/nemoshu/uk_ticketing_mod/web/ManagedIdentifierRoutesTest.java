@@ -15,19 +15,30 @@ import uk.co.nemoshu.uk_ticketing_mod.core.fares.JsonFareDataSnapshotStore;
 import uk.co.nemoshu.uk_ticketing_mod.minecraft.persistence.WorldTicketingDirectory;
 import uk.co.nemoshu.uk_ticketing_mod.testing.FareDataFixtures;
 import uk.co.nemoshu.uk_ticketing_mod.testing.FirmwareFixtures;
+import uk.co.nemoshu.uk_ticketing_mod.web.admin.AdminFareDataDraft;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.PrincipalType;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.WebSession;
 import uk.co.nemoshu.uk_ticketing_mod.web.auth.WebSessionService;
+import uk.co.nemoshu.uk_ticketing_mod.web.service.JsonAdminFareDataDraftRepository;
 import uk.co.nemoshu.uk_ticketing_mod.web.service.WebTicketingServices;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -240,6 +251,194 @@ class ManagedIdentifierRoutesTest {
         post(admin, basePath + "delete/delete", "confirm=delete", 303);
         assertTrue(links.find("delete").isEmpty());
         assertTrue(links.find("settings").isPresent());
+    }
+
+    @Test
+    void generatedLinksKeepPunctuationAndItsLiteralNeighboursSeparate() throws Exception {
+        services.surfaceTransportAdminService().upsertTramStop("T", "Stop", true);
+        var links = services.gatelineAdminService();
+        String root = "/admin/gateline-linkages";
+        var keys = List.of("A/B", ".", "..", "~QS9C", "~x", "A%2FB", "delete", "settings");
+        for (String key : keys) links.create(key, "P", "T", false);
+        String list = get(admin, root, 200).body();
+        for (String key : keys) {
+            String part = switch (key) {
+                case "A%2FB" -> "A%252FB";
+                case "delete", "settings" -> key;
+                default -> encoded(key);
+            };
+            String path = root + "/" + part;
+            for (String suffix : List.of("/edit", "/delete")) {
+                assertTrue(list.contains("href=\"" + path + suffix + "\""), path + suffix);
+                String html = get(admin, path + suffix, 200).body();
+                assertTrue(html.contains(key), key);
+                assertForm(html, suffix.equals("/edit") ? path : path + suffix,
+                        part.startsWith("~") ? List.of(part) : List.of());
+            }
+            String marker = part.startsWith("~") ? "&_segment=" + part : "";
+            post(admin, path, "railStationId=Q&tramStopId=T" + marker, 303);
+            assertEquals("Q", links.find(key).orElseThrow().railStationId().value());
+            post(admin, path, "railStationId=P&tramStopId=T" + marker, 303);
+        }
+        for (String key : List.of("delete", "settings")) {
+            String path = root + "/" + encoded(key);
+            post(admin, path, "railStationId=Q&tramStopId=T&_segment=" + encoded(key), 303);
+            assertEquals("Q", links.find(key).orElseThrow().railStationId().value());
+        }
+    }
+
+    @Test
+    void oldLinkageFormsCannotChangeTheNewTargetEvenAfterTheLiteralNeighbourGoes() throws Exception {
+        services.surfaceTransportAdminService().upsertTramStop("T", "Stop", true);
+        var links = services.gatelineAdminService();
+        String root = "/admin/gateline-linkages/";
+        links.create("A/B", "P", "T", false);
+        links.create("~QS9C", "Q", "T", false);
+        // The earlier list percent-encoded the leading tilde and supplied no separate segment field.
+        String old = root + "%7EQS9C";
+        String edit = "railStationId=Q&tramStopId=T";
+        for (boolean present : List.of(true, false)) {
+            assertEquals(present, links.find("~QS9C").isPresent());
+            var before = storedFiles();
+            for (String fields : List.of("", "&_segment=~QQ", "&_segment=~QS9C&_segment=~QS9C")) {
+                String retry = post(admin, old, edit + "&enabled=on" + fields, 400);
+                assertTrue(retry.contains("earlier address"));
+                assertTrue(retry.contains("value=\"A/B\" disabled"));
+                assertTrue(retry.contains("value=\"Q\" selected"));
+                assertTrue(retry.contains("value=\"T\" selected"));
+                assertTrue(retry.contains("name=\"enabled\" checked"));
+                assertForm(retry, root + "~QS9C", List.of("~QS9C"));
+                assertTrue(before.equals(storedFiles()), "A refused request changed stored data");
+                String removal = post(admin, old + "/delete", "confirm=delete" + fields, 400);
+                assertTrue(removal.contains("earlier address"));
+                assertTrue(removal.contains("A/B"));
+                assertTrue(removal.contains("href=\"" + root + "~QS9C/delete\""));
+                assertFalse(removal.contains("name=\"confirm\""));
+                assertTrue(before.equals(storedFiles()), "A refused request changed stored data");
+            }
+            if (present) {
+                String literal = encoded("~QS9C");
+                post(admin, root + literal + "/delete", "confirm=delete&_segment=" + literal, 303);
+            }
+        }
+        assertEquals("P", links.find("A/B").orElseThrow().railStationId().value());
+        post(admin, root + "~QS9C/delete", "confirm=delete&_segment=~QS9C", 303);
+        assertTrue(links.find("A/B").isEmpty());
+        var after = storedFiles();
+        post(admin, old + "/delete", "confirm=delete", 400);
+        assertTrue(after.equals(storedFiles()), "A refused request changed stored data");
+    }
+
+    @Test
+    void oldCustomerFormDoesNotQueueAnInstructionOrRenewTheSession() throws Exception {
+        var customer = services.authService().registerCustomer("reader", "test-passphrase", Instant.now());
+        var session = services.sessionService().create(PrincipalType.CUSTOMER, customer.customerId(), Instant.now());
+        for (String key : List.of("A/B", "~QS9C")) {
+            services.oysterCardRepository().save(FirmwareFixtures.card(new CardNumber(key), 2500));
+            services.customerBackOfficeService().associateCard(customer.customerId(), key);
+            String root = "/customer/cards/" + encoded(key);
+            assertTrue(get(session, "/customer/cards", 200).body().contains(root));
+            for (String suffix : List.of("/history", "/top-up", "/travelcards")) {
+                String action = root + suffix;
+                assertForm(get(session, action, 200).body(), action, List.of(encoded(key)));
+            }
+        }
+        String action = "/customer/cards/~QS9C/top-up";
+        var before = storedFiles();
+        String amount = "amountPence=" + services.customerBackOfficeService().topUpOptions().get(0).pence();
+        String retry = post(session, "/customer/cards/%7EQS9C/top-up", amount + "&password=discard-me", 400);
+        assertTrue(before.equals(storedFiles()), "A refused request changed stored data");
+        assertTrue(retry.contains("earlier address"));
+        assertTrue(retry.contains("A/B"));
+        assertFalse(retry.contains("discard-me"));
+        assertForm(retry, action, List.of("~QS9C"));
+        post(session, action, amount + "&_segment=~QS9C", 303);
+        var queue = services.fulInstructionRepository();
+        assertEquals(1, queue.pendingFor(new CardNumber("A/B"), Instant.now()).size());
+        assertTrue(queue.pendingFor(new CardNumber("~QS9C"), Instant.now()).isEmpty());
+    }
+
+    @Test
+    void malformedOrBlankSegmentsLeaveEveryRecordAndSessionUntouched() throws Exception {
+        var before = storedFiles();
+        // Empty, invalid alphabet, padding, non-zero unused bits, invalid UTF-8, blank.
+        for (String part : List.of("~", "~!", "~QQ==", "~QR", "~_w", "~IA")) {
+            String path = "/admin/gateline-linkages/" + part;
+            get(admin, path + "/edit", 404);
+            assertTrue(before.equals(storedFiles()), "A refused request changed stored data");
+            post(admin, path + "/delete", "confirm=delete", 404);
+            assertTrue(before.equals(storedFiles()), "A refused request changed stored data");
+        }
+    }
+
+    @Test
+    void draftAndStationRequireBothMarkersInRouteOrder() throws Exception {
+        var snapshot = JsonParser.parseString(FareDataFixtures.BASE_SNAPSHOT).getAsJsonObject();
+        snapshot.remove("travelcardProducts");
+        snapshot.getAsJsonArray("stations").add(JsonParser.parseString("""
+                {"id":"A/B","name":"South platform","zones":[2]}
+                """));
+        snapshot.getAsJsonArray("stations").add(JsonParser.parseString("""
+                {"id":"~QS9C","name":"North platform","zones":[2]}
+                """));
+        var now = Instant.now();
+        var world = new WorldTicketingDirectory(directory);
+        var repository = new JsonAdminFareDataDraftRepository(world.fareDataDirectory().resolve("drafts"));
+        repository.save(new AdminFareDataDraft(".", "Summer", Optional.empty(), snapshot, now, now));
+        String draft = "/admin/fare-data/drafts/~Lg";
+        assertTrue(get(admin, "/admin/fare-data", 200).body().contains("href=\"" + draft + "\""));
+        String editor = get(admin, draft, 200).body();
+        assertForm(editor, draft + "/publish", List.of("~Lg"));
+        var original = storedFiles();
+        String publish = post(admin, draft + "/publish", "targetSnapshotId=Summer%26test&validFrom=2027-01-01", 400);
+        assertTrue(publish.contains("Summer&amp;test"));
+        assertTrue(publish.contains("2027-01-01"));
+        assertForm(publish, draft + "/publish", List.of("~Lg"));
+        for (String action : List.of("network-links", "cap-identities")) {
+            String field = action.equals("network-links") ? "delete" : "deleteRule";
+            String retry = post(admin, draft + "/" + action, "confirmed=on&" + field + "=on", 400);
+            assertTrue(retry.contains("href=\"" + draft + "/" + action + "\""));
+            assertFalse(retry.contains("name=\"confirmed\""));
+        }
+        assertTrue(original.equals(storedFiles()), "A refused request changed stored data");
+        String list = draft + "/stations";
+        String delete = list + "/~QS9C/delete";
+        assertTrue(get(admin, list, 200).body().contains("href=\"" + delete + "\""));
+        String confirmation = get(admin, delete, 200).body();
+        assertTrue(confirmation.contains("South platform"));
+        assertForm(confirmation, delete, List.of("~Lg", "~QS9C"));
+        var before = storedFiles();
+        for (String fields : List.of("", "&_segment=~Lg", "&_segment=~QS9C&_segment=~Lg",
+                "&_segment=~Lg&_segment=~QQ", "&_segment=~Lg&_segment=~QS9C&_segment=~Lg")) {
+            post(admin, delete, "confirm=delete" + fields, 400);
+            assertTrue(before.equals(storedFiles()), "A refused request changed stored data");
+        }
+        post(admin, delete, "confirm=delete&_segment=~Lg&_segment=~QS9C", 303);
+        var drafts = new WebTicketingServices(world).adminFareDataDraftService();
+        assertTrue(drafts.draftStation(".", "A/B").isEmpty());
+        assertTrue(drafts.draftStation(".", "~QS9C").isPresent());
+    }
+
+    private static String encoded(String id) {
+        return "~" + Base64.getUrlEncoder().withoutPadding().encodeToString(id.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void assertForm(String html, String action, List<String> expected) {
+        int start = html.indexOf("action=\"" + action + "\"");
+        assertTrue(start >= 0, action);
+        var fields = Pattern.compile("name=\"_segment\" value=\"([^\"]*)\"")
+                .matcher(html.substring(start, html.indexOf("</form>", start)));
+        assertEquals(expected, fields.results().map(match -> match.group(1)).toList(), action);
+    }
+
+    private Map<Path, String> storedFiles() throws IOException {
+        Map<Path, String> result = new TreeMap<>();
+        try (var paths = Files.walk(directory)) {
+            for (var file : paths.filter(Files::isRegularFile).toList()) {
+                result.put(directory.relativize(file), Base64.getEncoder().encodeToString(Files.readAllBytes(file)));
+            }
+        }
+        return result;
     }
 
     private HttpResponse<String> get(WebSession session, String path, int status) throws Exception {

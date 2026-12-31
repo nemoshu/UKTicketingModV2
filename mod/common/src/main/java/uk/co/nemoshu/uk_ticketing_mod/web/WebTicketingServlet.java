@@ -111,7 +111,6 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -193,6 +192,10 @@ public final class WebTicketingServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         String path = path(request);
+        if (!RouteSegments.valid(path)) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
         switch (path) {
             case "/" -> render(response, "home.html", Map.of("message", ""));
             case "/manual" -> redirect(request, response, "/manual/");
@@ -244,7 +247,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 } else if (path.startsWith("/admin/accounts/")) {
                     adminAccountGet(request, response, path);
                 } else if (path.startsWith("/admin/fare-data/")) {
-                    DeferredAdminRequest lookup = new DeferredAdminRequest(request);
+                    DeferredSessionRequest lookup = new DeferredSessionRequest(request);
                     adminFareDataGet(lookup, response, path);
                     lookup.renewOnSuccess(response, services);
                 } else if (path.startsWith("/admin/cards/")) {
@@ -261,10 +264,14 @@ public final class WebTicketingServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
         String path = path(request);
-        // A rejected administrator submission must preserve the session even
-        // when rendering the error page requires a second administrator lookup.
-        if (deferSessionRenewal(path)) {
-            DeferredAdminRequest submission = new DeferredAdminRequest(request);
+        if (!RouteSegments.valid(path)) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        // A refusal must preserve the session, including when re-rendering the form
+        // requires a second account lookup.
+        if (deferSessionRenewal(path) || path.startsWith("/customer/cards/") && path.contains("/~")) {
+            DeferredSessionRequest submission = new DeferredSessionRequest(request);
             dispatchPost(submission, response, path);
             submission.renewOnSuccess(response, services);
             return;
@@ -276,10 +283,10 @@ public final class WebTicketingServlet extends HttpServlet {
         return path.startsWith("/admin/") && !path.equals("/admin/login") && !path.equals("/admin/logout");
     }
 
-    private static final class DeferredAdminRequest extends HttpServletRequestWrapper {
+    private static final class DeferredSessionRequest extends HttpServletRequestWrapper {
         private WebSession authenticated;
 
-        private DeferredAdminRequest(HttpServletRequest request) {
+        private DeferredSessionRequest(HttpServletRequest request) {
             super(request);
         }
 
@@ -8068,9 +8075,13 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         Optional<WebCustomerAccount> account = services.authService().findCustomer(session.get().principalId());
         if (account.isEmpty() || account.get().disabled()) {
-            services.sessionService().delete(session.get().sessionId());
+            if (!earlierAddress(request)) services.sessionService().delete(session.get().sessionId());
             redirect(request, response, "/customer/login");
             return Optional.empty();
+        }
+        if (request instanceof DeferredSessionRequest submission) {
+            if (rejectEarlierAddress(request, response, session.get(), Optional.empty())) return Optional.empty();
+            submission.authenticated = session.get();
         }
         return Optional.of(new CustomerContext(session.get(), account.get()));
     }
@@ -8083,14 +8094,48 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         Optional<WebAdminAccount> account = services.authService().findAdmin(session.get().principalId());
         if (account.isEmpty() || account.get().disabled()) {
-            services.sessionService().delete(session.get().sessionId());
+            if (!earlierAddress(request)) services.sessionService().delete(session.get().sessionId());
             redirect(request, response, "/admin/login");
             return Optional.empty();
         }
-        if (request instanceof DeferredAdminRequest submission) {
+        if (request instanceof DeferredSessionRequest submission) {
+            if (rejectEarlierAddress(request, response, session.get(), Optional.of(account.get()))) return Optional.empty();
             submission.authenticated = session.get();
         }
         return Optional.of(new AdminContext(session.get(), account.get()));
+    }
+
+    private static boolean earlierAddress(HttpServletRequest request) {
+        if (!"POST".equals(request.getMethod())) return false;
+        List<String> expected = RouteSegments.markers(path(request));
+        if (expected.isEmpty()) return false;
+        String[] supplied = request.getParameterValues("_segment");
+        return supplied == null || !expected.equals(List.of(supplied));
+    }
+
+    // Called after the route, role and account checks, before a handler can change any record.
+    private boolean rejectEarlierAddress(HttpServletRequest request, HttpServletResponse response,
+                                         WebSession session, Optional<WebAdminAccount> admin) throws IOException {
+        if (!earlierAddress(request)) return false;
+        String path = path(request);
+        if (!csrfValid(request, session)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return true;
+        }
+        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+        Optional<String> id = linkageId(path, "");
+        if (admin.isPresent() && id.isPresent() && services.gatelineAdminService().find(id.get()).isPresent()) {
+            renderAdminGatelineLinkageEdit(response, new AdminContext(session, admin.get()), id.get(),
+                    identifierParam(request, "railStationId"), param(request, "tramStopId"),
+                    checkbox(request, "enabled"), RouteFormRecovery.WARNING);
+            return true;
+        }
+        renderHtml(response, "record-address.html", Map.of(
+                "message", RouteFormRecovery.WARNING,
+                "targets", RouteFormRecovery.targets(path),
+                "home", admin.isPresent() ? "/admin" : "/customer"
+        ), Map.of("controls", RouteFormRecovery.controls(request, path, session.csrfToken())));
+        return true;
     }
 
     private static Optional<CardNumber> cardNumber(String cardPath) {
@@ -8116,11 +8161,7 @@ public final class WebTicketingServlet extends HttpServlet {
                 || path.length() <= prefix.length() + suffix.length()) {
             return Optional.empty();
         }
-        String value = path.substring(prefix.length(), path.length() - suffix.length());
-        if (value.isBlank() || value.contains("/")) {
-            return Optional.empty();
-        }
-        return Optional.of(value);
+        return RouteSegments.identifier(path.substring(prefix.length(), path.length() - suffix.length()));
     }
 
     private static Optional<String> draftStationsPath(String path) {
@@ -8222,10 +8263,8 @@ public final class WebTicketingServlet extends HttpServlet {
         if (!tail.isEmpty() && !tail.startsWith("/")) {
             return Optional.empty();
         }
-        if (draftId.isBlank() || candidateId.isBlank() || draftId.contains("/") || candidateId.contains("/")) {
-            return Optional.empty();
-        }
-        return Optional.of(new DraftRouteEvidenceEditorPath(draftId, candidateId, tail));
+        return RouteSegments.identifier(draftId).flatMap(draft -> RouteSegments.identifier(candidateId)
+                .map(item -> new DraftRouteEvidenceEditorPath(draft, item, tail)));
     }
 
     private static Optional<DraftRouteEvidenceGroupPath> routeEvidenceGroupPath(
@@ -8241,7 +8280,8 @@ public final class WebTicketingServlet extends HttpServlet {
             return Optional.empty();
         }
         try {
-            return Optional.of(new DraftRouteEvidenceGroupPath(nonNegativeIndex(parts[2])));
+            return Optional.of(new DraftRouteEvidenceGroupPath(
+                    nonNegativeIndex(RouteSegments.identifier(parts[2]).orElse(""))));
         } catch (IllegalArgumentException exception) {
             return Optional.empty();
         }
@@ -8262,7 +8302,8 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         try {
             return Optional.of(new DraftRouteEvidenceRequirementPath(
-                    nonNegativeIndex(parts[2]), nonNegativeIndex(parts[4])
+                    nonNegativeIndex(RouteSegments.identifier(parts[2]).orElse("")),
+                    nonNegativeIndex(RouteSegments.identifier(parts[4]).orElse(""))
             ));
         } catch (IllegalArgumentException exception) {
             return Optional.empty();
@@ -8384,10 +8425,15 @@ public final class WebTicketingServlet extends HttpServlet {
         }
         String draftId = value.substring(0, markerIndex);
         String itemId = value.substring(markerIndex + marker.length());
-        if (draftId.isBlank() || itemId.isBlank() || draftId.contains("/") || itemId.contains("/")) {
-            return Optional.empty();
-        }
-        return Optional.of(new DraftEditorItemPath(draftId, itemId));
+        // Composite row keys already use their own base64url encoding (Web Routes section 1(4)).
+        if (itemId.startsWith("~") && switch (marker) {
+            case "/fare-table/", "/station-pair-fares/", "/cap-levels/", "/entry-charges/",
+                    "/no-entry-exit-charges/", "/surface-fares/", "/mjt-overrides/",
+                    "/mjt-extra-chunks/", "/route-pricing/" -> true;
+            default -> false;
+        }) return Optional.empty();
+        return RouteSegments.identifier(draftId).flatMap(draft -> RouteSegments.identifier(itemId)
+                .map(item -> new DraftEditorItemPath(draft, item)));
     }
 
     private static Optional<DraftStationPath> draftStationPath(String path, String suffix) {
@@ -10813,7 +10859,7 @@ public final class WebTicketingServlet extends HttpServlet {
         if (token.isEmpty()) {
             return Optional.empty();
         }
-        if (request instanceof DeferredAdminRequest) {
+        if (request instanceof DeferredSessionRequest) {
             return services.sessionService().readValid(token.get(), Instant.now())
                     .filter(session -> session.principalType() == principalType);
         }
@@ -10839,7 +10885,7 @@ public final class WebTicketingServlet extends HttpServlet {
     }
 
     private void staticResource(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        String name = path(request).substring("/static/".length());
+        String name = RouteSegments.identifier(path(request).substring("/static/".length())).orElse("");
         if (!name.matches("[A-Za-z0-9_.-]+")) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
@@ -10883,7 +10929,7 @@ public final class WebTicketingServlet extends HttpServlet {
 
     private void render(HttpServletResponse response, String template, Map<String, String> values) throws IOException {
         response.setContentType("text/html; charset=UTF-8");
-        response.getWriter().write(templates.render(template, values));
+        response.getWriter().write(RouteSegments.bindForms(templates.render(template, values)));
     }
 
     private void renderHtml(
@@ -10893,7 +10939,7 @@ public final class WebTicketingServlet extends HttpServlet {
             Map<String, String> trustedHtmlValues
     ) throws IOException {
         response.setContentType("text/html; charset=UTF-8");
-        response.getWriter().write(templates.renderWithTrustedHtml(template, values, trustedHtmlValues));
+        response.getWriter().write(RouteSegments.bindForms(templates.renderWithTrustedHtml(template, values, trustedHtmlValues)));
     }
 
     private static void redirect(HttpServletRequest request, HttpServletResponse response, String path) throws IOException {
@@ -11001,7 +11047,7 @@ public final class WebTicketingServlet extends HttpServlet {
     }
 
     private static String urlPart(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+        return RouteSegments.part(value);
     }
 
     private record CustomerContext(WebSession session, WebCustomerAccount account) {
