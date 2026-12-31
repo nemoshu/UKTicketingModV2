@@ -2,9 +2,9 @@
 
 ## Explanatory Note
 
-The Developer designated configuration import as Area 3 on 15 December 2026. This second edition replaces `spec/uk-ticketing/3/1` on laying. It applies across the four designated Minecraft targets and the project repositories. Section 2(4) now states the two existing form limits in one sentence. Neither limit changes.
+The Developer designated configuration import as Area 3 on 15 December 2026. This third edition replaces `spec/uk-ticketing/3/2` on laying. It applies across the four designated Minecraft targets and the project repositories. Subsections (5A) to (5D) of section 2 apply the Web Routes identifier limits to supplied configuration. The two form limits in section 2(4) remain unchanged.
 
-The Web Routes Specification governs route addresses. The [second edition](https://github.com/nemoshu/UKTicketingModV2/blob/7929cf86415b31785b22d397b73d427f06b8e77b/specifications/web-routes.md) records the routes for configuration inspection, import and Fare data in sections 3(5), 3(8) and 3(9). A successful import displays the Fare data page in the POST response. The second edition of Web Routes, `spec/uk-ticketing/2/2`, took effect at 20:07:08 UTC on 21 December 2026.
+The Web Routes Specification governs route addresses. The fifth edition sets identifier limits in section 1(3) of the Web Routes Specification and applies them to composite values in section 1(4) of the Web Routes Specification. Sections 3(5), 3(8) and 3(9) cover configuration inspection, import and Fare data. A successful import displays the Fare data page in the POST response.
 
 This specification covers the Admin Back-office import workflow. The Admin Back-office Order (2026 No. 6), articles 3, 3A(2) and 12 to 15, continues to apply. The web-routes specification defines route addresses and the stored-data and interchange requirements govern the bundle format. The export workflow is outside the area 3 designation.
 
@@ -35,6 +35,16 @@ This specification covers the Admin Back-office import workflow. The Admin Back-
 > **Permitted choice:** The embedded server’s response to form content over 8 MiB.
 
 (5) The preview service must validate the document to the standards of the matching structured input surfaces. It must reject unknown, unsupported or unused fields, invalid values, inconsistent records, repeated identifiers where unique identifiers are required, and references to missing records. It must report all independently detectable defects together and allow correction and resubmission.
+
+(5A) For each supplied record, the preview service must apply the bounds in section 1(3) of the Web Routes Specification to each identifier that a route names and, as section 1(4) of the Web Routes Specification directs, to each identifier in a composite value.
+
+(5B) Where an identifier exceeds its bound, the report under subsection (5) must identify its section, row and field, and the document must be rejected without changing stored configuration.
+
+(5C) The service must not shorten or rewrite an identifier.
+
+(5D) An identifier in a stored record that the document does not supply does not cause rejection merely because it exceeds a bound.
+
+> **Consumer:** The configuration bundle codec checks supplied catalogue rows, gateline linkages, snapshots and the identifiers used to address fare data entries. Section 3(5) continues to govern omitted sections.
 
 ## Section 3 - Preview, confirmation and application
 
@@ -80,7 +90,9 @@ This specification covers the Admin Back-office import workflow. The Admin Back-
 
 ## Appendix 1 - Conformity of existing work
 
-The form limits have applied since transfer on 18 December 2026. This revision changes no conformity date and allows no departure. The assessed implementation includes the section 4(4) interruption response. The recovery fix landed on `main` at `8ce778563e66167d4f33578ab35fee0cb6b91e95`.
+The form limits have applied since transfer on 18 December 2026. Subsections (5A) to (5D) of section 2 apply on laying. This edition allows no departure. The assessed implementation includes the section 4(4) interruption response. The recovery fix landed on `main` at `8ce778563e66167d4f33578ab35fee0cb6b91e95`.
+
+For the purposes of section 3(5) of the Technical Specifications Act, existing alpha.1 records stay stored and readable. Import of the shipped example is unaffected by the bounds. An administrator resubmitting a section containing a longer identifier must correct the supplied document or omit that section. The service makes no automatic conversion.
 
 ## Appendix 2 - Assessment status
 
@@ -91,7 +103,11 @@ The form limits have applied since transfer on 18 December 2026. This revision c
 | Section 4 | Browser checks at the assessed revision cover malformed-input preservation, credential-safe response, explicit confirmation and equal page client and scroll widths. The recovery response landed at `8ce778563e66167d4f33578ab35fee0cb6b91e95` with the exact reviewed tree. A synthetic interruption at 320 CSS pixels with scripts enabled and disabled displayed the partial-change warning and fresh-preview link, preserved the observed partial persistence, refused the used token and recovered through a fresh preview and confirmation. |
 | Section 5 | Test records use disposable data and separate the browser rehearsal from the Plan 014 demonstration. The wording change in section 2(4) leaves the tested limits unchanged. |
 
+For section 2(5A) to (5D), the local tests at `cc61863bcec0869d73837c09c91ad323f7ee8df3` identified the supplied device and bus route rows together and preserved the original configuration. A corrected preview succeeded with the existing long device record omitted. The snapshot check reported the snapshot identifier and both excessive components of a station pair fare while permitting a 256-unit origin. The [servlet checks](https://github.com/nemoshu/UKTicketingModV2/pull/76#issuecomment-8241014949) covered the ordinary and embedded preview responses. Two previews accepted the four identifiers at their limits. Each of the 30 refusals identified the excessive fields, returned no confirmation token and left every stored file unchanged, including the session. The earlier browser assessment did not exercise these cases.
+
 ## Appendix 3 - Source map
+
+For section 2(5A) to (5D) see the [configuration bundle codec](https://github.com/nemoshu/UKTicketingModV2/blob/cc61863bcec0869d73837c09c91ad323f7ee8df3/mod/common/src/main/java/uk/co/nemoshu/uk_ticketing_mod/web/service/AdminConfigurationBundleCodec.java) and [bundle tests](https://github.com/nemoshu/UKTicketingModV2/blob/cc61863bcec0869d73837c09c91ad323f7ee8df3/mod/common/src/test/java/uk/co/nemoshu/uk_ticketing_mod/web/service/AdminConfigurationBundleServiceTest.java).
 
 Source map pinned to public merge `8ce778563e66167d4f33578ab35fee0cb6b91e95`. Browser assessment used `7789a6fd1df4a50459cbd96f8c4b139f1f7a688f`. The merge has identical product files and the corrected servlet regression from `bc0fffd00c9296fcd454610cf620786cf2c49185`. [Implementation and assessment](https://github.com/nemoshu/UKTicketingModV2/pull/21)
 
