@@ -12,6 +12,7 @@ import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneConfiguration;
 import uk.co.nemoshu.uk_ticketing_mod.core.common.ZoneSet;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.Candidate;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.CapLevelQuery;
+import uk.co.nemoshu.uk_ticketing_mod.core.fares.CapRuleIdentifiers;
 import uk.co.nemoshu.uk_ticketing_mod.core.fares.FareFinderCore;
 
 import java.time.Instant;
@@ -150,6 +151,8 @@ public final class OysterCapCalculator {
                     .contains(mode.name() + ":");
         }
 
+        boolean escaped = CapRuleIdentifiers.ENCODING.equals(
+                candidate.qualificationMetadata().get(CapRuleIdentifiers.ENCODING_KEY));
         LocalTime startRailwayTime = journeyStartedAt.atZone(RailwayClock.LONDON).toLocalTime();
         for (String encodedRule : rules.split(";")) {
             String[] parts = encodedRule.split("\\|", -1);
@@ -162,7 +165,7 @@ public final class OysterCapCalculator {
             if (!containsToken(parts[3], "ANY") && !containsToken(parts[3], peakStatus.name())) {
                 continue;
             }
-            if (!originMatches(parts[5], originStation)) {
+            if (!originMatches(parts[5], originStation, escaped)) {
                 continue;
             }
             if (withinRailwayWindow(startRailwayTime, LocalTime.parse(parts[1]), LocalTime.parse(parts[2]))) {
@@ -182,13 +185,18 @@ public final class OysterCapCalculator {
         return !time.isBefore(start) || time.isBefore(end);
     }
 
-    private static boolean originMatches(String encodedOrigins, Optional<StationId> originStation) {
+    private static boolean originMatches(String encodedOrigins, Optional<StationId> originStation, boolean escaped) {
         if (encodedOrigins.equals("*")) {
             return true;
         }
-        return originStation
-                .map(station -> containsToken(encodedOrigins, station.value()))
-                .orElse(false);
+        if (originStation.isEmpty()) {
+            return false;
+        }
+        String origin = originStation.get().value();
+        if (escaped) {
+            return List.of(encodedOrigins.split(",", -1)).contains(CapRuleIdentifiers.encode(origin));
+        }
+        return containsToken(encodedOrigins, origin);
     }
 
     private static boolean containsToken(String encodedValues, String expected) {
