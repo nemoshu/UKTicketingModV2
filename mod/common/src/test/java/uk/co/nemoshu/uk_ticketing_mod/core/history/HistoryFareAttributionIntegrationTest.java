@@ -330,16 +330,64 @@ class HistoryFareAttributionIntegrationTest {
     }
 
     @Test
-    void combinedExitKeepsTheEarlierRailPartsTogetherBeforeTheSeparateTramFare() {
+    void tiedNewEntryPrecedesTheFreeTramPartItReversed() {
+        Harness run = new Harness(initial(List.of(), List.of()), linkedAtOrigin());
+        run.tap(bus("bus", "route"), TEN_AM);
+        Instant tied = TEN_AM.plusSeconds(300);
+        run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), tied);
+        run.tap(device(DeviceClass.PINK_READER, "pink", "A"), tied);
+
+        assertMachine(run, List.of("A", "No. TRAM Tram", "Bus journey, route route-1"),
+                List.of("£6.95", "£0.00", "£1.75"), List.of("£41.30", "£48.25", "£48.25"),
+                List.of("10:05", "", "10:00"));
+    }
+
+    @Test
+    void tiedJourneyAndSevenCreditsDisplaceBothPartsOfThePreviousTap() {
+        for (long gap : List.of(0L, 1L, 1_000_000_000L)) {
+            Harness run = new Harness(initial(List.of(), List.of()), linkedAtOrigin());
+            Instant tied = TEN_AM.plusSeconds(600);
+            run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
+            run.tap(device(DeviceClass.PINK_READER, "trace", "Q"), TEN_AM.plusSeconds(300));
+            run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), tied);
+            for (int i = 0; i < 7; i++) {
+                run.store.addInstruction(new FulInstruction(new FulInstructionId("add-" + i), CARD_1,
+                        FulInstructionType.TOP_UP, Optional.of(Money.ofPence(100)), Optional.empty(), tied.minusSeconds(7 - i)));
+            }
+            run.tap(device(DeviceClass.PINK_READER, "pink", "A"), tied.plusNanos(gap));
+
+            var rows = pom.project(List.of(), persisted(run), run.store.find(CARD_1).orElseThrow().journeyState());
+            assertEquals(8, rows.size());
+            assertEquals("A", rows.get(0).action());
+            assertEquals("£6.95", rows.get(0).chargeDisplay());
+            assertTrue(rows.subList(1, 8).stream().allMatch(row ->
+                    row.action().equals("Pay As You Go, A") && row.chargeDisplay().equals("+£1.00")));
+            assertEquals(List.of("£46.30", "£53.25", "£52.25", "£51.25", "£50.25", "£49.25", "£48.25", "£47.25"),
+                    rows.stream().map(PomHistoryRow::balanceDisplay).toList());
+        }
+    }
+
+    @Test
+    void tiedRailReversalKeepsTheNewTramChargeAboveTheEarlierRailPart() {
+        Harness run = new Harness(initial(List.of(), List.of()), linkedAtOrigin());
+        run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
+        run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM);
+
+        assertMachine(run, List.of("No. TRAM Tram", "A"), List.of("£1.75", "£0.00"),
+                List.of("£48.25", "£50.00"), List.of("10:00", ""));
+    }
+
+    @Test
+    void combinedExitShowsTheTramFareAboveTheIntactEarlierRailGroup() {
         Harness run = new Harness(initial(List.of(), List.of()), linkedAtOrigin());
         run.tap(device(DeviceClass.ENTRY_BARRIER, "entry", "A"), TEN_AM);
         run.tap(device(DeviceClass.TRAM_READER, "tram", "P"), TEN_AM.plusSeconds(300));
         run.tap(device(DeviceClass.PINK_READER, "pink", "A"), TEN_AM.plusSeconds(600));
         run.tap(device(DeviceClass.TRAM_READER, "combined", "P"), TEN_AM.plusSeconds(900));
 
-        assertMachine(run, List.of("A to P", "No. TRAM Tram", "A", "No. TRAM Tram"),
-                List.of("£2.00", "£0.00", "£0.00", "£1.75"),
-                List.of("£48.00", "£50.00", "£50.00", "£46.25"),
+        assertMachine(run, List.of("No. TRAM Tram", "A to P", "No. TRAM Tram", "A"),
+                List.of("£1.75", "£2.00", "£0.00", "£0.00"),
+                List.of("£46.25", "£48.00", "£50.00", "£50.00"),
                 List.of("10:15", "", "", ""));
     }
 
