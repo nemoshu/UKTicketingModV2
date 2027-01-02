@@ -485,6 +485,8 @@ public final class BackOfficeJourneyHistoryProjector {
                     || action == OysterTapAction.CONTINUATION_EXIT
                     || action == OysterTapAction.INCOMPLETE_EXIT_CHARGE) {
                 destination = Optional.of(location(record));
+            } else if (action == OysterTapAction.OSI_REENTRY) {
+                destination = Optional.empty();
             }
         }
 
