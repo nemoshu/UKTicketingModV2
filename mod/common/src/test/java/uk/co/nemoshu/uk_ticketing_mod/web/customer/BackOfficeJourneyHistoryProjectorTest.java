@@ -345,6 +345,43 @@ final class BackOfficeJourneyHistoryProjectorTest {
         assertEquals("Wednesday, 17 June 2026 04:40", item.details().get(0).timeDisplay());
     }
 
+    @Test
+    void interchangeReentryReopensTheJourneyUntilTheNextExit() {
+        var projector = new BackOfficeJourneyHistoryProjector(new RailwayClock());
+        var entry = railTap(OysterTapAction.TOUCH_IN, "A", 0, -695, 305);
+        var intermediate = railTap(OysterTapAction.TOUCH_OUT, "P", 10, 475, 780);
+        var reentry = railTap(OysterTapAction.OSI_REENTRY, "Q", 20, -475, 305);
+        var exit = railTap(OysterTapAction.TOUCH_OUT, "B", 30, 365, 670);
+
+        var reopened = projector.project(List.of(), List.of(reentry, intermediate, entry));
+        assertEquals(1, reopened.size());
+        var journey = reopened.get(0);
+        assertEquals("A to [No touch-out]", journey.action());
+        assertEquals("10:00 - ????", journey.timeDisplay());
+        assertEquals("£6.95", journey.chargeDisplay());
+        assertEquals("£3.05", journey.balanceDisplay());
+        assertEquals(List.of("Touch in, Q", "Touch out, P", "Touch in, A"),
+                journey.details().stream().map(BackOfficeHistoryDetail::action).toList());
+
+        var completed = projector.project(List.of(), List.of(exit, reentry, intermediate, entry));
+        assertEquals(1, completed.size());
+        assertEquals("A to B", completed.get(0).action());
+        assertEquals("10:00 - 10:30", completed.get(0).timeDisplay());
+        assertEquals("£3.30", completed.get(0).chargeDisplay());
+        assertEquals("£6.70", completed.get(0).balanceDisplay());
+        assertEquals(journey.details(), completed.get(0).details().subList(1, 4));
+    }
+
+    private static FirmwareTapRecord railTap(OysterTapAction action, String station, int minutes, int change, int balance) {
+        return new FirmwareTapRecord(
+                Optional.of(CARD_NUMBER), new DeviceId("reader-" + station), DeviceClass.STANDALONE_VALIDATOR,
+                TEN_AM.plusSeconds(minutes * 60L), 0, OutcomeCategory.ACCEPTED, Optional.of(action),
+                Optional.of(new StationId(station)), Optional.empty(),
+                List.of(new BalanceMovement(Money.ofPence(change), action.name())), Optional.of(Money.ofPence(balance)),
+                Optional.empty(), FirmwareTapRecordSource.DELEGATED, Optional.of("linked-journey"), List.of()
+        );
+    }
+
     private static FirmwareTapRecord tap(
             OysterTapAction action,
             String deviceId,
